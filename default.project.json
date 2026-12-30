@@ -1,0 +1,35 @@
+{
+  "name": "Dig for an Egg",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" },
+      "Vendor": { "$className": "Folder", "ProfileStore": { "$path": "vendor/ProfileStore.luau" } }
+    },
+    "StarterPlayer": {
+      "$properties": { "CameraMaxZoomDistance": 60 },
+      "StarterPlayerScripts": { "Client": { "$path": "src/client" } }
+    },
+    "Players": { "$properties": { "CharacterAutoLoads": false } },
+    "Workspace": { "$properties": { "StreamingEnabled": false, "FallenPartsDestroyHeight": -300 } },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.46, 0.46, 0.52],
+        "OutdoorAmbient": [0.56, 0.58, 0.64],
+        "Brightness": 2.6,
+        "ClockTime": 14.2,
+        "GeographicLatitude": 28,
+        "GlobalShadows": true
+      },
+      "Atmosphere": {
+        "$className": "Atmosphere",
+        "$properties": { "Density": 0.22, "Offset": 0.1, "Color": [0.78, 0.89, 1.0], "Decay": [0.55, 0.72, 0.9], "Glare": 0, "Haze": 0.6 }
+      },
+      "Bloom": { "$className": "BloomEffect", "$properties": { "Intensity": 0.35, "Size": 20, "Threshold": 1.6 } },
+      "Color": { "$className": "ColorCorrectionEffect", "$properties": { "Saturation": 0.12, "Contrast": 0.05 } }
+    }
+  }
+}

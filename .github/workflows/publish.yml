@@ -1,0 +1,85 @@
+name: Check and publish
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+env:
+  UNIVERSE_ID: "10793241480"
+  PLACE_ID: "113382286602977"
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Get tools
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/tools" && cd "$RUNNER_TEMP/tools"
+          get() { curl -fsSL --retry 3 -o tool.zip "$1"; echo "$2  tool.zip" | sha256sum -c -; unzip -qo tool.zip; rm tool.zip; }
+          get https://github.com/rojo-rbx/rojo/releases/download/v7.8.1/rojo-7.8.1-linux-x86_64.zip 4d451aa970f3c5f2bd28382fab7998c4e4e15c2090ba5dbd59b807d6eeacd863
+          get https://github.com/JohnnyMorganz/luau-lsp/releases/download/1.71.0/luau-lsp-linux-x86_64.zip 8da6ed202c577bca5907ba40d43eb8f50c8807f427a866622c8831fdc11418c2
+          get https://github.com/lune-org/lune/releases/download/v0.11.2/lune-0.11.2-linux-x86_64.zip 319d7ffaca3a0c18ce3bea918f05a9c4d92baec66b9dde4b497d528bdead6b7e
+          curl -fsSL --retry 3 -o globalTypes.d.luau https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.d.luau
+          chmod +x rojo luau-lsp lune
+          echo "$PWD" >> "$GITHUB_PATH"
+
+      - name: Check types
+        run: |
+          rojo sourcemap default.project.json -o sourcemap.json
+          luau-lsp analyze --definitions="$RUNNER_TEMP/tools/globalTypes.d.luau" --sourcemap=sourcemap.json src
+
+      - name: Play the game offline
+        run: |
+          lune run tests/game.luau
+          lune run tests/screens.luau
+
+      - name: Build
+        run: rojo build default.project.json -o game.rbxl
+
+      - name: Publish to Roblox
+        env:
+          API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "$API_KEY" ]; then
+            echo "::error::Add your key as a repository secret named ROBLOX_API_KEY, then run this again."
+            exit 1
+          fi
+          code=$(curl -sS -o reply.json -w '%{http_code}' -X PATCH "https://apis.roblox.com/assets/v1/assets/$PLACE_ID" \
+            -H "x-api-key: $API_KEY" \
+            -F "request={\"assetId\": $PLACE_ID, \"assetType\": \"Place\", \"published\": true}" \
+            -F "fileContent=@game.rbxl;type=application/octet-stream")
+          echo "Upload answered $code"; cat reply.json; echo
+          if [ "$code" -ge 300 ]; then
+            echo "::error::Roblox refused the upload ($code). Check the key has universe:publish for this game."
+            exit 1
+          fi
+          operation=$(jq -r '.path // empty' reply.json)
+          for _ in $(seq 1 40); do
+            curl -sS "https://apis.roblox.com/assets/v1/$operation" -H "x-api-key: $API_KEY" -o status.json
+            if [ "$(jq -r '.done // false' status.json)" = "true" ]; then
+              cat status.json; echo
+              if jq -e '.error' status.json > /dev/null; then
+                echo "::error::Roblox could not publish the place."
+                exit 1
+              fi
+              echo "Published: https://www.roblox.com/games/$PLACE_ID" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Roblox did not finish in time. Check the game's version history."
+          exit 1
