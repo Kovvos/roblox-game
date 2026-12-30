@@ -3,6 +3,7 @@
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
 local UserInputService = game:GetService("UserInputService")
 
 local Controllers = script.Parent:WaitForChild("Controllers")
@@ -15,6 +16,9 @@ local State = require(Controllers.State)
 local Dig = require(Controllers.Dig)
 local Effects = require(Controllers.Effects)
 local World = require(Controllers.World)
+local Creatures = require(Controllers.Creatures)
+local Music = require(Controllers.Music)
+local Speed = require(Controllers.Speed)
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -43,6 +47,20 @@ Hud.build(canvas, open)
 local reveal = Hud.buildReveal(canvas)
 Effects.start(reveal)
 World.start(open)
+Creatures.start()
+Speed.start(canvas)
+Music.start()
+
+-- VIP players get a tag in chat.
+TextChatService.OnIncomingMessage = function(message: TextChatMessage)
+	local source = message.TextSource
+	local speaker = source and Players:GetPlayerByUserId(source.UserId)
+	local look = Instance.new("TextChatMessageProperties")
+	if speaker and speaker:GetAttribute("Vip") then
+		look.PrefixText = `<font color="#ffce40">[VIP]</font> {message.PrefixText}`
+	end
+	return look
+end
 
 Dig.onSwing = function()
 	Effects.swing(player)

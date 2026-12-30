@@ -275,6 +275,10 @@ function Kit.panel(gui: Instance, title: string, color: Color3, size: Vector2): 
 	return panel :: Panel
 end
 
+function Kit.anyOpen(): boolean
+	return current ~= nil
+end
+
 function Kit.closeAll(): boolean
 	if current then
 		current.close()

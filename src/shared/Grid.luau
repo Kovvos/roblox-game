@@ -53,10 +53,23 @@ function Grid.cellAt(position: Vector3): (number, number)
 	return math.floor(position.X / T.Size + HALF), math.floor(position.Z / T.Size + HALF)
 end
 
--- The four 3x3 nest platforms sit in the corners of zone 2.
+-- Each zone has one 3x3 lair in a corner. This is its middle cell.
+local LAIR = { 3, 9, 14, 18, 21 }
+local CORNER = { { 1, 1 }, { -1, 1 }, { -1, -1 }, { 1, -1 }, { 1, 1 } }
+
+function Grid.lairCell(zone: number): (number, number)
+	local n, side = LAIR[zone], CORNER[zone]
+	return if side[1] > 0 then T.Count - 1 - n else n, if side[2] > 0 then T.Count - 1 - n else n
+end
+
 function Grid.isNest(col: number, row: number): boolean
-	local c, r = math.min(col, T.Count - 1 - col), math.min(row, T.Count - 1 - row)
-	return c >= 8 and c <= 10 and r >= 8 and r <= 10
+	for zone = 1, #LAIR do
+		local c, r = Grid.lairCell(zone)
+		if math.abs(col - c) <= 1 and math.abs(row - r) <= 1 then
+			return true
+		end
+	end
+	return false
 end
 
 function Grid.isPath(col: number, row: number): boolean
@@ -75,11 +88,8 @@ function Grid.top(col: number, row: number): Vector3
 	return Vector3.new((col - HALF + 0.5) * T.Size, Grid.surface(Grid.zoneOfCell(col, row)), (row - HALF + 0.5) * T.Size)
 end
 
-function Grid.nestCenter(corner: number): Vector3
-	local off = (HALF - 9.5) * T.Size
-	local sx = if corner == 1 or corner == 4 then 1 else -1
-	local sz = if corner <= 2 then 1 else -1
-	return Vector3.new(sx * off, Grid.surface(2), sz * off)
+function Grid.lairCenter(zone: number): Vector3
+	return Grid.top(Grid.lairCell(zone))
 end
 
 return Grid

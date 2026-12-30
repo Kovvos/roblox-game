@@ -4,7 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = {}
 
-Net.ToServer = { "Ready", "Dig", "Bonk", "Buy", "Egg", "Bulk", "Rebirth", "Shield", "Claim", "Setting" }
+Net.ToServer = { "Ready", "Dig", "Bonk", "Buy", "Egg", "Bulk", "Rebirth", "Shield", "Claim", "Setting", "Train", "Tap", "Trail", "Potion", "Prompt" }
 Net.ToClient = { "State", "Fx", "Toast" }
 Net.Unreliable = { "TileFx" }
 

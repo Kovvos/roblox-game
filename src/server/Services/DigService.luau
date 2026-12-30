@@ -139,7 +139,7 @@ local function findEgg(session: Sessions.Session, tile: Tile, position: Vector3)
 	end
 	local luck = Rules.luck(data) * (if tile.glint then Config.Dig.GlintLuck else 1)
 	local rarity = Rules.rollRarity(random:NextNumber(), luck)
-	local golden = random:NextNumber() < Config.Dig.GoldenChance
+	local golden = random:NextNumber() < (if workspace:GetAttribute("Storm") then Config.Storm.Golden else Config.Dig.GoldenChance)
 	local id = Eggs.idFor(tile.zone, rarity)
 	setGlint(tile, false)
 	if not CarryService.add(session, { kind = "dug", id = id, golden = golden }) then
@@ -158,7 +158,7 @@ function DigService.swing(session: Sessions.Session, index: number)
 	if not tile or not mayDig(session, tile) then
 		return
 	end
-	tile.hp -= Config.Shovels[session.data.shovel].power
+	tile.hp -= Rules.power(session.data)
 	local userId = session.player.UserId
 	if tile.hp > 0 then
 		NetServer.sendAll("TileFx", index, tile.hp / layerHp(tile), userId, 0)
@@ -174,7 +174,7 @@ function DigService.swing(session: Sessions.Session, index: number)
 	tile.refill = os.clock() + T.RefillSeconds
 	broken[index] = tile
 	draw(tile)
-	local coins = Config.Zones[tile.zone].coin * T.LayerHp[layer] * Rules.multiplier(session.data)
+	local coins = Config.Zones[tile.zone].coin * T.LayerHp[layer] * Rules.multiplier(session.data) * Rules.petBonus(session.data)
 	DataService.addCash(session, coins)
 	DataService.stat(session, "dug", 1)
 	NetServer.sendAll("TileFx", index, 0, userId, layer)

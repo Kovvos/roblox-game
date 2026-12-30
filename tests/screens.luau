@@ -20,10 +20,23 @@ local Data = rig.require(rig.server.Services.DataService)
 local Bases = rig.require(rig.server.Services.BaseService)
 local a = S.get(me)
 a.data.cash, a.data.zones, a.data.shovel = 48200, 2, 4
-a.data.up = { speed = 4, luck = 3, carry = 2, slots = 6 }
-for i = 1, 20 do
-	Data.grantEgg(a, `z{i % 2 + 1}r{(i * 3) % 6 + 1}`, i % 7 == 0)
+a.data.up = { speed = 4, luck = 3, carry = 2, slots = 14 }
+a.data.speed, a.data.mill, a.data.trails, a.data.trail = 5200, 3, 2, 2
+local Ids = rig.require(rig.shared.StoreIds)
+for i, item in rig.require(rig.shared.Config).Passes do
+	Ids.passes[item.key] = i
 end
+for i, item in rig.require(rig.shared.Config).Products do
+	Ids.products[item.key] = 100 + i
+end
+for i = 1, 24 do
+	local egg = Data.grantEgg(a, `z{(i * 7) % 5 + 1}r{(i * 3) % 8 + 1}`, i % 9 == 0)
+	if egg and i % 6 ~= 0 then
+		egg.a, egg.h = true, nil
+		a.data.pets[egg.i] = 1
+	end
+end
+a.data.pet = a.data.eggs[2].u
 Bases.refresh(a)
 
 local realNew = rig.new
@@ -46,9 +59,15 @@ local function part(p)
 	local mesh = p:FindFirstChildOfClass("SpecialMesh")
 	return { s = { p.Size.X, p.Size.Y, p.Size.Z }, m = { cf:GetComponents() }, c = rgb(p.Color), k = if mesh then "ball" elseif p:IsA("WedgePart") then "wedge" elseif rawget(p, "_props").Shape and tostring(p.Shape):find("Cylinder") then "disc" else "box", n = p.Material == roblox.Enum.Material.Neon, t = p.Transparency }
 end
-local function parts(root)
+local function parts(root, models)
 	local out = {}
 	for _, d in root:GetDescendants() do
+		if models and d:IsA("Model") and d:GetAttribute("Scale") then
+			table.insert(models, { id = d:GetAttribute("Look"), s = d:GetAttribute("Scale"), m = { d:GetPivot():GetComponents() } })
+			continue
+		elseif models and d.Parent:IsA("Model") and d.Parent:GetAttribute("Scale") then
+			continue
+		end
 		if d:IsA("BasePart") and d.Transparency < 0.98 then
 			table.insert(out, part(d))
 		end
@@ -154,10 +173,20 @@ tab("Rewards", 2)
 shot("achievements")
 press(grid.Settings)
 shot("settings")
-press(grid.Settings)
+press(grid.Speed)
+shot("mills")
+tab("Speed", 2)
+shot("trails")
+tab("Speed", 3)
+shot("races")
+press(grid.Potions)
+shot("potions")
+press(grid.Store)
+shot("store")
+press(grid.Store)
 local remotes = rig.game:GetService("ReplicatedStorage").Remotes
-remotes.Fx:FireClient(me, "found", 1, "z2r6", false, roblox.Vector3.new(0, 0, 150))
-remotes.Fx:FireClient(me, "announce", "Kovos dug up a Mythical Sun Idol Egg!", 6)
+remotes.Fx:FireClient(me, "hatched", 1, "z3r8", false, 1, true)
+remotes.Fx:FireClient(me, "announce", "Kovos hatched a Divine Winter Wyrm!", 8)
 remotes.Toast:FireClient(me, "Bag full. Take your eggs home.", "warn")
 rig.step(0.2)
 shot("reveal")
@@ -165,10 +194,10 @@ shot("reveal")
 -- Fire every effect once so a typo in a rare one can't hide.
 for _, e in {
 	{ "coins", 5, roblox.Vector3.new(0, 0, 0) }, { "pickup", 1, roblox.Vector3.new(0, 0, 0) }, { "deposit", 1, 3 }, { "upgrade", 1, "Luck 2" }, { "zone", 1, 2 }, { "rebirth", 1, 1 },
-	{ "gift", "z1r5" }, { "gift", nil, 500 }, { "shield", 1 }, { "stealAlert", 1, "z1r2", false }, { "stealSafe" }, { "stealStart", 1, 1 }, { "stealDone", 1, 1 }, { "bonk", 1, 1 },
-	{ "royalTaken", 1 }, { "caught", 1, roblox.Vector3.new(0, 0, 0) },
+	{ "gift", "z1r5" }, { "gift", nil, 500 }, { "shield", 1 }, { "stealAlert", 1, "Clover Lamb" }, { "found", 1, "z2r6", true, roblox.Vector3.new(0, 0, 150) }, { "lairTaken", 1, 2, "z2r5" }, { "dashStart" }, { "dashPoint" }, { "dashDone", 2, 31.5, 1200, 300 }, { "bought", 1, "VIP" }, { "hatched", 1, "z1r1", false }, { "stealSafe" }, { "stealStart", 1, 1 }, { "stealDone", 1, 1 }, { "bonk", 1, 1 },
+	{ "caught", 1, roblox.Vector3.new(0, 0, 0) },
 } :: { any } do
-	remotes.Fx:FireClient(me, e[1], e[2], e[3], e[4])
+	remotes.Fx:FireClient(me, e[1], e[2], e[3], e[4], e[5], e[6])
 	rig.step(0.3)
 end
 for layer = 0, 3 do
@@ -190,7 +219,12 @@ fs.writeDir("build")
 fs.writeFile(process.args[4] or "build/screens.json", serde.encode("json", { w = W, h = H - 58, shots = shots }))
 if process.args[5] then
 	-- Reset the pit so the map picture is clean, then export the world.
-	fs.writeFile("build/world.json", serde.encode("json", parts(rig.workspace)))
+	rig.workspace.CurrentCamera.CFrame = roblox.CFrame.new(a.base.cf.Position)
+	rig.step(6)
+	local models = {}
+	local list = parts(rig.workspace, models)
+	print(#list .. " plain parts, " .. #models .. " models")
+	fs.writeFile("build/world.json", serde.encode("json", { parts = list, models = models }))
 end
 for _, e in rig.errors do
 	print("ERROR " .. e)

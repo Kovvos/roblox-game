@@ -2,10 +2,12 @@
 -- Every menu. Each one redraws from State, so what you see is always what the server has.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Creatures = require(Shared.Creatures)
 local Eggs = require(Shared.Eggs)
 local Format = require(Shared.Format)
 local Net = require(Shared.Net)
 local Rules = require(Shared.Rules)
+local StoreIds = require(Shared.StoreIds) :: any
 local Icons = require(script.Parent.Icons)
 local Kit = require(script.Parent.Kit)
 local State = require(script.Parent.Parent.Controllers.State)
@@ -19,6 +21,12 @@ local function affordable(d: Rules.Data): number
 	for _, info in Config.Upgrades do
 		count += if d.cash >= Rules.upgradeCost(info, Rules.level(d, info.key)) then 1 else 0
 	end
+	for _, info in Config.Potions do
+		count += if d.cash >= Rules.reward(d, info.minutes, info.floor) then 1 else 0
+	end
+	local mill, trail = Config.Treadmills[d.mill + 1], Config.Trails[d.trails + 1]
+	count += if mill and d.cash >= mill.cost then 1 else 0
+	count += if trail and d.cash >= trail.cost then 1 else 0
 	local shovel, zone = Config.Shovels[d.shovel + 1], Config.Zones[d.zones + 1]
 	count += if shovel and d.cash >= shovel.cost then 1 else 0
 	return count + if zone and d.cash >= zone.cost then 1 else 0
@@ -75,28 +83,27 @@ local function listIn(parent: Frame, at: Vector2): ScrollingFrame
 	return scroll
 end
 
+local function row(parent: Instance, order: number, icon: ViewportFrame, title: string, sub: string, change: string): Frame
+	local card = Kit.card(UDim2.new(1, -14, 0, 84), C.White, { LayoutOrder = order, Parent = parent })
+	icon.Size = UDim2.fromOffset(74, 74)
+	icon.Position = UDim2.fromOffset(8, 5)
+	icon.Parent = card
+	Kit.text(title, 25, { Position = UDim2.fromOffset(94, 8), Size = UDim2.new(1, -290, 0, 28), TextXAlignment = LEFT }).Parent = card
+	Kit.text(sub, 17, { Position = UDim2.fromOffset(94, 34), Size = UDim2.new(1, -290, 0, 20), TextXAlignment = LEFT, TextColor3 = Color3.fromRGB(122, 104, 110) }).Parent = card
+	Kit.text(change, 19, { Position = UDim2.fromOffset(94, 54), Size = UDim2.new(1, -290, 0, 22), TextXAlignment = LEFT, TextColor3 = Color3.fromRGB(44, 140, 62) }).Parent = card
+	return card
+end
+local function buyButton(card: Frame, text: string, enabled: boolean, onClick: () -> (), color: Color3?)
+	local button = Kit.button(text, color or C.Green, UDim2.fromOffset(168, 56), onClick, 22)
+	button.root.Position = UDim2.new(1, -180, 0, 13)
+	button.set(text, color or C.Green, enabled)
+	button.root.Parent = card
+end
+
 local function shop(gui: Instance): Kit.Panel
 	local panel = Kit.panel(gui, "Shop", C.Orange, Vector2.new(780, 520))
 	local tab = 1
 	local area = content(panel.body, 60)
-
-	local function row(parent: Instance, order: number, icon: ViewportFrame, title: string, sub: string, change: string): Frame
-		local card = Kit.card(UDim2.new(1, -14, 0, 84), C.White, { LayoutOrder = order, Parent = parent })
-		icon.Size = UDim2.fromOffset(74, 74)
-		icon.Position = UDim2.fromOffset(8, 5)
-		icon.Parent = card
-		Kit.text(title, 25, { Position = UDim2.fromOffset(94, 8), Size = UDim2.new(1, -290, 0, 28), TextXAlignment = LEFT }).Parent = card
-		Kit.text(sub, 17, { Position = UDim2.fromOffset(94, 34), Size = UDim2.new(1, -290, 0, 20), TextXAlignment = LEFT, TextColor3 = Color3.fromRGB(122, 104, 110) }).Parent = card
-		Kit.text(change, 19, { Position = UDim2.fromOffset(94, 54), Size = UDim2.new(1, -290, 0, 22), TextXAlignment = LEFT, TextColor3 = Color3.fromRGB(44, 140, 62) }).Parent = card
-		return card
-	end
-	local function buyButton(card: Frame, text: string, enabled: boolean, onClick: () -> ())
-		local button = Kit.button(text, C.Green, UDim2.fromOffset(168, 56), onClick, 22)
-		button.root.Position = UDim2.new(1, -180, 0, 13)
-		button.set(text, C.Green, enabled)
-		button.root.Parent = card
-	end
-
 	local function draw(snapshot: State.Snapshot)
 		local d = snapshot.data
 		local at = keepScroll(area)
@@ -153,6 +160,129 @@ local function shop(gui: Instance): Kit.Panel
 	end)
 	live(panel, draw)
 	pick(1)
+	return panel
+end
+
+local function speed(gui: Instance): Kit.Panel
+	local pink = Color3.fromRGB(255, 112, 168)
+	local panel = Kit.panel(gui, "Speed", pink, Vector2.new(780, 520))
+	local tab = 1
+	local area = content(panel.body, 60)
+	local function draw(snapshot: State.Snapshot)
+		local d = snapshot.data
+		local at = keepScroll(area)
+		Kit.clear(area)
+		local list = listIn(area, at)
+		if tab == 1 then
+			for tier, info in Config.Treadmills do
+				local isNext = tier == d.mill + 1
+				local card = row(list, if isNext then 0 elseif tier == d.mill then 1 elseif tier < d.mill then 40 - tier else tier + 1, Icons.mill(tier), info.name, if tier == d.mill then "At your base" else `{Format.number(info.rate)} speed per second`, if isNext then `{Format.number(Config.Treadmills[d.mill].rate)}/s to {Format.number(info.rate)}/s` else "")
+				if tier <= d.mill then
+					buyButton(card, if tier == d.mill then "In use" else "Owned", false, function() end)
+				else
+					buyButton(card, if isNext then Format.cash(info.cost) else "Locked", isNext and d.cash >= info.cost, function()
+						if isNext then
+							Net.fire("Buy", "mill")
+						end
+					end)
+				end
+			end
+		elseif tab == 2 then
+			for tier, info in Config.Trails do
+				local owned, isNext = tier <= d.trails, tier == d.trails + 1
+				local card = row(list, if isNext then 0 elseif owned then 40 - tier else tier + 1, Icons.trail(info.colors), info.name, "Trains faster and looks great", `x{info.mult} treadmill speed`)
+				if owned then
+					local worn = d.trail == tier
+					buyButton(card, if worn then "Take off" else "Wear", true, function()
+						Net.fire("Trail", if worn then 0 else tier)
+					end, if worn then C.Orange else C.Blue)
+				else
+					buyButton(card, if isNext then Format.cash(info.cost) else "Locked", isNext and d.cash >= info.cost, function()
+						if isNext then
+							Net.fire("Buy", "trail")
+						end
+					end)
+				end
+			end
+		else
+			local best = if d.bestDash > 0 then string.format("Your best lap: %.1fs", d.bestDash) else "No lap finished yet"
+			Kit.text(best .. ". Start at THE DASH on the snowy side.", 19, { LayoutOrder = 0, Size = UDim2.new(1, 0, 0, 30) }).Parent = list
+			for i, medal in Config.Dash.Medals do
+				local card = Kit.card(UDim2.new(1, -14, 0, 72), medal.color:Lerp(C.White, 0.5), { LayoutOrder = i, Parent = list })
+				Kit.text(medal.name, 27, { Position = UDim2.fromOffset(20, 8), Size = UDim2.new(0.4, 0, 0, 30), TextXAlignment = LEFT, TextColor3 = medal.color }, 3).Parent = card
+				Kit.text(`Under {medal.time} seconds`, 18, { Position = UDim2.fromOffset(20, 40), Size = UDim2.new(0.4, 0, 0, 22), TextXAlignment = LEFT }).Parent = card
+				Kit.text(`{Format.cash(Rules.reward(d, medal.minutes, medal.floor))}  +  {Format.number(math.floor(math.max(medal.speed, Rules.trainRate(d) * medal.minutes * 20)))} Speed`, 22, { Position = UDim2.new(0.42, 0, 0, 0), Size = UDim2.new(0.56, 0, 1, 0) }).Parent = card
+			end
+			local head = Kit.text("Guardians and how fast they run", 21, { LayoutOrder = 10, Size = UDim2.new(1, 0, 0, 34) })
+			head.Parent = list
+			for zone, guard in Config.Lairs do
+				local mine = Rules.walkSpeed(d) * Config.Carry.RoyalSlow
+				local card = Kit.card(UDim2.new(1, -14, 0, 84), C.White, { LayoutOrder = 10 + zone, Parent = list })
+				Icons.animal(`boss{zone}`, false, { Size = UDim2.fromOffset(78, 78), Position = UDim2.fromOffset(8, 3) }).Parent = card
+				Kit.text(guard.name, 25, { Position = UDim2.fromOffset(100, 10), Size = UDim2.new(1, -300, 0, 30), TextXAlignment = LEFT }).Parent = card
+				Kit.text(`{Config.Zones[zone].name}. Runs at {guard.speed}, you carry eggs at {math.floor(mine)}`, 17, { Position = UDim2.fromOffset(100, 42), Size = UDim2.new(1, -290, 0, 24), TextXAlignment = LEFT, TextWrapped = true }).Parent = card
+				local safe = mine > guard.speed * 0.9
+				Kit.text(if safe then "You can do it" else "Too fast for you", 19, { Position = UDim2.new(1, -190, 0, 0), Size = UDim2.new(0, 176, 1, 0), TextColor3 = if safe then Color3.fromRGB(44, 140, 62) else C.Red }).Parent = card
+			end
+		end
+	end
+	local pick = Kit.tabs(panel.body, { "Treadmills", "Trails", "Races" }, pink, function(n)
+		tab = n
+		area:ClearAllChildren()
+		if State.now then
+			draw(State.now)
+		end
+	end)
+	live(panel, draw)
+	pick(1)
+	return panel
+end
+
+local function potions(gui: Instance): Kit.Panel
+	local panel = Kit.panel(gui, "Potion Hut", Color3.fromRGB(120, 92, 226), Vector2.new(780, 500))
+	local area = content(panel.body, 0)
+	live(panel, function(snapshot)
+		local d = snapshot.data
+		local at = keepScroll(area)
+		Kit.clear(area)
+		local list = listIn(area, at)
+		for i, info in Config.Potions do
+			local left = (d.boosts[info.key] or 0) - os.time()
+			local cost = Rules.reward(d, info.minutes, info.floor)
+			local card = row(list, i, Icons.potion(info.color), info.name, info.blurb, if left > 0 then `Active: {Format.time(left)} left` else `Lasts {Format.time(info.seconds)}`)
+			buyButton(card, Format.cash(cost), d.cash >= cost, function()
+				Net.fire("Potion", info.key)
+			end)
+		end
+	end)
+	return panel
+end
+
+local function store(gui: Instance): Kit.Panel
+	local green = Color3.fromRGB(40, 176, 120)
+	local panel = Kit.panel(gui, "Store", green, Vector2.new(820, 530))
+	local area = content(panel.body, 0)
+	live(panel, function(snapshot)
+		local d = snapshot.data
+		local at = keepScroll(area)
+		Kit.clear(area)
+		local list = listIn(area, at)
+		local function section(items: { any }, ids: { [string]: number }, order: number)
+			for i, item in items do
+				if ids[item.key] then
+					local owned = d.passes[item.key] == true
+					local card = row(list, order + i, Icons.get(item.icon), item.name, item.blurb, if order == 0 then "Yours forever" else "One use")
+					buyButton(card, if owned then "Owned" else `{StoreIds.prices[item.key] or item.price} Robux`, not owned, function()
+						if not owned then
+							Net.fire("Prompt", item.key)
+						end
+					end, green)
+				end
+			end
+		end
+		section(Config.Passes, StoreIds.passes, 0)
+		section(Config.Products, StoreIds.products, 20)
+	end)
 	return panel
 end
 
@@ -221,10 +351,11 @@ local function eggs(gui: Instance): Kit.Panel
 		end
 		local info = Eggs.get(egg.i)
 		local rarity = Config.Rarities[info.rarity]
-		Icons.egg(egg.i, egg.g, { Size = UDim2.fromOffset(150, 150), Position = UDim2.new(0.5, -75, 0, 4) }).Parent = side
-		Kit.text((if egg.g then "Golden " else "") .. info.name, 21, { Position = UDim2.fromOffset(8, 154), Size = UDim2.new(1, -16, 0, 44), TextWrapped = true }).Parent = side
-		Kit.text(rarity.name, 22, { Position = UDim2.fromOffset(0, 198), TextColor3 = rarity.color }, 3).Parent = side
-		Kit.text(`{Format.cash(Rules.eggIncome(egg.i, egg.g) * Rules.multiplier(d))}/s`, 21, { Position = UDim2.fromOffset(0, 224), TextColor3 = Color3.fromRGB(44, 140, 62) }).Parent = side
+		local look = { Size = UDim2.fromOffset(140, 128), Position = UDim2.new(0.5, -70, 0, 2) };
+		(if egg.a then Icons.animal(egg.i, egg.g, look) else Icons.egg(egg.i, egg.g, look)).Parent = side
+		Kit.text((if egg.g then "Golden " else "") .. (if egg.a then Creatures.Names[egg.i] else info.name), 20, { Position = UDim2.fromOffset(8, 128), Size = UDim2.new(1, -16, 0, 28), TextWrapped = true }).Parent = side
+		Kit.text(rarity.name, 22, { Position = UDim2.fromOffset(0, 156), TextColor3 = rarity.color }, 3).Parent = side
+		Kit.text(`{Format.cash(Rules.ownedIncome(egg) * Rules.multiplier(d))}/s{if egg.a then "" else ", doubles when hatched"}`, if egg.a then 20 else 15, { Position = UDim2.fromOffset(0, 184), TextColor3 = Color3.fromRGB(44, 140, 62) }).Parent = side
 		if missing[egg.u] then
 			Kit.text("Being stolen! Catch the thief.", 21, { Position = UDim2.fromOffset(12, 270), Size = UDim2.new(1, -24, 0, 60), TextWrapped = true, TextColor3 = C.Red }).Parent = side
 			return
@@ -233,47 +364,64 @@ local function eggs(gui: Instance): Kit.Panel
 		for i, item in {
 			{ if egg.s then "Store" else "Put on stand", C.Blue, if egg.s then "store" else "place" },
 			{ if egg.l then "Unlock" else "Lock", C.Purple, "lock" },
+			{ if not egg.a then `Hatches in {Format.time((egg.h or 0) - os.time())}` elseif d.pet == egg.u then "Send home" else "Follow me", C.Orange, "pet" },
 			{ `Sell {Format.cash(Rules.sellValue(egg.i, egg.g) * Rules.multiplier(d))}`, C.Red, "sell" },
 		} do
-			local button = Kit.button(item[1] :: string, item[2] :: Color3, UDim2.new(1, -28, 0, 46), function()
+			local button = Kit.button(item[1] :: string, item[2] :: Color3, UDim2.new(1, -28, 0, 42), function()
 				Net.fire("Egg", item[3], uid)
-			end, 20)
-			button.root.Position = UDim2.fromOffset(14, 260 + (i - 1) * 54)
+			end, 18)
+			button.root.Position = UDim2.fromOffset(14, 212 + (i - 1) * 51)
 			button.root.Parent = side
 		end
 	end
 
+	local scroll = Kit.scroll({ Size = UDim2.fromScale(1, 1), Parent = gridArea })
+	make("UIGridLayout", { CellSize = UDim2.fromOffset(112, 128), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
+	Kit.pad(6, 6).Parent = scroll
+	-- Cards are kept between redraws, because the 3D pictures are the slow part.
+	local cards: { [string]: { root: TextButton, stroke: UIStroke, status: TextLabel } } = {}
+
 	draw = function(snapshot: State.Snapshot)
 		local d = snapshot.data
-		local at = keepScroll(gridArea)
-		Kit.clear(gridArea)
-		local scroll = Kit.scroll({ Size = UDim2.fromScale(1, 1), Parent = gridArea })
-		make("UIGridLayout", { CellSize = UDim2.fromOffset(112, 128), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder, Parent = scroll })
-		Kit.pad(6, 6).Parent = scroll
-		task.defer(function()
-			scroll.CanvasPosition = at
-		end)
 		local sorted = table.clone(d.eggs)
 		table.sort(sorted, function(a: Rules.OwnedEgg, b: Rules.OwnedEgg): boolean
 			local x, y = Rules.eggIncome(a.i, a.g), Rules.eggIncome(b.i, b.g)
 			return if x == y then a.u < b.u else x > y
 		end)
+		local seen: { [string]: boolean } = {}
 		for i, egg in sorted do
-			local rarity = Config.Rarities[Eggs.get(egg.i).rarity]
-			local card = make("TextButton", { Text = "", AutoButtonColor = false, LayoutOrder = i, BackgroundColor3 = rarity.color:Lerp(C.White, 0.55), Parent = scroll }, {
-				Kit.corner(),
-				Kit.stroke(if egg.u == selected then 5 else 3, if egg.u == selected then C.Orange else nil),
-			})
-			Icons.egg(egg.i, egg.g, { Size = UDim2.fromOffset(84, 84), Position = UDim2.fromOffset(14, 2) }).Parent = card
-			Kit.text(rarity.name, 14, { Position = UDim2.fromOffset(0, 84) }).Parent = card
-			local status = if snapshot.missing[egg.u] then "Stolen!" elseif egg.l then "Locked" elseif egg.s then "On stand" else "Stored"
-			Kit.text(status, 15, { Position = UDim2.fromOffset(0, 103), TextColor3 = if egg.s then Color3.fromRGB(30, 116, 48) else Color3.fromRGB(122, 90, 60) }).Parent = card
-			card.Activated:Connect(function()
-				selected = egg.u
-				if State.now then
-					draw(State.now)
-				end
-			end)
+			local key = egg.u .. (if egg.a then "a" else "")
+			seen[key] = true
+			local card = cards[key]
+			if not card then
+				local rarity = Config.Rarities[Eggs.get(egg.i).rarity]
+				local stroke = Kit.stroke(3)
+				local root = make("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = rarity.color:Lerp(C.White, 0.55), Parent = scroll }, { Kit.corner(), stroke })
+				local look = { Size = UDim2.fromOffset(88, 84), Position = UDim2.fromOffset(12, 2) };
+				(if egg.a then Icons.animal(egg.i, egg.g, look) else Icons.egg(egg.i, egg.g, look)).Parent = root
+				Kit.text(rarity.name, 14, { Position = UDim2.fromOffset(0, 84) }).Parent = root
+				local status = Kit.text("", 15, { Position = UDim2.fromOffset(0, 103) })
+				status.Parent = root
+				card = { root = root, stroke = stroke, status = status }
+				cards[key] = card
+				root.Activated:Connect(function()
+					selected = egg.u
+					if State.now then
+						draw(State.now)
+					end
+				end)
+			end
+			card.root.LayoutOrder = i
+			card.stroke.Thickness = if egg.u == selected then 5 else 3
+			card.stroke.Color = if egg.u == selected then C.Orange else C.Ink
+			card.status.Text = if snapshot.missing[egg.u] then "Stolen!" elseif d.pet == egg.u then "Following" elseif egg.l then "Locked" elseif not egg.a then "Hatching" elseif egg.s then "On stand" else "Stored"
+			card.status.TextColor3 = if egg.s then Color3.fromRGB(30, 116, 48) else Color3.fromRGB(122, 90, 60)
+		end
+		for key, card in cards do
+			if not seen[key] then
+				card.root:Destroy()
+				cards[key] = nil
+			end
 		end
 		if not confirming then
 			local total, count = storedValue(d, snapshot.missing)
@@ -304,8 +452,10 @@ local function index(gui: Instance): Kit.Panel
 			local id = Eggs.idFor(zone, rarity)
 			local count = d.index[id]
 			local card = Kit.card(UDim2.new(), if count then info.color:Lerp(C.White, 0.6) else C.Sand, { LayoutOrder = rarity, Parent = grid })
-			Icons.egg(id, false, { Size = UDim2.fromOffset(92, 92), Position = UDim2.new(0.5, -46, 0, 2) }, count == nil).Parent = card
-			Kit.text(if count then Eggs.get(id).name else "Not found", 16, { Position = UDim2.fromOffset(0, 94) }).Parent = card
+			local hatched = d.pets[id] ~= nil
+			local look = { Size = UDim2.fromOffset(104, 92), Position = UDim2.new(0.5, -52, 0, 2) };
+			(if hatched then Icons.animal(id, false, look) else Icons.egg(id, false, look, count == nil)).Parent = card
+			Kit.text(if hatched then Creatures.Names[id] elseif count then Eggs.get(id).name else "Not found", 16, { Position = UDim2.fromOffset(0, 94) }).Parent = card
 			Kit.text(info.name, 18, { Position = UDim2.fromOffset(0, 112), TextColor3 = info.color }, 2.5).Parent = card
 			Kit.text(`1 in {Format.number(math.max(1, math.floor(1 / Rules.chance(luck, rarity) + 0.5)))}{if count then `  x{count}` else ""}`, 15, { Position = UDim2.fromOffset(0, 135) }).Parent = card
 		end
@@ -341,7 +491,7 @@ local function rebirth(gui: Instance): Kit.Panel
 		Kit.text(`You have {d.rebirths} {if d.rebirths == 1 then "rebirth" else "rebirths"}`, 24, {}).Parent = area
 		for i, side in {
 			{ "You gain", C.Green, `Cash x{1 + Config.Rebirth.Income * (d.rebirths + 1)} (now x{1 + Config.Rebirth.Income * d.rebirths})\n+10% luck, forever` },
-			{ "You keep", C.Blue, "All your eggs\nEgg stands and shield\nZones, Index, rewards" },
+			{ "You keep", C.Blue, "Eggs and animals\nSpeed and treadmill\nZones, trails, stands" },
 			{ "You lose", C.Red, "Cash\nYour shovel\nSpeed, luck, bag, boots" },
 		} do
 			local card = Kit.card(UDim2.new(1 / 3, -12, 0, 216), C.White, { Position = UDim2.new((i - 1) / 3, 6, 0, 44), Parent = area })
@@ -425,9 +575,9 @@ local function rewards(gui: Instance): Kit.Panel
 end
 
 local function settings(gui: Instance): Kit.Panel
-	local panel = Kit.panel(gui, "Settings", C.Teal, Vector2.new(560, 300))
+	local panel = Kit.panel(gui, "Settings", C.Teal, Vector2.new(560, 398))
 	local toggles: { { key: string, button: Kit.Button } } = {}
-	for i, item in { { "sound", "Sound effects", "Dings, digs and thuds" }, { "reduced", "Reduced motion", "No flashes, shake or bouncing" } } do
+	for i, item in { { "music", "Music", "Songs for digging and running" }, { "sound", "Sound effects", "Dings, digs and thuds" }, { "reduced", "Reduced motion", "No flashes, shake or bouncing" } } do
 		local key = item[1]
 		local card = Kit.card(UDim2.new(1, -8, 0, 84), C.White, { Position = UDim2.fromOffset(4, (i - 1) * 98 + 4), Parent = panel.body })
 		Kit.text(item[2], 25, { Position = UDim2.fromOffset(18, 14), Size = UDim2.new(1, -170, 0, 30), TextXAlignment = LEFT }).Parent = card
@@ -451,6 +601,7 @@ end
 function Panels.build(gui: Instance): { [string]: () -> () }
 	local all: { [string]: Kit.Panel } = {
 		Shop = shop(gui), Eggs = eggs(gui), Index = index(gui), Rebirth = rebirth(gui), Rewards = rewards(gui), Settings = settings(gui),
+		Speed = speed(gui), Potions = potions(gui), Store = store(gui),
 	}
 	local open = {}
 	for name, panel in all do

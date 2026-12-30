@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Creatures = require(Shared.Creatures)
 local EggModel = require(Shared.EggModel)
 local Eggs = require(Shared.Eggs)
 local Format = require(Shared.Format)
@@ -130,7 +131,7 @@ local function flyEgg(id: string, golden: boolean, from: Vector3, who: Player?)
 	end)
 end
 
-function Effects.start(reveal: (string, boolean) -> ())
+function Effects.start(reveal: (string, boolean, boolean?) -> ())
 	local tiles = workspace:WaitForChild("Map"):WaitForChild("Tiles")
 
 	Net.listen("TileFx", function(index: number, left: number, userId: number, layer: number)
@@ -261,9 +262,9 @@ function Effects.start(reveal: (string, boolean) -> ())
 				Sound.play("ping", 0.7, 0.4)
 			end
 		end,
-		stealAlert = function(thiefId: number, id: string)
+		stealAlert = function(thiefId: number, name: string)
 			local thief = Players:GetPlayerByUserId(thiefId)
-			Hud.announce(`{if thief then thief.DisplayName else "Someone"} grabbed your {Eggs.get(id).name}! Go bonk them!`, Kit.Color.Red)
+			Hud.announce(`{if thief then thief.DisplayName else "Someone"} grabbed your {name}! Go bonk them!`, Kit.Color.Red)
 			Sound.play("bass", 1, 0.7)
 			Sound.play("ping", 0.6, 0.5)
 			shake(0.4, 0.4)
@@ -308,12 +309,72 @@ function Effects.start(reveal: (string, boolean) -> ())
 				end
 			end
 		end,
-		royalTaken = function(userId: number)
+		lairTaken = function(userId: number, zone: number, id: string)
 			local who = Players:GetPlayerByUserId(userId)
-			Hud.announce(if userId == player.UserId then "Burrowback is awake. Get out of the pit!" else `{if who then who.DisplayName else "Someone"} took the Royal Egg!`, Kit.Color.Gold)
-			Sound.play("bass", 0.6, 0.8)
+			local guard = Config.Lairs[zone].name
 			if userId == player.UserId then
+				Hud.announce(`{guard} is awake. Run to your base!`, Kit.Color.Red)
+				Sound.play("bass", 0.6, 0.8)
 				shake(0.5, 0.9)
+			elseif who and Eggs.get(id).rarity >= 6 then
+				Hud.announce(`{who.DisplayName} grabbed {guard}'s {Eggs.get(id).name}!`, Kit.Color.Gold)
+			end
+		end,
+		hatched = function(userId: number, id: string, golden: boolean, stand: number?, isNew: boolean)
+			local egg = Eggs.get(id)
+			local color = Config.Rarities[egg.rarity].color
+			local owner = Players:GetPlayerByUserId(userId)
+			local base = owner and tiles.Parent and (tiles.Parent :: any).Bases:FindFirstChild(`Base{owner:GetAttribute("Base")}`)
+			local spot = base and stand and base:FindFirstChild(`Stand{stand}`) :: BasePart?
+			if spot then
+				burst(spot.Position + Vector3.new(0, 2, 0), egg.shell, 10)
+				burst(spot.Position + Vector3.new(0, 2, 0), color, 5 + egg.rarity, true)
+				if egg.rarity >= 5 then
+					pillar(spot.Position, color, 1.6)
+				end
+			end
+			if userId == player.UserId then
+				if (isNew or egg.rarity >= 4) and not Kit.anyOpen() then
+					reveal(id, golden, true)
+					Sound.chime(egg.rarity + 2, 1.1)
+				else
+					Hud.toast(`{Creatures.Names[id]} hatched!`, "good")
+					Sound.chime(2, 1.2)
+				end
+				if egg.rarity >= 5 then
+					Sound.play("win", 1, 0.5)
+					shake(0.2 + egg.rarity * 0.08, 0.5)
+				end
+			elseif owner and egg.rarity >= 6 then
+				Hud.announce(`{owner.DisplayName} hatched a {Config.Rarities[egg.rarity].name} {Creatures.Names[id]}!`, color)
+			end
+		end,
+		dashStart = function()
+			Hud.announce("Go! Run through the golden rings.", Kit.Color.Gold)
+			Sound.chime(3, 1.3)
+		end,
+		dashPoint = function()
+			Sound.play("ping", 1.5, 0.4)
+		end,
+		dashDone = function(place: number, seconds: number, cash: number, points: number)
+			local medal = Config.Dash.Medals[place]
+			Hud.announce(string.format("%s medal! %.1f seconds", medal.name, seconds), medal.color)
+			Hud.toast(`+{Format.cash(cash)} and +{Format.number(points)} Speed`, "good")
+			Sound.play("win", 1.1, 0.5)
+			local body = rootOf(player)
+			if body then
+				burst(body.Position, medal.color, 22, true)
+			end
+		end,
+		bought = function(userId: number, name: string)
+			local who = Players:GetPlayerByUserId(userId)
+			local body = rootOf(who)
+			if body then
+				burst(body.Position, Kit.Color.Green, 20, true)
+			end
+			if userId == player.UserId then
+				Hud.toast(`{name} is yours. Thank you!`, "good")
+				Sound.play("win", 1, 0.5)
 			end
 		end,
 		caught = function(userId: number, from: Vector3)

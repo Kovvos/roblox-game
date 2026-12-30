@@ -192,7 +192,7 @@ for _, egg in a.data.eggs do
 end
 local function steal(hold)
 	local model = a.base.shown[victim.u]
-	local prompt = model.PrimaryPart.StealPrompt
+	local prompt = model.StealPrompt
 	prompt.PromptButtonHoldBegan:Fire(bob)
 	rig.step(hold)
 	prompt.Triggered:Fire(bob)
@@ -273,41 +273,221 @@ for i = 1, 150 do
 end
 check("honest running not flagged", #rig.warnings == 0, rig.warnings[1])
 
--- Royal nest
-rig.step(400)
-local tries = 0
-while not rig.workspace:GetAttribute("NestCorner") and tries < 300 do
-	rig.step(1)
-	tries += 1
+-- Hatching
+hop(ann, baseSpot(ann))
+local fresh = Data.grantEgg(a, "z1r1", false)
+rig.step(1)
+check("new egg is still an egg", fresh.a == nil and Rules.ownedIncome(fresh) == 0.5)
+rig.step(12)
+check("egg hatches on time", fresh.a == true and a.data.pets.z1r1 >= 1)
+check("animals earn double", Rules.ownedIncome(fresh) == 1)
+rig.fireAs(ann, "Egg", "pet", fresh.u)
+rig.step(0.5)
+check("pet follows", ann:GetAttribute("Pet") == "z1r1", ann:GetAttribute("Pet"))
+
+-- Treadmill
+local belt = Bases.beltCFrame(a.base)
+rig.fireAs(ann, "Train", true)
+rig.step(0.5)
+hop(ann, belt.Position + V3.new(0, 2, 6))
+local pace = Rules.walkSpeed(a.data)
+rig.fireAs(ann, "Train", true)
+rig.step(10)
+check("training adds speed", a.training and a.data.speed >= 18 and a.data.speed <= 24, a.data.speed)
+check("held on the belt", ann.Character.HumanoidRootPart.Anchored)
+local slow = a.data.speed
+for _ = 1, 100 do
+	rig.fireAs(ann, "Tap")
+	rig.step(0.1)
 end
-check("nest opens", rig.workspace:GetAttribute("NestCorner") ~= nil)
-local royal
-for _, m in rig.workspace:GetChildren() do
-	if m.Name == "royal" then
-		royal = m
-	end
-end
-hop(ann, royal:GetPivot().Position + V3.new(0, 0, 8))
-royal.PrimaryPart.RoyalPrompt.Triggered:Fire(ann)
+check("tapping caps at x1.5", a.data.speed - slow > 26 and a.data.speed - slow <= 34, a.data.speed - slow)
+rig.fireAs(ann, "Train", false)
+rig.step(2)
+check("stepped off", not a.training and not ann.Character.HumanoidRootPart.Anchored)
+check("training makes you faster", Rules.walkSpeed(a.data) > pace + 1)
+hop(bob, belt.Position + V3.new(0, 2, 6))
+rig.fireAs(bob, "Train", true)
+rig.step(0.5)
+check("no training at someone else's base", not b.training)
+a.data.cash = 1e6
+rig.fireAs(ann, "Buy", "mill")
+rig.fireAs(ann, "Buy", "trail")
+rig.step(0.5)
+check("treadmill and trail bought", a.data.mill == 2 and a.data.trails == 1 and math.abs(Rules.trainRate(a.data) - 8.4) < 0.01, Rules.trainRate(a.data))
+rig.fireAs(ann, "Trail", 5)
 rig.step(0.3)
-check("royal egg taken", Carry.find(a, "royal") ~= nil)
+check("cannot wear a locked trail", a.data.trail == 1)
+
+-- Potions
+a.data.cash = 1e7
+local cashBefore, luck = Rules.multiplier(a.data), Rules.luck(a.data)
+rig.fireAs(ann, "Potion", "cash")
+rig.fireAs(ann, "Potion", "luck")
+rig.step(0.5)
+check("potions work", math.abs(Rules.multiplier(a.data) / cashBefore - 2) < 0.01 and Rules.luck(a.data) > luck)
+
+-- Guardians
+local Lair = rig.workspace.Beasts
+check("five guardians", #Lair:GetChildren() == 5)
+local function lairEgg(zone)
+	for _, m in rig.workspace:GetChildren() do
+		if m.Name == "LairEgg" and m:GetAttribute("Zone") == zone then
+			return m
+		end
+	end
+	return nil
+end
+a.data.speed = 0
+a.data.up.boots = nil
+a.data.boosts = {}
+local prize = lairEgg(1)
+check("lair egg is Epic or better", Eggs.get(string.sub(prize:GetAttribute("Look"), 5)).rarity >= 4)
+hop(ann, prize:GetPivot().Position + V3.new(0, 0, -6))
+prize.LairPrompt.Triggered:Fire(ann)
+rig.step(0.3)
+check("lair egg taken", Carry.find(a, "royal") ~= nil)
 rig.step(6)
-check("standing still gets caught", Carry.find(a, "royal") == nil and toast("took its egg back"))
-rig.step(6)
-royal = nil
-for _, m in rig.workspace:GetChildren() do
-	if m.Name == "royal" then
-		royal = m
+check("standing still gets caught", Carry.find(a, "royal") == nil and toast("caught you"))
+rig.step(14)
+prize = lairEgg(1)
+check("egg returns to the lair", prize ~= nil)
+
+-- Run for it honestly: a slow runner is caught, a trained one gets out.
+local function escape(points)
+	a.data.speed = points
+	a.exemptUntil = rig.now + 1
+	local start = lairEgg(1)
+	rig.moveTo(ann, start:GetPivot().Position + V3.new(-3, 0, -3))
+	rig.step(1.2)
+	start.LairPrompt.Triggered:Fire(ann)
+	rig.step(0.1)
+	local root = ann.Character.HumanoidRootPart
+	local speed = Rules.walkSpeed(a.data) * Config.Carry.RoyalSlow
+	local goal = a.base.cf.Position
+	for _ = 1, 400 do
+		if Carry.find(a, "royal") == nil then
+			return a.data.stats.royal > 0
+		end
+		rig.moveTo(ann, root.Position + ((goal - root.Position) * V3.new(1, 0, 1)).Unit * speed / 15)
+		rig.step(1 / 15)
+	end
+	return false
+end
+check("too slow: caught", escape(0) == false)
+rig.step(16)
+check("trained: escapes", escape(400) == true)
+check("lair egg delivered", a.data.stats.royal == 1, a.data.stats.royal)
+rig.step(9)
+check("guardian went home", Lair.Beast1:GetAttribute("State") == "sleep", Lair.Beast1:GetAttribute("State"))
+b.data.zones = 1
+local far = lairEgg(4)
+hop(bob, far:GetPivot().Position + V3.new(0, 0, -6))
+far.LairPrompt.Triggered:Fire(bob)
+rig.step(0.3)
+check("locked zone's guardian refuses", #b.carried == 0)
+
+-- The Dash
+local Train = rig.require(rig.server.Services.TrainService)
+hop(ann, V3.new(0, 4, -155))
+rig.workspace.Map.Dash.Pad.DashPrompt.Triggered:Fire(ann)
+rig.step(0.3)
+check("dash starts", a.dash ~= nil)
+rig.moveTo(ann, Train.Points[8])
+rig.step(0.6)
+check("cannot skip to the finish", a.dash ~= nil and a.dash.nextPoint == 1, a.dash and a.dash.nextPoint)
+a.data.speed = 1000
+local points = a.data.speed
+local lap = rig.now
+for _, goal in Train.Points do
+	local root = ann.Character.HumanoidRootPart
+	while a.dash and ((root.Position - goal) * V3.new(1, 0, 1)).Magnitude > 8 do
+		local way = (goal - root.Position) * V3.new(1, 0, 1)
+		rig.moveTo(ann, root.Position + way.Unit * math.min(way.Magnitude, Rules.walkSpeed(a.data) / 15))
+		rig.step(1 / 15)
 	end
 end
-check("egg goes back to the nest", royal ~= nil)
-if royal then
-	hop(ann, royal:GetPivot().Position + V3.new(0, 0, 8))
-	royal.PrimaryPart.RoyalPrompt.Triggered:Fire(ann)
-	hop(ann, baseSpot(ann))
-	check("royal egg delivered", a.data.stats.royal == 1, a.data.stats.royal)
-	check("nest closes", rig.workspace:FindFirstChild("Burrowback") == nil)
+rig.step(0.5)
+check("lap finishes with a medal", a.data.bestDash > 20 and a.data.speed > points, string.format("%.1fs", a.data.bestDash))
+rig.workspace.Map.Dash.Pad.DashPrompt.Triggered:Fire(ann)
+rig.step(0.3)
+check("dash cooldown", a.dash == nil)
+
+-- Robux: ids are faked here, exactly as tools/store.py would fill them in.
+local Ids = rig.require(rig.shared.StoreIds)
+local Store = rig.require(rig.server.Services.StoreService)
+Ids.passes.cash2, Ids.products.hatchAll = 111, 222
+rig.fireAs(ann, "Prompt", "cash2")
+rig.fireAs(ann, "Prompt", "nonsense")
+rig.step(0.3)
+check("prompt opens the real pass only", #rig.prompted == 1 and rig.prompted[1] == 111)
+local plain = Rules.multiplier(a.data)
+local market = rig.game:GetService("MarketplaceService")
+market.PromptGamePassPurchaseFinished:Fire(ann, 111, false)
+check("cancelled purchase gives nothing", not a.data.passes.cash2)
+market.PromptGamePassPurchaseFinished:Fire(ann, 111, true)
+check("pass applies at once", a.data.passes.cash2 and math.abs(Rules.multiplier(a.data) / plain - 2) < 0.01)
+local slowEgg = Data.grantEgg(a, "z1r8", false)
+local decision
+local function receipt(id)
+	decision = nil
+	coroutine.wrap(function()
+		decision = Store.receipt({ PlayerId = 1, PurchaseId = id, ProductId = 222 })
+	end)()
+	rig.step(0.5)
 end
+receipt("r1")
+check("product granted and saved", slowEgg.a == true and tostring(decision):find("PurchaseGranted") ~= nil, decision)
+local again = Data.grantEgg(a, "z1r8", false)
+receipt("r1")
+check("same receipt never grants twice", again.a == nil and tostring(decision):find("PurchaseGranted") ~= nil)
+decision = Store.receipt({ PlayerId = 999, PurchaseId = "r2", ProductId = 222 })
+check("absent buyer is retried later", tostring(decision):find("NotProcessedYet") ~= nil)
+
+-- Uploaded meshes: turned, scaled and renamed by the importer, they still line up.
+local Bounds = rig.require(rig.shared.ModelBounds)
+local ModelIds = rig.require(rig.shared.ModelIds)
+local Library = rig.require(rig.shared.ModelLibrary)
+local function import(id, textured)
+	local file = rig.new("Model")
+	local turned = roblox.CFrame.Angles(0, math.pi, 0)
+	for name, at in Bounds[id] do
+		local mesh = rig.new("MeshPart")
+		mesh.Name = name
+		mesh.TextureID = if textured then "rbxassetid://1" else ""
+		mesh.Size = V3.new(at[4], at[5], at[6]) * 3
+		mesh.CFrame = turned * roblox.CFrame.new(V3.new(at[1], at[2], at[3]) * 3)
+		mesh.Parent = file
+	end
+	return file
+end
+rig.assets[77], rig.assets[78] = import("z4r5", true), import("z1r1", false)
+ModelIds.z4r5, ModelIds.z1r1 = 77, 78
+rig.game:GetService("ReplicatedStorage").Models:Destroy()
+coroutine.wrap(function()
+	rig.require(rig.server.Services.ModelLoader).start()
+end)()
+rig.step(1)
+local wanted = Library.bounds("z4r5")
+local made = Library.build("z4r5", {})
+local _, got = made:GetBoundingBox()
+check("mesh model replaces boxes", made.PrimaryPart:IsA("MeshPart"))
+check("mesh model has the right size", (got - wanted).Magnitude < 2.5, `{got} vs {wanted}`)
+check("mesh model faces forward", made:FindFirstChild("H_solid").Position.Z < 0)
+check("a mesh that lost its colours is rejected", Library.build("z1r1", {}).PrimaryPart:IsA("Part"))
+check("every model exists", (function()
+	local Names = rig.require(rig.shared.Creatures).Names
+	for id in Names do
+		if not Library.has(id) then
+			return false
+		end
+	end
+	for _, egg in Eggs.List do
+		if not Library.has("egg_" .. egg.id) then
+			return false
+		end
+	end
+	return true
+end)())
 
 -- Holes refill
 hop(ann, baseSpot(ann))

@@ -175,7 +175,9 @@ function Dig.start(touchGui: ScreenGui)
 		outline.Adornee = tile
 		outline.Color3 = if locked then Kit.Color.Red else Kit.Color.White
 		local now = os.clock()
-		if not holding or now - lastSwing < Rules.interval(Rules.level(data, "speed")) then
+		-- The Auto Dig pass swings by itself while you stand in the pit.
+		local auto = data.passes.auto == true and tile ~= nil and not locked and player:GetAttribute("Carrying") == nil and ((player:GetAttribute("Bag") or 0) :: number) < Rules.capacity(data)
+		if not (holding or auto) or now - lastSwing < Rules.interval(Rules.level(data, "speed")) then
 			return
 		end
 		if thiefNearby() then

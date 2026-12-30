@@ -3,10 +3,12 @@
 local Players = game:GetService("Players")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
+local Creatures = require(Shared.Creatures)
 local Eggs = require(Shared.Eggs)
 local Format = require(Shared.Format)
 local Net = require(Shared.Net)
 local Rules = require(Shared.Rules)
+local StoreIds = require(Shared.StoreIds) :: any
 local Icons = require(script.Parent.Icons)
 local Kit = require(script.Parent.Kit)
 local Sound = require(script.Parent.Parent.Controllers.Sound)
@@ -40,6 +42,14 @@ local function goal(snapshot: State.Snapshot): (string, number)
 		return "Bag full. Take your eggs home", 1
 	elseif d.shovel == 1 then
 		return "Buy the Garden Spade in the Shop", d.cash / Config.Shovels[2].cost
+	elseif d.speed < 60 then
+		return "Train on your treadmill to get faster", d.speed / 60
+	elseif d.stats.royal == 0 then
+		local need = Config.Lairs[1].speed
+		if Rules.walkSpeed(d) < need then
+			return `Reach running speed {math.ceil(need)} to outrun Burrowback`, Rules.walkSpeed(d) / need
+		end
+		return "Steal Burrowback's egg from the pit corner", 1
 	end
 	local zone = Config.Zones[d.zones + 1]
 	if zone then
@@ -51,31 +61,40 @@ end
 
 function Hud.build(gui: Instance, open: { [string]: () -> () })
 	-- Left: cash above the menu buttons.
-	local left = make("Frame", { Name = "Left", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.46, 0), Size = UDim2.fromOffset(196, 420), BackgroundTransparency = 1, Parent = gui }, { Kit.list(10) })
+	local left = make("Frame", { Name = "Left", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 16, 0.46, 0), Size = UDim2.fromOffset(260, 400), BackgroundTransparency = 1, Parent = gui }, { Kit.list(10) })
 	local cashRow = make("Frame", { Size = UDim2.fromOffset(260, 52), BackgroundTransparency = 1, LayoutOrder = 1, Parent = left })
 	Icons.get("cash", { Size = UDim2.fromOffset(56, 56), Position = UDim2.fromOffset(-2, -4) }).Parent = cashRow
 	local cash = Kit.text("$0", 40, { Size = UDim2.new(1, -60, 1, 0), Position = UDim2.fromOffset(60, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(150, 246, 120) }, 4)
 	cash.Parent = cashRow
 	local rate = Kit.text("+$0/s", 20, { Size = UDim2.fromOffset(240, 24), LayoutOrder = 2, TextXAlignment = Enum.TextXAlignment.Left }, 3)
 	rate.Parent = left
+	local speedRow = make("Frame", { Size = UDim2.fromOffset(260, 36), BackgroundTransparency = 1, LayoutOrder = 3, Parent = left })
+	Icons.get("boots", { Size = UDim2.fromOffset(40, 40), Position = UDim2.fromOffset(4, -2) }).Parent = speedRow
+	local speed = Kit.text("0", 28, { Size = UDim2.new(1, -60, 1, 0), Position = UDim2.fromOffset(60, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = Color3.fromRGB(120, 220, 255) }, 4)
+	speed.Parent = speedRow
 
-	local grid = make("Frame", { Size = UDim2.fromOffset(188, 288), BackgroundTransparency = 1, LayoutOrder = 3, Parent = left }, {
-		make("UIGridLayout", { CellSize = UDim2.fromOffset(86, 86), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local grid = make("Frame", { Size = UDim2.fromOffset(250, 250), BackgroundTransparency = 1, LayoutOrder = 4, Parent = left }, {
+		make("UIGridLayout", { CellSize = UDim2.fromOffset(74, 74), CellPadding = UDim2.fromOffset(11, 11), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	local badges: { [string]: Frame } = {}
 	for i, item in {
 		{ "Shop", "shop", C.Orange }, { "Eggs", "eggs", C.Green }, { "Index", "index", C.Blue },
-		{ "Rebirth", "rebirth", C.Purple }, { "Rewards", "gift", C.Gold }, { "Settings", "settings", C.Teal },
+		{ "Speed", "boots", Color3.fromRGB(255, 112, 168) }, { "Potions", "potion", Color3.fromRGB(120, 92, 226) }, { "Rebirth", "rebirth", C.Purple },
+		{ "Rewards", "gift", C.Gold }, { "Settings", "settings", C.Teal }, { "Store", "gem", Color3.fromRGB(40, 176, 120) },
 	} do
 		local name = item[1] :: string
-		local button = Kit.button(name, item[3] :: Color3, UDim2.fromOffset(86, 86), function()
+		-- The Robux store only appears once its passes exist on Roblox.
+		if name == "Store" and next(StoreIds.passes) == nil and next(StoreIds.products) == nil then
+			continue
+		end
+		local button = Kit.button(name, item[3] :: Color3, UDim2.fromOffset(74, 74), function()
 			open[name]()
-		end, 17)
+		end, 15)
 		button.root.Name = name
 		button.root.LayoutOrder = i
 		button.label.Size = UDim2.new(1, -4, 0, 20)
-		button.label.Position = UDim2.new(0, 2, 1, -23)
-		Icons.get(item[2] :: string, { Size = UDim2.fromOffset(56, 56), Position = UDim2.new(0.5, -28, 0, 2) }).Parent = button.face
+		button.label.Position = UDim2.new(0, 2, 1, -21)
+		Icons.get(item[2] :: string, { Size = UDim2.fromOffset(48, 48), Position = UDim2.new(0.5, -24, 0, 1) }).Parent = button.face
 		button.root.Parent = grid
 		local badge = make("Frame", { Name = "Badge", Size = UDim2.fromOffset(26, 26), Position = UDim2.new(1, -17, 0, -8), BackgroundColor3 = C.Red, Visible = false, ZIndex = 3, Parent = button.root }, { Kit.corner(13), Kit.stroke(3) })
 		Kit.text("!", 18, { Size = UDim2.fromScale(1, 1), TextColor3 = C.White, ZIndex = 3 }).Parent = badge
@@ -99,8 +118,8 @@ function Hud.build(gui: Instance, open: { [string]: () -> () })
 	shield.label.Position = UDim2.fromOffset(46, 0)
 	Icons.get("shield", { Size = UDim2.fromOffset(42, 42), Position = UDim2.fromOffset(6, 4) }).Parent = shield.face
 	shield.root.Parent = right
-	local _, nestText = pill(right, 2, "eggs", 190)
-	local rushPill, rushText = pill(right, 3, "luck", 190)
+	local rushPill, rushText = pill(right, 2, "luck", 200)
+	local boostPill, boostText = pill(right, 3, "potion", 200)
 
 	-- Bottom centre: the bag.
 	local bag = Kit.card(UDim2.fromOffset(200, 50), C.Cream, { Name = "Bag", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Parent = gui })
@@ -205,9 +224,16 @@ function Hud.build(gui: Instance, open: { [string]: () -> () })
 				else
 					shield.set("Shield", C.Blue, true)
 				end
-				nestText.Text = if workspace:GetAttribute("NestCorner") then "Royal Nest open!" else `Nest in {Format.time(((workspace:GetAttribute("NestAt") or serverNow) :: number) - serverNow)}`
-				local rush = workspace:GetAttribute("Rush") == true
-				rushText.Text = `{if rush then "Egg Rush" else "Rush in"} {Format.time(((workspace:GetAttribute("RushAt") or serverNow) :: number) - serverNow)}`
+				speed.Text = `{Format.number((player:GetAttribute("Speed") or 0) :: number)}  ({math.floor(Rules.walkSpeed(d))})`
+				local best = 0
+				for _, ends in d.boosts do
+					best = math.max(best, ends - os.time())
+				end
+				boostPill.Visible = best > 0
+				boostText.Text = `Boost {Format.time(best)}`
+				local storm = workspace:GetAttribute("Storm") == true
+				local rush = storm or workspace:GetAttribute("Rush") == true
+				rushText.Text = `{if storm then "Gold Storm" elseif rush then "Egg Rush" elseif workspace:GetAttribute("NextStorm") then "Storm in" else "Rush in"} {Format.time(((workspace:GetAttribute("RushAt") or serverNow) :: number) - serverNow)}`
 				rushPill.BackgroundColor3 = if rush then C.Gold else C.Cream
 
 				local nextShovel = Config.Shovels[d.shovel + 1]
@@ -225,17 +251,17 @@ function Hud.build(gui: Instance, open: { [string]: () -> () })
 end
 
 -- The find card: small and quick for common eggs, a full moment for rare ones.
-function Hud.buildReveal(gui: Instance): (string, boolean) -> ()
+function Hud.buildReveal(gui: Instance): (string, boolean, boolean?) -> ()
 	local flash = make("Frame", { Name = "Flash", Size = UDim2.fromScale(3, 3), Position = UDim2.fromScale(-1, -1), BackgroundTransparency = 1, ZIndex = 10, Parent = gui })
 	local card = make("Frame", { Name = "Reveal", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(340, 330), BackgroundTransparency = 1, Visible = false, ZIndex = 11, Parent = gui })
 	local scale = make("UIScale", { Parent = card })
 	local id = 0
-	return function(eggId: string, golden: boolean)
+	return function(eggId: string, golden: boolean, animal: boolean?)
 		id += 1
 		local mine = id
 		local egg = Eggs.get(eggId)
 		local rarity = Config.Rarities[egg.rarity]
-		local big = egg.rarity >= 3 or golden
+		local big = egg.rarity >= 3 or golden or animal == true
 		Kit.clear(card)
 		card.Position = UDim2.fromScale(0.5, if big then 0.46 else 0.7)
 		if egg.rarity >= 3 then
@@ -245,10 +271,11 @@ function Hud.buildReveal(gui: Instance): (string, boolean) -> ()
 				})
 			end
 		end
-		Icons.egg(eggId, golden, { Size = UDim2.fromOffset(230, 230), Position = UDim2.fromOffset(55, 6), ZIndex = 12 }).Parent = card
-		Kit.text((if golden then "Golden " else "") .. egg.name, 32, { Position = UDim2.fromOffset(-80, 232), Size = UDim2.new(1, 160, 0, 36), ZIndex = 13 }, 4).Parent = card
+		local look = { Size = UDim2.fromOffset(240, 230), Position = UDim2.fromOffset(50, 2), ZIndex = 12 };
+		(if animal then Icons.animal(eggId, golden, look) else Icons.egg(eggId, golden, look)).Parent = card
+		Kit.text((if golden then "Golden " else "") .. (if animal then Creatures.Names[eggId] else egg.name), 32, { Position = UDim2.fromOffset(-80, 232), Size = UDim2.new(1, 160, 0, 36), ZIndex = 13 }, 4).Parent = card
 		Kit.text(rarity.name, 28, { Position = UDim2.fromOffset(0, 268), TextColor3 = rarity.color, ZIndex = 13 }, 4).Parent = card
-		Kit.text(`{Format.cash(Rules.eggIncome(eggId, golden))}/s`, 22, { Position = UDim2.fromOffset(0, 300), TextColor3 = Color3.fromRGB(150, 246, 120), ZIndex = 13 }, 3).Parent = card
+		Kit.text(`{Format.cash(Rules.eggIncome(eggId, golden, animal == true))}/s`, 22, { Position = UDim2.fromOffset(0, 300), TextColor3 = Color3.fromRGB(150, 246, 120), ZIndex = 13 }, 3).Parent = card
 		card.Visible = true
 		local full = if big then 1 + math.max(0, egg.rarity - 4) * 0.08 else 0.55
 		if State.setting("reduced") then

@@ -26,9 +26,18 @@ local TEMPLATE = {
 	stats = { dug = 0, found = 0, stolen = 0, defended = 0, royal = 0, bestRarity = 0 },
 	claimed = {},
 	daily = { day = 0, count = 0 },
-	settings = { sound = true, reduced = false },
+	settings = { sound = true, music = true, reduced = false },
 	play = 0,
 	seen = 0,
+	speed = 0,
+	mill = 1,
+	trail = 0, -- the trail being worn
+	trails = 0, -- how many are unlocked, in order
+	boosts = {},
+	passes = {},
+	pets = {},
+	bestDash = 0,
+	receipts = {},
 }
 
 local DataService = {}
@@ -41,6 +50,10 @@ end
 local function migrate(data: Rules.Data)
 	data.shovel = math.clamp(data.shovel, 1, #Config.Shovels)
 	data.zones = math.clamp(data.zones, 1, #Config.Zones)
+	data.mill = math.clamp(data.mill, 1, #Config.Treadmills)
+	data.trails = math.clamp(data.trails, 0, #Config.Trails)
+	data.trail = math.clamp(data.trail, 0, data.trails)
+	data.passes = {} -- asked from Roblox again every session
 	local seen, used = {}, {}
 	for i = #data.eggs, 1, -1 do
 		local egg = data.eggs[i]
@@ -48,6 +61,9 @@ local function migrate(data: Rules.Data)
 			table.remove(data.eggs, i)
 		else
 			seen[egg.u] = true
+			if not egg.a and not egg.h then
+				egg.h = os.time()
+			end
 			if egg.s then
 				if used[egg.s] or egg.s > Rules.stands(data) then
 					egg.s = nil
@@ -168,9 +184,26 @@ function DataService.grantEgg(session: Sessions.Session, id: string, golden: boo
 		NetServer.toast(session.player, "Storage full. Egg sold.", "warn")
 		return nil, isNew
 	end
-	local egg: Rules.OwnedEgg = { u = string.gsub(HttpService:GenerateGUID(false), "-", ""), i = id, g = golden or nil, s = stand }
+	local egg: Rules.OwnedEgg = { u = string.gsub(HttpService:GenerateGUID(false), "-", ""), i = id, g = golden or nil, s = stand, h = os.time() + math.ceil(Rules.hatchTime(data, id)) }
 	table.insert(data.eggs, egg)
 	return egg, isNew
+end
+
+-- Turns every egg whose timer is up into its animal. Returns the ones that hatched.
+function DataService.hatchReady(session: Sessions.Session, everything: boolean?): { Rules.OwnedEgg }
+	local out = {}
+	local now = os.time()
+	for _, egg in session.data.eggs do
+		if not egg.a and not session.missing[egg.u] and (everything or now >= (egg.h or 0)) then
+			egg.a, egg.h = true, nil
+			session.data.pets[egg.i] = (session.data.pets[egg.i] or 0) + 1
+			table.insert(out, egg)
+		end
+	end
+	if #out > 0 then
+		session.dirty = true
+	end
+	return out
 end
 
 local function snapshot(session: Sessions.Session): any
@@ -184,6 +217,8 @@ local function snapshot(session: Sessions.Session): any
 			cash = d.cash, earned = d.earned, rebirths = d.rebirths, shovel = d.shovel, zones = d.zones,
 			up = d.up, eggs = d.eggs, index = d.index, stats = d.stats, claimed = d.claimed,
 			daily = d.daily, settings = d.settings, play = d.play, seen = d.seen,
+			speed = d.speed, mill = d.mill, trail = d.trail, trails = d.trails, boosts = d.boosts, passes = d.passes,
+			pets = d.pets, pet = d.pet, bestDash = d.bestDash, receipts = {},
 		},
 		missing = missing,
 		carried = #session.carried,
@@ -216,8 +251,12 @@ end
 function DataService.publish(session: Sessions.Session)
 	local d = session.data
 	session.player:SetAttribute("Cash", d.cash)
+	session.player:SetAttribute("Speed", math.floor(d.speed))
+	session.player:SetAttribute("Trail", d.trail)
+	local pet = d.pet and DataService.findEgg(session, d.pet)
+	session.player:SetAttribute("Pet", if pet and pet.a then pet.i .. (if pet.g then "|gold" else "") else nil)
 	leaderstat(session.player, "Cash", Format.cash(d.cash))
-	leaderstat(session.player, "Eggs", Format.number(#d.eggs))
+	leaderstat(session.player, "Speed", Format.number(d.speed))
 	leaderstat(session.player, "Rebirths", Format.number(d.rebirths))
 	if session.dirty and session.ready then
 		session.dirty = false

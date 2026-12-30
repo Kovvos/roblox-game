@@ -2,6 +2,7 @@
 -- Stealing and defending. The egg stays in the owner's save until the thief gets it home.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
+local Creatures = require(Shared.Creatures)
 local Eggs = require(Shared.Eggs)
 local Rules = require(Shared.Rules)
 local BaseService = require(script.Parent.BaseService)
@@ -13,6 +14,10 @@ local Sessions = require(script.Parent.Sessions)
 type Session = Sessions.Session
 type Carried = Sessions.Carried
 local StealService = {}
+
+function StealService.nameOf(egg: Rules.OwnedEgg): string
+	return if egg.a then Creatures.Names[egg.i] else Eggs.get(egg.i).name
+end
 
 local function reason(thief: Session, owner: Session, uid: string, held: number): string?
 	local now = os.clock()
@@ -47,7 +52,11 @@ local function finish(thief: Session, item: Carried, ownerSession: Session?)
 		return
 	end
 	table.remove(ownerSession.data.eggs, at)
-	DataService.grantEgg(thief, egg.i, egg.g == true)
+	local won = DataService.grantEgg(thief, egg.i, egg.g == true)
+	if won and egg.a then
+		won.a, won.h = true, nil
+		thief.data.pets[won.i] = (thief.data.pets[won.i] or 0) + 1
+	end
 	DataService.stat(thief, "stolen", 1)
 	local now = os.clock()
 	thief.pairCooldown[ownerSession.player.UserId] = now + Config.Steal.PairCooldown
@@ -57,7 +66,7 @@ local function finish(thief: Session, item: Carried, ownerSession: Session?)
 	BaseService.refresh(thief)
 	DataService.saveSoon(ownerSession)
 	DataService.saveSoon(thief)
-	local name = Eggs.get(egg.i).name
+	local name = StealService.nameOf(egg)
 	NetServer.toast(thief.player, `You stole {ownerSession.player.DisplayName}'s {name}!`, "good")
 	NetServer.toast(ownerSession.player, `{thief.player.DisplayName} got away with your {name}. Your base is now protected for 2 minutes.`, "bad")
 	NetServer.sendAll("Fx", "stealDone", thief.player.UserId, ownerSession.player.UserId)
@@ -72,7 +81,7 @@ local function giveBack(thief: Session, item: Carried, why: string)
 		owner.missing[item.uid] = nil
 		owner.dirty = true
 		BaseService.refresh(owner)
-		NetServer.toast(owner.player, `Your {Eggs.get(item.id).name} is safe on its stand again.`, "good")
+		NetServer.toast(owner.player, `Your {if item.hatched then Creatures.Names[item.id] else Eggs.get(item.id).name} is safe on its stand again.`, "good")
 		NetServer.send(owner.player, "Fx", "stealSafe")
 	end
 end
@@ -104,11 +113,12 @@ function StealService.start()
 		owner.dirty = true
 		-- Robbing someone ends your own protection, so nobody steals from behind a wall.
 		thief.protectedUntil = 0
-		CarryService.add(thief, { kind = "stolen", id = egg.i, golden = egg.g == true, uid = uid, owner = ownerPlayer, expires = os.clock() + Config.Steal.Timeout })
+		CarryService.add(thief, { kind = "stolen", id = egg.i, golden = egg.g == true, uid = uid, hatched = egg.a == true, owner = ownerPlayer, expires = os.clock() + Config.Steal.Timeout })
 		BaseService.refresh(owner)
-		local name = Eggs.get(egg.i).name
+		thief.dash = nil
+		local name = StealService.nameOf(egg)
 		NetServer.toast(player, `Run home with the {name}!`, "good")
-		NetServer.send(ownerPlayer, "Fx", "stealAlert", player.UserId, egg.i, egg.g == true)
+		NetServer.send(ownerPlayer, "Fx", "stealAlert", player.UserId, name)
 		NetServer.sendAll("Fx", "stealStart", player.UserId, ownerPlayer.UserId)
 	end
 

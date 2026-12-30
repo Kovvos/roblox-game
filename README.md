@@ -1,10 +1,17 @@
 # Dig for an Egg
 
-A multiplayer Roblox digging simulator. Dig the pit, carry eggs home, show them off, and stop thieves.
+A multiplayer Roblox digging simulator. Dig up eggs, hatch them into 40 pixel animals, train your speed, outrun five guardians, and stop thieves.
 
 ## How publishing works
 
-Every push to `main` type-checks the code, plays the game offline with fake players, builds the place with Rojo and publishes it. It needs one repository secret, `ROBLOX_API_KEY`, with `universe:publish` for this game. To publish again without a change: Actions, "Check and publish", Run workflow.
+Every push to `main` type-checks the code, plays the game offline with fake players, builds the place with Rojo and publishes it. It needs one repository secret, `ROBLOX_API_KEY`. What the key may do decides what you get:
+
+| Permission on the key | What it turns on |
+|---|---|
+| `universe:publish` | Publishing. Required. |
+| Assets API, read and write | Fine-pixel models with studs. Without it, animals and scenery are built from chunkier boxes. |
+| `game-pass` read and write, `developer-product` read and write | Creates the game passes and products once and shows the Store. Without it, the Store button stays hidden. |
+ To publish again without a change: Actions, "Check and publish", Run workflow.
 
 Edits made to the place in Roblox Studio are replaced by the next publish. Change the files here instead.
 
@@ -31,9 +38,10 @@ Rojo places all of this for you from `default.project.json`. There is nothing to
 | Module | Job |
 |---|---|
 | `Config` | Every price, odd, timer and reward. Start here to rebalance. |
-| `Eggs` | The 40 eggs: names, colours, shapes |
+| `Eggs`, `Creatures` | Names of the 40 eggs, 40 animals and 5 guardians |
 | `Rules` | Income, luck, costs and odds. The menus use the same maths as the server. |
-| `EggModel`, `ShovelModel` | Build models from parts |
+| `ModelLibrary`, `EggModel`, `ShovelModel` | Build any animal, egg, monster, prop or shovel |
+| `Voxels`, `ModelBounds`, `ModelIds`, `StoreIds` | Written by the tools. Don't edit by hand. |
 | `Grid`, `Format`, `Net` | Pit layout, number formatting, remote names |
 
 ### Server
@@ -44,7 +52,10 @@ Rojo places all of this for you from `default.project.json`. There is nothing to
 | `NetServer`, `SecurityService` | Request checks, movement checks |
 | `MapBuilder`, `BaseService` | The island and the eight bases |
 | `DigService`, `CarryService` | Digging, finding, carrying, banking |
-| `StealService`, `NestService` | Stealing and defending, the Royal Nest and Burrowback |
+| `StealService`, `LairService` | Stealing and defending, the five guardians and their eggs |
+| `TrainService` | Treadmills and the Dash race |
+| `StoreService` | Game passes, products, receipts, hatching |
+| `Showcase`, `ModelLoader` | Things on display, uploaded models |
 | `ShopService`, `GearService`, `RewardService`, `LeaderboardService` | Buying, shovels, gifts and goals, top ten boards |
 
 ## Stealing rules
@@ -72,8 +83,30 @@ Each one is rate limited and type checked in `NetServer` before anything else ru
 | `Claim` | reward id | 3 | not claimed, earned, server's own date |
 | `Setting` | name, on/off | 4 | known setting |
 | `Ready` | nothing | 1 | starts sending your save |
+| `Train` | on/off | 3 | at your own treadmill, bag empty |
+| `Tap` | nothing | 6 | only while training, bonus capped at x1.5 |
+| `Trail` | trail number | 3 | you own it |
+| `Potion` | potion name | 3 | cash |
+| `Prompt` | item name | 1 | only opens Roblox's own purchase window |
 
 Prices, positions, odds and rewards are never accepted from a client.
+
+## Models
+
+`tools/sculpts` holds every animal, egg and prop as simple shapes. To change one:
+
+1. Edit its line in `tools/sculpts/Creatures.luau`.
+2. `rojo sourcemap default.project.json -o sourcemap.json`
+3. `lune run tools/export.luau`
+4. `python3 tools/voxelize.py` (needs numpy, scipy, trimesh and pillow)
+
+## Music
+
+Four tracks from APM Music in Roblox's own audio library: Happy Song, Night Out, Running and Stadium Rave. The ids are at the top of `src/client/Controllers/Music.luau`.
+
+## Paid items
+
+Prices are in `Config.Passes` and `Config.Products`. They are used once, when an item is first created. After that, change prices on the Creator Dashboard. Nothing random is sold for Robux, and every item's effect can be reached by playing.
 
 ## Tests
 

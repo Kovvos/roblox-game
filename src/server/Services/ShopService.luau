@@ -21,6 +21,7 @@ local function pay(session: Session, cost: number): boolean
 	NetServer.toast(session.player, `You need {Format.cash(cost - session.data.cash)} more.`, "warn")
 	return false
 end
+ShopService.pay = pay
 
 function ShopService.buy(session: Session, what: string)
 	local data = session.data
@@ -30,6 +31,20 @@ function ShopService.buy(session: Session, what: string)
 			data.shovel += 1
 			GearService.equip(session)
 			NetServer.sendAll("Fx", "upgrade", session.player.UserId, nextShovel.name)
+		end
+	elseif what == "mill" then
+		local nextMill = Config.Treadmills[data.mill + 1]
+		if nextMill and pay(session, nextMill.cost) then
+			data.mill += 1
+			BaseService.refresh(session)
+			NetServer.sendAll("Fx", "upgrade", session.player.UserId, nextMill.name)
+		end
+	elseif what == "trail" then
+		local nextTrail = Config.Trails[data.trails + 1]
+		if nextTrail and pay(session, nextTrail.cost) then
+			data.trails += 1
+			data.trail = data.trails
+			NetServer.sendAll("Fx", "upgrade", session.player.UserId, nextTrail.name)
 		end
 	elseif what == "zone" then
 		local nextZone = Config.Zones[data.zones + 1]
@@ -73,6 +88,9 @@ local function eggAction(session: Session, action: string, uid: string)
 			return
 		end
 		local value = Rules.sellValue(egg.i, egg.g) * Rules.multiplier(session.data)
+		if session.data.pet == uid then
+			session.data.pet = nil
+		end
 		table.remove(session.data.eggs, at)
 		DataService.addCash(session, value)
 		NetServer.toast(session.player, `Sold for {Format.cash(value)}`, "good")
@@ -99,12 +117,18 @@ local function eggAction(session: Session, action: string, uid: string)
 					locks += 1
 				end
 			end
-			if locks >= Config.Steal.MaxLocks then
-				NetServer.toast(session.player, `You can lock {Config.Steal.MaxLocks} eggs at a time.`, "warn")
+			if locks >= Rules.locks(session.data) then
+				NetServer.toast(session.player, `You can lock {Rules.locks(session.data)} eggs at a time.`, "warn")
 				return
 			end
 		end
 		egg.l = if egg.l then nil else true
+	elseif action == "pet" then
+		if not egg.a then
+			NetServer.toast(session.player, "Wait for it to hatch first.", "warn")
+			return
+		end
+		session.data.pet = if session.data.pet == uid then nil else uid
 	else
 		return
 	end
@@ -140,7 +164,7 @@ local function bulk(session: Session, action: string)
 		local total, count = 0, 0
 		for i = #data.eggs, 1, -1 do
 			local egg = data.eggs[i]
-			if not egg.s and not egg.l and not session.missing[egg.u] then
+			if not egg.s and not egg.l and egg.u ~= data.pet and not session.missing[egg.u] then
 				total += Rules.sellValue(egg.i, egg.g)
 				count += 1
 				table.remove(data.eggs, i)
@@ -186,6 +210,25 @@ function ShopService.start()
 	NetServer.on("Buy", { "string" }, 8, 10, ShopService.buy)
 	NetServer.on("Egg", { "string", "string" }, 8, 10, eggAction)
 	NetServer.on("Bulk", { "string" }, 2, 3, bulk)
+	NetServer.on("Trail", { "number" }, 3, 4, function(session, tier)
+		if tier % 1 == 0 and tier >= 0 and tier <= session.data.trails then
+			session.data.trail = tier
+			session.dirty = true
+		end
+	end)
+	NetServer.on("Potion", { "string" }, 3, 4, function(session, key)
+		for _, potion in Config.Potions do
+			if potion.key == key then
+				if pay(session, Rules.reward(session.data, potion.minutes, potion.floor)) then
+					local now = os.time()
+					session.data.boosts[key] = math.max(now, session.data.boosts[key] or 0) + potion.seconds
+					CarryService.applySpeed(session)
+					NetServer.sendAll("Fx", "upgrade", session.player.UserId, potion.name)
+				end
+				return
+			end
+		end
+	end)
 	NetServer.on("Rebirth", {}, 1, 1, rebirth)
 end
 

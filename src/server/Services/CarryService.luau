@@ -11,6 +11,7 @@ local DataService = require(script.Parent.DataService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local NetServer = require(script.Parent.NetServer)
 local Sessions = require(script.Parent.Sessions)
+local Showcase = require(script.Parent.Showcase)
 
 type Session = Sessions.Session
 type Carried = Sessions.Carried
@@ -58,44 +59,12 @@ local function redraw(session: Session)
 	local special = CarryService.find(session, "stolen") or CarryService.find(session, "royal")
 	session.player:SetAttribute("Carrying", if special then special.kind else nil)
 	session.player:SetAttribute("Bag", #session.carried)
-	local character = session.player.Character
-	local root = Sessions.root(session)
-	if not character then
-		return
-	end
-	local old = character:FindFirstChild("EggStack")
-	if old then
-		old:Destroy()
-	end
-	if not root or #session.carried == 0 then
-		return
-	end
-	local stack = Instance.new("Folder")
-	stack.Name = "EggStack"
-	local onBack = 0
+	-- Every device draws the load itself from this short description.
+	local load = {}
 	for _, item in session.carried do
-		local model: Model?
-		local offset = CFrame.identity
-		if item.kind ~= "dug" then
-			model = EggModel.build(item.id, item.golden, 1.35, true)
-			offset = CFrame.new(0, 5.1, 0)
-		elseif onBack < 4 then
-			model = EggModel.build(item.id, item.golden, 0.55, true)
-			offset = CFrame.new(if onBack % 2 == 0 then -0.6 else 0.6, 0.1 + onBack // 2 * 1.35, 1.25)
-			onBack += 1
-		end
-		local shell = model and model.PrimaryPart
-		if model and shell then
-			EggModel.addAura(model, item.golden)
-			model:PivotTo(root.CFrame * offset)
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = root
-			weld.Part1 = shell
-			weld.Parent = shell
-			model.Parent = stack
-		end
+		table.insert(load, `{item.kind}|{if item.hatched then item.id else "egg_" .. item.id}|{if item.golden then 1 else 0}`)
 	end
-	stack.Parent = character
+	session.player:SetAttribute("Load", if #load > 0 then table.concat(load, ";") else nil)
 end
 CarryService.redraw = redraw
 
@@ -135,10 +104,9 @@ end
 -- A found egg that did not fit in the bag. Anyone with room can grab it.
 function CarryService.dropInWorld(id: string, golden: boolean, position: Vector3)
 	local egg = Eggs.get(id)
-	local model = EggModel.build(id, golden, 1)
-	model:PivotTo(CFrame.new(position + Vector3.new(0, 1.6, 0)))
-	EggModel.addAura(model, golden)
-	local shell = model.PrimaryPart :: BasePart
+	local model = Showcase.place("egg_" .. id, CFrame.new(position), Vector3.new(3.4, 3.4, 3.4), golden)
+	EggModel.addAura(model, id, golden)
+	local shell = model
 	BaseService.billboard(shell, 2.8, {
 		{ text = egg.name, color = Color3.fromRGB(255, 246, 228), size = 1 },
 		{ text = Config.Rarities[egg.rarity].name, color = Config.Rarities[egg.rarity].color, size = 1 },

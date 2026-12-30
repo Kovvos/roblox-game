@@ -78,10 +78,10 @@ function Signal:Fire(...)
 end
 
 local EVENTS = {}
-for _, name in { "Triggered", "PromptButtonHoldBegan", "InputBegan", "InputEnded", "Activated", "Changed", "Touched", "PlayerAdded", "PlayerRemoving", "CharacterAdded", "Died", "OnServerEvent", "OnClientEvent", "Heartbeat", "RenderStepped", "PreSimulation", "TouchTapInWorld", "PromptShown", "PromptTriggered" } do
+for _, name in { "Triggered", "PromptButtonHoldBegan", "InputBegan", "InputEnded", "Activated", "Changed", "Touched", "PlayerAdded", "PlayerRemoving", "CharacterAdded", "Died", "OnServerEvent", "OnClientEvent", "Heartbeat", "RenderStepped", "PreSimulation", "TouchTapInWorld", "PromptShown", "PromptTriggered", "JumpRequest", "ChildAdded", "Destroying", "PromptGamePassPurchaseFinished" } do
 	EVENTS[name] = true
 end
-local COMPUTED = { Health = true, Font = true, AbsoluteSize = true, AbsolutePosition = true, ViewportSize = true, Character = true, LocalPlayer = true, UserId = true, DisplayName = true, TouchEnabled = true, MouseEnabled = true, CharacterAutoLoads = true, WorldPosition = true, UserInputState = true, AssemblyLinearVelocity = true, AssemblyAngularVelocity = true, Transform = true, CurrentCamera = true, CanvasPosition = true, Adornee = true, TextFits = true }
+local COMPUTED = { OnIncomingMessage = true, ProcessReceipt = true, IsPlaying = true, PivotOffset = true, HipHeight = true, RigType = true, Health = true, Font = true, AbsoluteSize = true, AbsolutePosition = true, ViewportSize = true, Character = true, LocalPlayer = true, UserId = true, DisplayName = true, TouchEnabled = true, MouseEnabled = true, CharacterAutoLoads = true, WorldPosition = true, UserInputState = true, AssemblyLinearVelocity = true, AssemblyAngularVelocity = true, Transform = true, CurrentCamera = true, CanvasPosition = true, Adornee = true, TextFits = true }
 
 -- Instances ----------------------------------------------------------------
 local protos, known = {}, {}
@@ -156,6 +156,9 @@ meta.__index = function(self, key)
 		return rawget(self, "_class")
 	end
 	if key == "CFrame" then
+		return CF.new()
+	end
+	if key == "PivotOffset" then
 		return CF.new()
 	end
 	if key == "AbsoluteSize" or key == "CanvasPosition" then
@@ -324,9 +327,9 @@ local function partsOf(model)
 end
 function M:GetPivot()
 	if self:IsA("BasePart") then
-		return self.CFrame
+		return self.CFrame * self.PivotOffset
 	end
-	return if self.PrimaryPart then self.PrimaryPart.CFrame else (self:GetBoundingBox())
+	return if self.PrimaryPart then self.PrimaryPart.CFrame * self.PrimaryPart.PivotOffset else (self:GetBoundingBox())
 end
 function M:PivotTo(cf)
 	local from = self:GetPivot():Inverse()
@@ -351,6 +354,67 @@ function M:GetBoundingBox()
 	return CF.new((lo + hi) / 2), hi - lo
 end
 function M:Play() end
+function M:BulkMoveTo(parts, frames)
+	assert(#parts == #frames, "BulkMoveTo needs matching lists")
+	for i, part in parts do
+		rawget(part, "_props").CFrame = frames[i]
+	end
+end
+function M:AddTag(object, tag)
+	rig.tags[tag] = rig.tags[tag] or {}
+	table.insert(rig.tags[tag], object)
+end
+function M:GetTagged(tag)
+	local out = {}
+	for _, object in rig.tags[tag] or {} do
+		if not rawget(object, "_dead") then
+			table.insert(out, object)
+		end
+	end
+	return out
+end
+function M:IsDescendantOf(other)
+	local p = self.Parent
+	while p and p ~= other do
+		p = p.Parent
+	end
+	return p ~= nil
+end
+rig.tags = {}
+function M:Pause() end
+function M:Resume() end
+function M:Stop() end
+rig.owned, rig.prompted, rig.assets = {}, {}, {}
+function M:UserOwnsGamePassAsync(_, id)
+	return rig.owned[id] == true
+end
+function M:PromptGamePassPurchase(_, id)
+	table.insert(rig.prompted, id)
+end
+function M:PromptProductPurchase(_, id)
+	table.insert(rig.prompted, id)
+end
+function M:LoadAsset(id)
+	task.wait(0.1)
+	return assert(rig.assets[id], "asset not found")
+end
+function M:Clone()
+	local copy = Object.new(rawget(self, "_class"))
+	for k, v in rawget(self, "_props") do
+		rawget(copy, "_props")[k] = v
+	end
+	for k, v in rawget(self, "_attrs") do
+		rawget(copy, "_attrs")[k] = v
+	end
+	for _, child in rawget(self, "_children") do
+		local c = child:Clone()
+		c.Parent = copy
+		if self:IsA("Model") and rawget(self, "_props").PrimaryPart == child then
+			copy.PrimaryPart = c
+		end
+	end
+	return copy
+end
 function M:Emit() end
 
 -- Services -----------------------------------------------------------------
@@ -499,14 +563,19 @@ local fakeStore = {
 					data[k] = v
 				end
 			end
-			local profile = { Data = data, OnSessionEnd = Signal.new() }
+			local profile = { Data = data, OnSessionEnd = Signal.new(), OnAfterSave = Signal.new(), LastSavedData = {}, live = true }
+			function profile:IsActive()
+				return profile.live
+			end
 			function profile:AddUserId() end
 			function profile:Reconcile() end
 			function profile:Save()
 				rig.saves[key] = copy(profile.Data)
+				profile.LastSavedData = copy(profile.Data)
 			end
 			function profile:EndSession()
 				profile:Save()
+				profile.live = false
 				profile.OnSessionEnd:Fire()
 			end
 			return profile
@@ -567,6 +636,15 @@ rig.require = function(target)
 	loaded[target] = loaded[target] or run(target)
 	return loaded[target]
 end
+-- Loads a tool file that isn't part of the game, with stand-ins for its requires.
+function rig.load(path, siblings)
+	local scope: any = table.clone(env)
+	scope.script = { Parent = siblings or {} }
+	scope.require = function(x)
+		return x
+	end
+	return luau.load(fs.readFile(path), { debugName = path, environment = scope, injectGlobals = true })()
+end
 rig.run = function(script)
 	task.spawn(run, script)
 end
@@ -624,6 +702,8 @@ function M:LoadCharacterAsync()
 	hand.Name, hand.CFrame = "RightHand", CF.new(1.5, 3, 156)
 	local humanoid = Object.new("Humanoid")
 	humanoid.Health = 100
+	humanoid.HipHeight = 2
+	humanoid.RigType = roblox.Enum.HumanoidRigType.R15
 	humanoid.Parent = c
 	c.PrimaryPart = root
 	c.Parent = workspace

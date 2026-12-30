@@ -124,7 +124,7 @@ Config.Dig = {
 }
 
 Config.Carry = { Base = 3, DropLife = 30, StolenSlow = 0.82, RoyalSlow = 0.9 }
-Config.Move = { Base = 19, PerLevel = 1.3 }
+Config.Move = { Base = 19, PerLevel = 1.3, Training = 6, TrainingCap = 44 }
 Config.Eggs = { BaseStands = 6, StorageCap = 60, SellSeconds = 60 }
 
 Config.Steal = {
@@ -141,7 +141,80 @@ Config.Steal = {
 	MaxLocks = 3,
 }
 
-Config.Nest = { Every = 210, Life = 150, WakeDelay = 1.6, CarryLimit = 90, CatchReach = 6, SpeedRatio = 0.9, MinSpeed = 17, MinRarity = 4, Zone = 2 }
+-- One guardian per zone. "speed" is how fast it runs; players must be faster while carrying its egg.
+Config.Lairs = {
+	{ name = "Burrowback", speed = 23, reach = 7 },
+	{ name = "Sandsting", speed = 29, reach = 8 },
+	{ name = "Frostmaw", speed = 36, reach = 9 },
+	{ name = "Cinderwyrm", speed = 43, reach = 10 },
+	{ name = "Astralisk", speed = 50, reach = 10 },
+} :: { { name: string, speed: number, reach: number } }
+Config.Nest = { Refill = 100, WakeDelay = 1, CarryLimit = 90, MinRarity = 4 }
+
+-- Training. Speed points turn into running speed on a curve, so every tier still matters.
+Config.Treadmills = {
+	{ name = "Plank Roller", cost = 0, rate = 2, color = rgb(186, 126, 78), trim = rgb(255, 222, 150) },
+	{ name = "Hamster Drum", cost = 220, rate = 7, color = rgb(255, 146, 82), trim = rgb(255, 246, 228) },
+	{ name = "Clay Conveyor", cost = 2700, rate = 24, color = rgb(206, 98, 72), trim = rgb(250, 206, 150) },
+	{ name = "Minecart Wheel", cost = 61000, rate = 80, color = rgb(104, 116, 138), trim = rgb(255, 200, 80) },
+	{ name = "Turbine Track", cost = 1500000, rate = 270, color = rgb(62, 162, 226), trim = rgb(220, 246, 255) },
+	{ name = "Magnet Loop", cost = 28000000, rate = 900, color = rgb(214, 60, 92), trim = rgb(214, 224, 240) },
+	{ name = "Lava Runner", cost = 380000000, rate = 3000, color = rgb(62, 46, 56), trim = rgb(255, 132, 44) },
+	{ name = "Orbit Ring", cost = 5200000000, rate = 10000, color = rgb(76, 56, 160), trim = rgb(150, 238, 255) },
+} :: { { name: string, cost: number, rate: number, color: Color3, trim: Color3 } }
+Config.Train = { TapBonus = 1.5, TapHold = 0.7 }
+
+-- Trails multiply training and leave a ribbon behind you.
+Config.Trails = {
+	{ name = "Dust Trail", cost = 500, mult = 1.2, colors = { rgb(214, 184, 140), rgb(255, 244, 220) } },
+	{ name = "Leaf Trail", cost = 6000, mult = 1.5, colors = { rgb(82, 190, 92), rgb(196, 240, 110) } },
+	{ name = "Bubble Trail", cost = 90000, mult = 2, colors = { rgb(84, 190, 255), rgb(226, 250, 255) } },
+	{ name = "Candy Trail", cost = 1800000, mult = 2.6, colors = { rgb(255, 118, 176), rgb(255, 236, 246) } },
+	{ name = "Ember Trail", cost = 40000000, mult = 3.4, colors = { rgb(255, 84, 40), rgb(255, 214, 80) } },
+	{ name = "Aurora Trail", cost = 700000000, mult = 4.5, colors = { rgb(80, 255, 186), rgb(180, 120, 255) } },
+	{ name = "Void Trail", cost = 12000000000, mult = 6, colors = { rgb(58, 26, 104), rgb(214, 120, 255) } },
+	{ name = "Prism Trail", cost = 200000000000, mult = 8, colors = { rgb(255, 92, 92), rgb(255, 224, 84), rgb(92, 226, 130), rgb(92, 160, 255), rgb(226, 120, 255) } },
+} :: { { name: string, cost: number, mult: number, colors: { Color3 } } }
+
+-- Potions cost minutes of your own income, so they never become free or impossible.
+Config.Potions = {
+	{ key = "cash", name = "Cash Potion", blurb = "x2 cash from eggs and animals", seconds = 300, minutes = 3, floor = 150, color = rgb(96, 204, 92) },
+	{ key = "luck", name = "Lucky Potion", blurb = "x1.5 luck when digging", seconds = 300, minutes = 4, floor = 250, color = rgb(255, 206, 64) },
+	{ key = "speed", name = "Swift Potion", blurb = "+6 running speed", seconds = 180, minutes = 3, floor = 200, color = rgb(84, 180, 255) },
+	{ key = "train", name = "Training Potion", blurb = "x2 speed from treadmills", seconds = 600, minutes = 5, floor = 250, color = rgb(236, 92, 96) },
+	{ key = "dig", name = "Digger Potion", blurb = "x2 shovel power", seconds = 300, minutes = 4, floor = 250, color = rgb(178, 110, 240) },
+} :: { { key: string, name: string, blurb: string, seconds: number, minutes: number, floor: number, color: Color3 } }
+Config.PotionLuck = 1.5
+Config.PotionSpeed = 6
+
+-- Robux items. Everything here can also be reached by playing. Nothing random is sold.
+Config.Passes = {
+	{ key = "cash2", name = "Double Cash", price = 249, blurb = "x2 cash from every egg and animal", icon = "cash" },
+	{ key = "speed2", name = "Double Speed", price = 249, blurb = "x2 speed from every treadmill", icon = "boots" },
+	{ key = "hatch2", name = "Quick Hatch", price = 199, blurb = "New eggs hatch in half the time", icon = "eggs" },
+	{ key = "bag", name = "Big Backpack", price = 199, blurb = "Carry 5 more eggs per trip", icon = "carry" },
+	{ key = "auto", name = "Auto Dig", price = 149, blurb = "Digs for you while you stand by a block", icon = "shop" },
+	{ key = "vip", name = "VIP", price = 399, blurb = "+10% cash, VIP tag, one more egg lock", icon = "gift" },
+} :: { { key: string, name: string, price: number, blurb: string, icon: string } }
+Config.Products = {
+	{ key = "hatchAll", name = "Hatch Everything", price = 29, blurb = "Hatches every egg you own right now", icon = "eggs" },
+	{ key = "train30", name = "Training Boost", price = 39, blurb = "x2 treadmill speed for 30 minutes", icon = "boots" },
+	{ key = "shield", name = "Instant Shield", price = 19, blurb = "Recharges and raises your shield now", icon = "shield" },
+} :: { { key: string, name: string, price: number, blurb: string, icon: string } }
+
+-- The Dash: one lap of the ring road.
+Config.Dash = {
+	Cooldown = 60, Limit = 110, Reach = 20,
+	Medals = {
+		{ name = "Diamond", time = 26, minutes = 8, floor = 4000, speed = 600, color = rgb(120, 232, 255) },
+		{ name = "Gold", time = 38, minutes = 5, floor = 1200, speed = 240, color = rgb(255, 206, 64) },
+		{ name = "Silver", time = 54, minutes = 3, floor = 400, speed = 100, color = rgb(206, 216, 230) },
+		{ name = "Bronze", time = 110, minutes = 1.5, floor = 120, speed = 40, color = rgb(226, 146, 92) },
+	} :: { { name: string, time: number, minutes: number, floor: number, speed: number, color: Color3 } },
+}
+
+Config.Hatch = { Seconds = { 10, 20, 45, 120, 300, 900, 1800, 3600 }, UnhatchedIncome = 0.5, PetCoins = 0.05 }
+Config.Storm = { Golden = 0.25 }
 Config.Offline = { Rate = 0.25, CapHours = 8 }
 Config.Rebirth = { Base = 250000, Growth = 12, Income = 0.5, Luck = 0.1 }
 Config.IndexBonus = { PerEgg = 0.01, PerPage = 0.1 }
@@ -170,8 +243,12 @@ Config.Achievements = {
 	{ id = "steal1", name = "Sticky Fingers", text = "Steal 1 egg", stat = "stolen", goal = 1, minutes = 5, floor = 300 },
 	{ id = "steal2", name = "Master Thief", text = "Steal 25 eggs", stat = "stolen", goal = 25, minutes = 25, floor = 15000 },
 	{ id = "def1", name = "Not Today", text = "Stop 5 thieves", stat = "defended", goal = 5, minutes = 10, floor = 1500 },
-	{ id = "royal1", name = "Royal Getaway", text = "Escape Burrowback 3 times", stat = "royal", goal = 3, minutes = 15, floor = 5000 },
+	{ id = "royal1", name = "Royal Getaway", text = "Outrun 3 guardians", stat = "royal", goal = 3, minutes = 15, floor = 5000 },
 	{ id = "idx1", name = "Collector", text = "Discover 20 different eggs", stat = "index", goal = 20, minutes = 20, floor = 25000 },
+	{ id = "speed1", name = "Warming Up", text = "Reach 500 Speed", stat = "speed", goal = 500, minutes = 4, floor = 300 },
+	{ id = "speed2", name = "Blur", text = "Reach 100K Speed", stat = "speed", goal = 100000, minutes = 20, floor = 30000 },
+	{ id = "pet1", name = "Zookeeper", text = "Hatch 15 different animals", stat = "pets", goal = 15, minutes = 15, floor = 8000 },
+	{ id = "dash1", name = "On the Podium", text = "Win a Gold medal in the Dash", stat = "gold", goal = 1, minutes = 10, floor = 3000 },
 	{ id = "reb1", name = "Fresh Start", text = "Rebirth once", stat = "rebirths", goal = 1, minutes = 10, floor = 5000 },
 }
 

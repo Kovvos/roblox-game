@@ -1,7 +1,9 @@
 --!strict
 -- 3D icons made from parts, so every icon matches the game world.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
 local EggModel = require(Shared.EggModel)
+local ModelLibrary = require(Shared.ModelLibrary)
 local ShovelModel = require(Shared.ShovelModel)
 local Kit = require(script.Parent.Kit)
 
@@ -104,6 +106,12 @@ local MODELS: { [string]: () -> (Model, number?, number?) } = {
 		stand.Parent = model
 		return model, 205, 14
 	end,
+	potion = function()
+		return build({ { v(2.6, 2.6, 2.6), at(0, -0.4, 0), rgb(178, 110, 240), "ball" }, { v(1, 1.2, 1), at(0, 1.1, 0), rgb(226, 240, 255) }, { v(1.3, 0.5, 1.3), at(0, 1.8, 0), rgb(196, 134, 84) }, { v(0.7, 0.7, 0.3), at(-0.5, 0, -1.15), rgb(236, 206, 255), "ball" } }), 195, 8
+	end,
+	gem = function()
+		return build({ { v(2, 2, 2), turn(0, 45, 0) * turn(45, 0, 0), rgb(72, 214, 160) }, { v(1.3, 1.3, 2.3), turn(0, 45, 0) * turn(45, 0, 0), rgb(160, 255, 214) }, { v(2.3, 1.2, 1.2), turn(0, 45, 0) * turn(45, 0, 0), rgb(120, 240, 190) } }), 205, 12
+	end,
 	shield = function()
 		return build({ { v(2.8, 2, 0.6), at(0, 0.7, 0), rgb(84, 190, 255) }, { v(1.98, 1.98, 0.58), at(0, -0.3, 0) * turn(0, 0, 45), rgb(84, 190, 255) }, { v(0.6, 2.4, 0.7), at(0, 0.1, 0), rgb(255, 250, 240) }, { v(1.8, 0.6, 0.7), at(0, 0.4, 0), rgb(255, 250, 240) } }), 192, 5
 	end,
@@ -119,6 +127,39 @@ function Icons.egg(id: string, golden: boolean?, props: { [string]: any }?, hidd
 	if hidden then
 		view.ImageColor3 = Color3.new(0, 0, 0)
 		view.ImageTransparency = 0.45
+	end
+	return view
+end
+
+function Icons.animal(id: string, golden: boolean?, props: { [string]: any }?): ViewportFrame
+	return Kit.viewport(ModelLibrary.build(id, { golden = golden }), props, 212, 12)
+end
+
+-- Ribbon swatch for a trail.
+function Icons.trail(colors: { Color3 }, props: { [string]: any }?): ViewportFrame
+	local parts: { any } = {}
+	for i = 0, 11 do
+		local color = colors[i * #colors // 12 + 1]
+		table.insert(parts, { v(0.55, 1.5 - i * 0.07, 0.3), at(i * 0.48 - 2.6, math.sin(i * 0.7) * 0.5, 0) * turn(0, 0, math.cos(i * 0.7) * 18), color })
+	end
+	return Kit.viewport(build(parts), props, 180, 4)
+end
+
+function Icons.mill(tier: number, props: { [string]: any }?): ViewportFrame
+	local info = Config.Treadmills[tier]
+	local parts: { any } = {
+		{ v(3, 0.6, 5), at(0, 0, 0), info.color }, { v(2.1, 0.3, 4.7), at(0, 0.4, 0), rgb(48, 38, 44) }, { v(0.3, 2.6, 0.3), at(-1.3, 1.5, -2), info.color }, { v(0.3, 2.6, 0.3), at(1.3, 1.5, -2), info.color },
+		{ v(3, 1.1, 0.4), at(0, 2.9, -2.1), info.trim }, { v(0.4, 0.4, 5), at(-1.35, 0.5, 0), info.trim }, { v(0.4, 0.4, 5), at(1.35, 0.5, 0), info.trim },
+	}
+	return Kit.viewport(build(parts), props, 38, 22)
+end
+
+function Icons.potion(color: Color3, props: { [string]: any }?): ViewportFrame
+	local view = Icons.get("potion", props)
+	for _, part in view:GetDescendants() do
+		if part:IsA("BasePart") and part.Size.X > 2 then
+			part.Color = color
+		end
 	end
 	return view
 end

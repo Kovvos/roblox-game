@@ -3,8 +3,9 @@ local rig = require("./rig")
 local Config, Rules, Eggs = rig.require(rig.shared.Config), rig.require(rig.shared.Rules), rig.require(rig.shared.Eggs)
 local Format = rig.require(rig.shared.Format)
 math.randomseed(4)
-local d = { cash = 0, earned = 0, rebirths = 0, shovel = 1, zones = 1, up = {}, eggs = {}, index = {}, stats = {} }
+local d = { cash = 0, earned = 0, rebirths = 0, shovel = 1, zones = 1, up = {}, eggs = {}, index = {}, stats = {}, boosts = {}, passes = {}, pets = {}, speed = 0, mill = 1, trail = 0, trails = 0 }
 local t, trip, bag, hit = 0, 22, {}, {}
+local fastEnough = 0
 local function mark(name)
 	if not hit[name] then
 		hit[name] = true
@@ -35,7 +36,7 @@ while t < 8 * 3600 do
 		d.cash += Rules.income(d) * trip
 		for _, id in bag do
 			d.index[id] = 1
-			table.insert(d.eggs, { u = tostring(#d.eggs), i = id })
+			table.insert(d.eggs, { u = tostring(#d.eggs), i = id, a = true })
 		end
 		bag = {}
 		table.sort(d.eggs, function(a, b) return Rules.eggIncome(a.i) > Rules.eggIncome(b.i) end)
@@ -46,6 +47,23 @@ while t < 8 * 3600 do
 			d.cash += Rules.sellValue(d.eggs[i].i) * Rules.multiplier(d)
 			d.eggs[i] = nil
 		end
+	end
+	-- A third of the time goes to the treadmill, while the animals earn.
+	local train = dt / 2
+	t += train
+	d.speed += Rules.trainRate(d) * train
+	d.cash += Rules.income(d) * train
+	local mill, trail = Config.Treadmills[d.mill + 1], Config.Trails[d.trails + 1]
+	if mill and d.cash >= mill.cost * 1.5 then
+		d.cash -= mill.cost; d.mill += 1; mark("  " .. mill.name)
+	end
+	if trail and d.cash >= trail.cost * 1.5 then
+		d.cash -= trail.cost; d.trails += 1; d.trail = d.trails; mark("  " .. trail.name)
+	end
+	local guard = Config.Lairs[fastEnough + 1]
+	if guard and d.zones > fastEnough and Rules.walkSpeed(d) * Config.Carry.RoyalSlow > guard.speed * 0.9 then
+		fastEnough += 1
+		mark("CAN OUTRUN " .. guard.name)
 	end
 	local again = true
 	while again do

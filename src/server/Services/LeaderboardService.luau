@@ -13,7 +13,7 @@ local names: { [number]: string } = {}
 local BOARDS = {
 	{ key = "Earned", money = true, read = function(s: Sessions.Session) return s.data.earned end },
 	{ key = "Found", money = false, read = function(s: Sessions.Session) return s.data.stats.found end },
-	{ key = "Rebirths", money = false, read = function(s: Sessions.Session) return s.data.rebirths end },
+	{ key = "Speed", money = false, read = function(s: Sessions.Session) return s.data.speed end },
 }
 
 local function nameOf(userId: number): string

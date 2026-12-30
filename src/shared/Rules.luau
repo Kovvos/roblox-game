@@ -3,7 +3,7 @@
 local Config = require(script.Parent.Config)
 local Eggs = require(script.Parent.Eggs)
 
-export type OwnedEgg = { u: string, i: string, g: boolean?, s: number?, l: boolean? }
+export type OwnedEgg = { u: string, i: string, g: boolean?, s: number?, l: boolean?, h: number?, a: boolean? }
 export type Data = {
 	cash: number,
 	earned: number,
@@ -19,6 +19,16 @@ export type Data = {
 	settings: { [string]: boolean },
 	play: number,
 	seen: number,
+	speed: number,
+	mill: number,
+	trail: number,
+	trails: number,
+	boosts: { [string]: number },
+	passes: { [string]: boolean },
+	pets: { [string]: number },
+	pet: string?,
+	bestDash: number,
+	receipts: { string },
 }
 
 local Rules = {}
@@ -50,12 +60,16 @@ function Rules.interval(level: number): number
 	return Config.Dig.Interval * 0.95 ^ level
 end
 
+function Rules.boosted(data: Data, key: string): boolean
+	return (data.boosts[key] or 0) > os.time()
+end
+
 function Rules.luck(data: Data): number
-	return (1 + 0.1 * Rules.level(data, "luck")) * (1 + Config.Rebirth.Luck * data.rebirths)
+	return (if Rules.boosted(data, "luck") then Config.PotionLuck else 1) * (1 + 0.1 * Rules.level(data, "luck")) * (1 + Config.Rebirth.Luck * data.rebirths)
 end
 
 function Rules.capacity(data: Data): number
-	return Config.Carry.Base + Rules.level(data, "carry")
+	return Config.Carry.Base + Rules.level(data, "carry") + (if data.passes.bag then 5 else 0)
 end
 
 function Rules.stands(data: Data): number
@@ -63,7 +77,47 @@ function Rules.stands(data: Data): number
 end
 
 function Rules.walkSpeed(data: Data): number
-	return Config.Move.Base + Config.Move.PerLevel * Rules.level(data, "boots")
+	local trained = math.min(Config.Move.TrainingCap, Config.Move.Training * math.log10(1 + data.speed / 20))
+	return Config.Move.Base + Config.Move.PerLevel * Rules.level(data, "boots") + trained + (if Rules.boosted(data, "speed") then Config.PotionSpeed else 0)
+end
+
+function Rules.trainRate(data: Data): number
+	local trail = Config.Trails[data.trail]
+	return Config.Treadmills[data.mill].rate
+		* (if trail then trail.mult else 1)
+		* (if data.passes.speed2 then 2 else 1)
+		* (if Rules.boosted(data, "train") then 2 else 1)
+end
+
+function Rules.power(data: Data): number
+	return Config.Shovels[data.shovel].power * (if Rules.boosted(data, "dig") then 2 else 1)
+end
+
+function Rules.locks(data: Data): number
+	return Config.Steal.MaxLocks + (if data.passes.vip then 1 else 0)
+end
+
+function Rules.hatchTime(data: Data, id: string): number
+	return Config.Hatch.Seconds[Eggs.get(id).rarity] * (if data.passes.hatch2 then 0.5 else 1)
+end
+
+-- The animal following you earns extra coins from digging.
+function Rules.petBonus(data: Data): number
+	for _, egg in data.eggs do
+		if egg.u == data.pet then
+			return 1 + Config.Hatch.PetCoins * Eggs.get(egg.i).rarity
+		end
+	end
+	return 1
+end
+
+function Rules.medal(seconds: number): number?
+	for i, medal in Config.Dash.Medals do
+		if seconds <= medal.time then
+			return i
+		end
+	end
+	return nil
 end
 
 function Rules.shieldTime(data: Data): number
@@ -74,13 +128,17 @@ function Rules.rebirthCost(rebirths: number): number
 	return Config.Rebirth.Base * Config.Rebirth.Growth ^ rebirths
 end
 
-function Rules.eggIncome(id: string, golden: boolean?): number
+function Rules.eggIncome(id: string, golden: boolean?, hatched: boolean?): number
 	local egg = Eggs.get(id)
 	local zone = Config.Zones[egg.zone]
 	if not zone then
 		return 0
 	end
-	return Config.Rarities[egg.rarity].income * zone.incomeMult * (if golden then Config.Dig.GoldenMult else 1)
+	return Config.Rarities[egg.rarity].income * zone.incomeMult * (if golden then Config.Dig.GoldenMult else 1) * (if hatched == false then Config.Hatch.UnhatchedIncome else 1)
+end
+
+function Rules.ownedIncome(egg: OwnedEgg): number
+	return Rules.eggIncome(egg.i, egg.g, egg.a == true)
 end
 
 function Rules.sellValue(id: string, golden: boolean?): number
@@ -108,13 +166,16 @@ function Rules.multiplier(data: Data): number
 	local found, pages = Rules.indexCount(data)
 	local index = 1 + Config.IndexBonus.PerEgg * found + Config.IndexBonus.PerPage * pages
 	return (1 + Config.Rebirth.Income * data.rebirths) * index
+		* (if data.passes.cash2 then 2 else 1)
+		* (if data.passes.vip then 1.1 else 1)
+		* (if Rules.boosted(data, "cash") then 2 else 1)
 end
 
 function Rules.income(data: Data): number
 	local total = 0
 	for _, egg in data.eggs do
 		if egg.s then
-			total += Rules.eggIncome(egg.i, egg.g)
+			total += Rules.ownedIncome(egg)
 		end
 	end
 	return total * Rules.multiplier(data)
@@ -166,6 +227,14 @@ function Rules.achievementProgress(data: Data, stat: string): number
 		return (Rules.indexCount(data))
 	elseif stat == "rebirths" then
 		return data.rebirths
+	elseif stat == "speed" then
+		return math.floor(data.speed)
+	elseif stat == "pets" then
+		local count = 0
+		for _ in data.pets do
+			count += 1
+		end
+		return count
 	end
 	return data.stats[stat] or 0
 end

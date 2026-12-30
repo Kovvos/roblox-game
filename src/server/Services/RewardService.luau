@@ -73,6 +73,12 @@ function RewardService.welcome(session: Sessions.Session)
 		return
 	end
 	local away = math.clamp(os.time() - data.seen, 0, Config.Offline.CapHours * 3600)
+	-- Animals hatch while you are away too.
+	local hatched = #DataService.hatchReady(session)
+	if hatched > 0 then
+		NetServer.toast(session.player, `{hatched} {if hatched == 1 then "egg" else "eggs"} hatched while you were away!`, "good")
+		BaseService.refresh(session)
+	end
 	local cash = math.floor(Rules.income(data) * away * Config.Offline.Rate)
 	if away > 60 and cash > 0 then
 		DataService.addCash(session, cash)

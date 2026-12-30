@@ -2,12 +2,14 @@
 -- Eight player bases: building them, assigning them, and showing each owner's eggs.
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
+local Creatures = require(Shared.Creatures)
 local EggModel = require(Shared.EggModel)
 local Eggs = require(Shared.Eggs)
 local Format = require(Shared.Format)
 local Rules = require(Shared.Rules)
 local MapBuilder = require(script.Parent.MapBuilder)
 local Sessions = require(script.Parent.Sessions)
+local Showcase = require(script.Parent.Showcase)
 
 export type Base = {
 	id: number,
@@ -17,13 +19,16 @@ export type Base = {
 	name: TextLabel,
 	info: TextLabel,
 	stands: { BasePart },
-	shown: { [string]: Model },
+	shown: { [string]: Part },
 	shield: Folder,
+	mill: Model?,
+	millTier: number,
 }
 
 local BaseService = {}
 BaseService.onStealPrompt = nil :: ((Player, Player, string, number) -> ())?
 BaseService.onShieldPrompt = nil :: ((Player, Base) -> ())?
+BaseService.onTrainPrompt = nil :: ((Player, Base) -> ())?
 
 local rgb = Color3.fromRGB
 local INK, CREAM = rgb(48, 38, 44), rgb(255, 246, 228)
@@ -43,6 +48,7 @@ local function billboard(parent: BasePart, height: number, lines: { { text: stri
 		local label = Instance.new("TextLabel")
 		label.Size = UDim2.fromScale(1, 1 / #lines)
 		label.Position = UDim2.fromScale(0, (i - 1) / #lines)
+		label.Name = if line.size == 2 then "Timer" else "Line"
 		label.BackgroundTransparency = 1
 		label.Font = Enum.Font.FredokaOne
 		label.Text = line.text
@@ -127,7 +133,7 @@ local function buildBase(id: number, cf: CFrame, parent: Instance): Base
 	local base: Base = {
 		id = id, cf = cf, model = model, owner = nil,
 		name = MapBuilder.sign(sign, "FREE BASE"), info = MapBuilder.sign(info, "", rgb(140, 240, 130)),
-		stands = stands, shown = {}, shield = shield,
+		stands = stands, shown = {}, shield = shield, mill = nil, millTier = 0,
 	}
 	leverPrompt.Triggered:Connect(function(player)
 		if BaseService.onShieldPrompt then
@@ -149,12 +155,38 @@ function BaseService.build(map: Folder)
 	end
 	for _, base in bases do
 		BaseService.refreshStands(base, 0)
+		BaseService.drawMill(base, 1)
 	end
 end
 
 function BaseService.contains(base: Base, position: Vector3): boolean
 	local at = base.cf:PointToObjectSpace(position)
 	return math.abs(at.X) < WIDTH / 2 and math.abs(at.Z) < DEPTH / 2 and at.Y > -4 and at.Y < 24
+end
+
+-- The spot on the belt where the runner's feet go, facing the pit.
+function BaseService.beltCFrame(base: Base): CFrame
+	return base.cf * CFrame.new(-20, 1.9, -12)
+end
+
+function BaseService.drawMill(base: Base, tier: number)
+	if base.millTier == tier then
+		return
+	end
+	if base.mill then
+		base.mill:Destroy()
+	end
+	base.millTier = tier
+	local model = MapBuilder.treadmill(tier)
+	model:PivotTo(base.cf * CFrame.new(-20, 0.5, -12))
+	local prompt = MapBuilder.prompt(model.PrimaryPart :: BasePart, "TrainPrompt", "Train", Config.Treadmills[tier].name)
+	prompt.Triggered:Connect(function(player)
+		if BaseService.onTrainPrompt then
+			BaseService.onTrainPrompt(player, base)
+		end
+	end)
+	model.Parent = base.model
+	base.mill = model
 end
 
 function BaseService.spawnCFrame(base: Base): CFrame
@@ -190,6 +222,7 @@ function BaseService.release(session: Sessions.Session)
 	base.info.Text = ""
 	BaseService.setShield(base, false)
 	BaseService.refreshStands(base, 0)
+	BaseService.drawMill(base, 1)
 end
 
 function BaseService.refreshStands(base: Base, open: number)
@@ -226,7 +259,7 @@ function BaseService.refresh(session: Sessions.Session)
 	end
 	for uid, model in base.shown do
 		local egg = want[uid]
-		if not egg or model:GetAttribute("Stand") ~= egg.s or model:GetAttribute("Locked") ~= (egg.l == true) then
+		if not egg or model:GetAttribute("Stand") ~= egg.s or model:GetAttribute("Locked") ~= (egg.l == true) or model:GetAttribute("Hatched") ~= (egg.a == true) then
 			model:Destroy()
 			base.shown[uid] = nil
 		end
@@ -235,19 +268,26 @@ function BaseService.refresh(session: Sessions.Session)
 		local stand = base.stands[owned.s :: number]
 		if not base.shown[uid] and stand then
 			local egg = Eggs.get(owned.i)
-			local model = EggModel.build(owned.i, owned.g, 1.15)
-			model:PivotTo(stand.CFrame * CFrame.new(0, 2.05, 0))
+			local name = if owned.a then Creatures.Names[owned.i] else egg.name
+			local rest = stand.CFrame * CFrame.new(0, 0.35, 0)
+			local model = Showcase.place(if owned.a then owned.i else "egg_" .. owned.i, rest, if owned.a then Vector3.new(6.2, 5.6, 6.8) else Vector3.new(4.4, 4.2, 4.4), owned.g)
+			EggModel.addAura(model, owned.i, owned.g)
 			model:SetAttribute("Stand", owned.s)
 			model:SetAttribute("Locked", owned.l == true)
-			EggModel.addAura(model, owned.g)
-			local shell = model.PrimaryPart :: BasePart
-			billboard(shell, 3.6, {
-				{ text = (if owned.g then "Golden " else "") .. egg.name, color = CREAM, size = 1 },
+			model:SetAttribute("Hatched", owned.a == true)
+			model:SetAttribute("HatchAt", owned.h)
+			local shell = model
+			local lines = {
+				{ text = (if owned.g then "Golden " else "") .. name, color = CREAM, size = 1 },
 				{ text = Config.Rarities[egg.rarity].name .. (if owned.l then "  [Locked]" else ""), color = Config.Rarities[egg.rarity].color, size = 1 },
-				{ text = `{Format.cash(Rules.eggIncome(owned.i, owned.g) * Rules.multiplier(session.data))}/s`, color = rgb(140, 240, 130), size = 1 },
-			})
+				{ text = `{Format.cash(Rules.ownedIncome(owned) * Rules.multiplier(session.data))}/s`, color = rgb(140, 240, 130), size = 1 },
+			}
+			if not owned.a then
+				table.insert(lines, { text = "", color = rgb(255, 214, 96), size = 2 })
+			end
+			billboard(shell, 4.2, lines)
 			if not owned.l then
-				local prompt = MapBuilder.prompt(shell, "StealPrompt", "Steal", egg.name, Config.Steal.Hold)
+				local prompt = MapBuilder.prompt(shell, "StealPrompt", "Steal", name, Config.Steal.Hold)
 				prompt.MaxActivationDistance = 9
 				prompt:SetAttribute("OwnerId", session.player.UserId)
 				local started: { [Player]: number } = {}
@@ -267,6 +307,7 @@ function BaseService.refresh(session: Sessions.Session)
 		end
 	end
 	BaseService.refreshStands(base, Rules.stands(session.data))
+	BaseService.drawMill(base, session.data.mill)
 	BaseService.updateSign(session)
 end
 

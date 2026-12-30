@@ -5,6 +5,7 @@ local Rules = require(Shared.Rules)
 
 export type Carried = {
 	kind: string, -- "dug", "royal" or "stolen"
+	hatched: boolean?,
 	id: string,
 	golden: boolean,
 	uid: string?,
@@ -30,6 +31,10 @@ export type Session = {
 	moveDebt: number,
 	exemptUntil: number,
 	suspicion: number,
+	training: boolean,
+	tapUntil: number,
+	dash: { nextPoint: number, started: number }?,
+	dashReady: number,
 }
 
 local Sessions = {}
@@ -54,6 +59,10 @@ function Sessions.create(player: Player, profile: any): Session
 		moveDebt = 0,
 		exemptUntil = os.clock() + 5,
 		suspicion = 0,
+		training = false,
+		tapUntil = 0,
+		dash = nil,
+		dashReady = 0,
 	}
 	all[player] = session
 	return session
