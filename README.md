@@ -13,6 +13,8 @@ Every push to `main` type-checks the code, plays the game offline with fake play
 | `game-pass` read and write, `developer-product` read and write | Creates the game passes and products once and shows the Store. Without it, the Store button stays hidden. |
  To publish again without a change: Actions, "Check and publish", Run workflow.
 
+If GitHub Actions is down, open a Codespace on this repo and run `bash tools/publish.sh`. It asks for your Roblox API key and doesn't save it.
+
 Edits made to the place in Roblox Studio are replaced by the next publish. Change the files here instead.
 
 ## Set these once on the Creator Dashboard
