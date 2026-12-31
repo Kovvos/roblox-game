@@ -45,7 +45,7 @@ if jobs and KEY:
             status, result = upload(name, path, kind, 'image/png', user)
             if status == 400 and kind == 'Image': kind = 'Decal'; status, result = upload(name, path, kind, 'image/png', user)
         for wait in (20, 40, 60): # Roblox limits uploads per minute
-            if status != 429: break
+            if status not in (429, 500, 502, 503): break
             time.sleep(wait); status, result = upload(name, path, 'Model' if what == 'model' else kind, 'model/gltf-binary' if what == 'model' else 'image/png', user)
         if status == 200:
             print('uploaded', name, result, flush=True)

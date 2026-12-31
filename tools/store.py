@@ -3,7 +3,7 @@
 Existing items are matched by name and never changed, so prices you edit on Roblox stay yours.
 Needs ROBLOX_API_KEY with game-pass and developer-product read and write. Without it, the Store stays hidden.
 """
-import json, os, re, urllib.error, urllib.parse, urllib.request, uuid
+import json, os, re, time, urllib.error, urllib.parse, urllib.request, uuid
 
 KEY, UNIVERSE = os.environ.get('ROBLOX_API_KEY', ''), os.environ['UNIVERSE_ID']
 API = 'https://apis.roblox.com'
@@ -31,6 +31,9 @@ def sync(label, section, base, listing, id_name):
         item = have.get(name)
         if not item:
             status, item = call('POST', base, {'name': name, 'description': blurb, 'isForSale': 'true', 'price': price})
+            for wait in (10, 30, 60): # Roblox limits how fast items can be made
+                if status not in (429, 500, 502, 503): break
+                time.sleep(wait); status, item = call('POST', base, {'name': name, 'description': blurb, 'isForSale': 'true', 'price': price})
             if status != 200: print(f'::warning::Could not create {name} ({status}: {item})'); continue
             print(f'created {name} for {price} Robux')
         if item.get('isForSale') is False: print(f'{name} is off sale on Roblox, so it stays hidden'); continue
