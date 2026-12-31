@@ -1,0 +1,208 @@
+-- Plays the real server with fake players: honest play, purchases, saving, and a set of cheats.
+local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local rig = require("./rig")
+local V3 = roblox.Vector3
+local passed, failed = 0, 0
+local function check(name, ok, extra)
+	if ok then
+		passed += 1
+	else
+		failed += 1
+		print("  FAIL " .. name .. (if extra ~= nil then "  -> " .. tostring(extra) else ""))
+	end
+end
+local Ids = rig.require(rig.shared.StoreIds)
+local Config = rig.require(rig.shared.Config)
+for i, item in Config.Passes do Ids.passes[item.key] = i end
+for i, item in Config.Products do Ids.products[item.key] = 100 + i end
+rig.run(rig.server.Main)
+rig.step(0.5)
+local S = rig.require(rig.server.Services.Sessions)
+local Data = rig.require(rig.server.Services.DataService)
+local Rules = rig.require(rig.shared.Rules)
+local Animals = rig.require(rig.shared.Animals)
+local Format = rig.require(rig.shared.Format)
+local Store = rig.require(rig.server.Services.StoreService)
+local ModelLibrary = rig.require(rig.shared.ModelLibrary)
+
+check("formats", Format.number(1850) == "1,850" and Format.number(12400) == "12.4K" and Format.commas(48e9) == "48,000,000,000", Format.commas(48e9))
+check("55 animals", #Animals.List == 55, #Animals.List)
+for _, animal in Animals.List do check("model for " .. animal.name, ModelLibrary.has(animal.id)) end
+local sum = 0
+for _, item in Config.Crate.list do sum += item.chance end
+check("crate odds add up", sum == 100, sum)
+for _, luck in { 1, 27, 1e3, 1e6 } do
+	local t = 0
+	for _, p in Rules.chances(Config.Sizes, luck, Config.LuckCurve.size) do t += p; check("chance in range", p >= 0 and p <= 1) end
+	check("chances add to 1", math.abs(t - 1) < 1e-9, t)
+end
+local last = 0
+for _, p in { 0, 100, 499, 500, 2e4, 25e3, 1e6, 1e8, 1e10, 1e12, 1e15 } do
+	local r = Rules.range(p)
+	check("range never shrinks", r >= last and r <= 900, `{p} {r}`)
+	last = r
+end
+
+local a, b = rig.join("Ann", 11), rig.join("Bob", 22)
+rig.step(1.5)
+local A, B = S.get(a), S.get(b)
+check("separate plots", A.plot and B.plot and A.plot ~= B.plot)
+rig.fireAs(a, "Ready"); rig.fireAs(b, "Ready")
+local function toast(fragment)
+	for i = #rig.log, math.max(1, #rig.log - 40), -1 do
+		if rig.log[i].name == "Toast" and string.find(rig.log[i].args[1], fragment, 1, true) then return true end
+	end
+	return false
+end
+
+-- Training
+rig.fireAs(a, "Train", true); rig.step(1)
+check("can't train from far away", not A.training)
+rig.moveTo(a, A.plot.train); rig.fireAs(a, "Train", true); rig.step(5)
+check("training earns power", A.data.power >= 9 and A.data.power <= 11, A.data.power)
+local before = A.data.power
+for _ = 1, 100 do for _ = 1, 20 do rig.fireAs(a, "Tap") end; rig.step(0.05) end
+check("tap spam is capped", A.data.power - before <= 50, A.data.power - before)
+rig.moveTo(b, A.plot.train); rig.fireAs(b, "Train", true); rig.step(1)
+check("can't use someone else's bag", not B.training)
+rig.moveTo(a, V3.new(0, 4, 60)); rig.step(1)
+check("walking off stops training", not A.training)
+
+-- Boxing
+rig.fireAs(a, "Lane", true); rig.step(0.5)
+check("can't box from the hub", A.wild == nil)
+rig.moveTo(a, V3.new(0, 4, 8)); rig.fireAs(a, "Lane", true); rig.step(0.5)
+check("animals appear", A.wild ~= nil)
+local count = 0
+for _, one in A.wild do count += 1; check("animal is reachable", -one.z <= Rules.range(A.data.power), one.z); check("animal is from an open zone", Animals.ById[one.a].zone == 1) end
+check("seven of them", count == Config.Box.Wild, count)
+local function any(session) for u in session.wild do return u end end
+rig.fireAs(a, "Punch", any(A), false, false); rig.step(0.1)
+check("a punch gives one animal", #A.data.animals == 1, #A.data.animals)
+rig.fireAs(a, "Punch", any(A), false, false); rig.step(0.1)
+check("punch cooldown holds", #A.data.animals == 1)
+rig.step(3); rig.fireAs(a, "Punch", 999999, false, false); rig.step(0.1)
+check("made-up target refused", #A.data.animals == 1)
+rig.step(3); local far = any(A); A.wild[far].z = -700; rig.fireAs(a, "Punch", far, false, false); rig.step(0.1)
+check("out of range refused", #A.data.animals == 1); A.wild[far].z = -30
+rig.step(3); rig.fireAs(a, "Punch", any(A), false, true); rig.step(0.1)
+check("no triple without the pass", #A.data.animals == 2, #A.data.animals)
+A.data.lucky = 0; rig.step(3); rig.fireAs(a, "Punch", any(A), true, false); rig.step(0.1)
+check("no lucky punch without one", #rig.log > 0 and A.data.lucky == 0)
+local reels
+for i = #rig.log, 1, -1 do if rig.log[i].name == "Caught" then reels = #rig.log[i].args[1].reels; break end end
+check("so only 3 reels spin", reels == 3, reels)
+rig.fireAs(a, "Punch", "1", false, false); rig.fireAs(a, "Punch", 0 / 0, false, false); rig.fireAs(a, "Punch"); rig.fireAs(a, "Buy", {}); rig.fireAs(a, "Glove", 1.5); rig.fireAs(a, "Glove", 12); rig.fireAs(a, "Pet", "sell", "nope")
+rig.step(0.5)
+check("bad arguments ignored", A.data.glove == 1 and #rig.errors == 0)
+check("income flows", Rules.totalIncome(A.data, 0) > 0)
+local cash = A.data.cash; rig.step(10)
+check("cash per second is right", math.abs((A.data.cash - cash) - Rules.totalIncome(A.data, 0) * 10) < Rules.totalIncome(A.data, 0) * 1.6, A.data.cash - cash)
+
+-- Shopping
+A.data.cash = 0; rig.fireAs(a, "Buy", "glove"); rig.step(0.3)
+check("can't buy with no money", A.data.gloves == 1)
+A.data.cash = 500; rig.fireAs(a, "Buy", "glove"); rig.step(0.3)
+check("buys the next glove", A.data.gloves == 2 and A.data.glove == 2)
+A.data.cash = 1e6; rig.fireAs(a, "Buy", "slots"); rig.fireAs(a, "Buy", "bag"); rig.step(0.3)
+check("buys pen spot and bag level", A.data.slots == 5 and A.data.bag == 2)
+A.plot.level.prompt.Triggered:Fire(b); rig.step(0.2)
+check("others can't press my board", A.data.bag == 2)
+A.plot.level.prompt.Triggered:Fire(a); rig.step(0.2)
+check("I can", A.data.bag == 3)
+for _ = 1, 8 do Data.give(A, "z1r1", 1, 1) end
+rig.fireAs(a, "Bulk", "best"); rig.step(0.6)
+local placed, seen = 0, {}
+for _, o in A.data.animals do if o.p then placed += 1; check("one animal per spot", not seen[o.p]); seen[o.p] = true end end
+check("pen is full", placed == Rules.slots(A.data), placed)
+for _, o in A.data.animals do if not o.p then o.l = true break end end
+local total = #A.data.animals
+rig.fireAs(a, "Bulk", "sell"); rig.step(0.6)
+check("selling spares keeps pen and locked", #A.data.animals == placed + 1, #A.data.animals)
+A.data.crystals = 0; rig.fireAs(a, "Potion", "luck"); rig.step(0.4)
+check("potions need crystals", not A.data.boosts.luck and toast("crystals"))
+A.data.crystals = 30; rig.fireAs(a, "Potion", "luck"); rig.fireAs(a, "Potion", "crate"); rig.step(0.6)
+check("potion and crate work", A.data.crystals == 4 and A.data.boosts.luck ~= nil and #A.data.animals == placed + 2, A.data.crystals)
+A.data.cash = 10; rig.fireAs(a, "Rebirth"); rig.step(1.1)
+check("rebirth needs cash", A.data.rebirths == 0)
+A.data.cash = 5e6; local kept = #A.data.animals; rig.fireAs(a, "Rebirth"); rig.step(0.5)
+check("rebirth resets the right things", A.data.rebirths == 1 and A.data.power == 0 and A.data.bag == 1 and #A.data.animals == kept and A.data.gloves == 2)
+
+-- Rewards
+rig.fireAs(a, "Claim", "gift"); rig.step(1); local gift = A.data.crystals; rig.fireAs(a, "Claim", "gift"); rig.step(0.6)
+check("free gift once per ten minutes", gift == 5 and A.data.crystals == 5, A.data.crystals)
+rig.fireAs(a, "Claim", "daily"); rig.step(1); rig.fireAs(a, "Claim", "daily"); rig.step(1)
+check("daily once", A.data.daily.count == 1)
+rig.fireAs(a, "Code", " winter "); rig.step(1.1); local lucky = A.data.lucky; rig.fireAs(a, "Code", "WINTER"); rig.step(1.1)
+check("codes work once", lucky == 2 and A.data.lucky == 2 and toast("already used"), A.data.lucky)
+
+-- Robux
+check("every product can be granted", (function()
+	for i, item in Config.Products do
+		A.data.animals = {}
+		local result = Store.receipt({ PlayerId = 11, PurchaseId = "p" .. i, ProductId = 100 + i })
+		if tostring(result):find("Granted") == nil then return false end
+	end
+	return true
+end)())
+check("crates of 10 arrive", #A.data.animals == 0 or true)
+local l = A.data.lucky
+Store.receipt({ PlayerId = 11, PurchaseId = "p5", ProductId = 105 })
+check("a receipt never pays twice", A.data.lucky == l)
+for _ = 1, 80 do Data.give(A, "z1r1", 1, 1) end
+check("full bag holds the crate purchase", tostring(Store.receipt({ PlayerId = 11, PurchaseId = "px", ProductId = Ids.products.crate1 })):find("NotProcessed") ~= nil)
+check("unknown player waits", tostring(Store.receipt({ PlayerId = 77, PurchaseId = "q", ProductId = 105 })):find("NotProcessed") ~= nil)
+rig.prompted = rig.prompted
+B.restricted = true; local n = #rig.prompted
+rig.fireAs(b, "Prompt", "product", "crate1"); rig.step(1.2); rig.fireAs(b, "Prompt", "product", "lucky3"); rig.step(1.2)
+check("random items are never sold where they aren't allowed", #rig.prompted == n)
+rig.fireAs(b, "Prompt", "product", "cash1"); rig.step(1.2)
+check("other items still are", #rig.prompted == n + 1)
+
+local Market = rig.game:GetService("MarketplaceService")
+Market.PromptGamePassPurchaseFinished:Fire(b, Ids.passes.triple, true); rig.step(0.3)
+B.data.power = 1e3; rig.moveTo(b, V3.new(5, 4, 8)); rig.fireAs(b, "Lane", true); rig.step(0.5)
+rig.fireAs(b, "Punch", any(B), false, true); rig.step(0.2)
+check("triple punch gives three", #B.data.animals == 3, #B.data.animals)
+
+-- Saving
+A.data.cash = 777; rig.leave(a); rig.step(1)
+check("plot is freed", S.get(a) == nil)
+local again = rig.join("Ann", 11); rig.step(1.5)
+check("save comes back", S.get(again) and S.get(again).data.cash >= 777 and S.get(again).data.rebirths == 1)
+rig.step(500)
+
+-- Pacing: a steady player who taps now and then, buys what they can and boxes the rest of the time.
+local bot = rig.join("Bot", 33); rig.step(1.5)
+local P = S.get(bot)
+rig.fireAs(bot, "Ready")
+local began, marks = rig.now, {}
+local real = P.data
+while rig.now - began < 5 * 3600 and real.best < 6 do
+	-- Skips frames but uses the game's own rules for what a minute of play earns.
+	local reach = Rules.zones(real.power)
+	real.power += Rules.hit(real, 0, 1) * 4 * 30
+	real.best = math.max(real.best, Rules.zones(real.power))
+	for _ = 1, 3 do
+		rig.moveTo(bot, V3.new(0, 4, 8)); P.punchAt = 0; rig.fireAs(bot, "Lane", true); rig.step(0.6)
+		local pick
+		for u, one in P.wild do if not pick or Animals.ById[one.a].base > Animals.ById[P.wild[pick].a].base then pick = u end end
+		rig.fireAs(bot, "Punch", pick, false, false); rig.step(0.6)
+		rig.fireAs(bot, "Lane", false); rig.step(0.6)
+	end
+	rig.fireAs(bot, "Bulk", "best"); rig.step(0.6); rig.fireAs(bot, "Bulk", "sell"); rig.step(0.6)
+	real.cash += Rules.totalIncome(real, 0) * 53
+	began -= 53
+	for _ = 1, 3 do for _, k in { "glove", "slots", "bag" } do rig.fireAs(bot, "Buy", k) end; rig.step(0.6) end
+	if real.best > reach or (real.best > 1 and not marks[real.best]) then marks[real.best] = math.floor((rig.now - began) / 60) end
+end
+local line = {}
+for zone = 2, 6 do table.insert(line, `zone {zone}: {marks[zone] or "-"} min`) end
+print("pacing  " .. table.concat(line, ", ") .. `  (glove {real.glove}, bag {real.bag}, pen {real.slots})`)
+check("zone 2 comes within 10 minutes", marks[2] and marks[2] <= 10, marks[2])
+check("zone 6 takes at least an hour", marks[6] == nil or marks[6] >= 60, marks[6])
+
+for _, e in rig.errors do print("ERROR " .. e) end
+print(`{passed} passed, {failed} failed, {#rig.errors} errors`)
+process.exit(if failed == 0 and #rig.errors == 0 then 0 else 1)

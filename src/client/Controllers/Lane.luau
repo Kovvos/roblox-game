@@ -1,0 +1,470 @@
+--!nonstrict
+-- Aiming down the boxing lane: drag to look, slide to move forward, press BOX.
+local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Animals = require(Shared.Animals)
+local Config = require(Shared.Config)
+local Format = require(Shared.Format)
+local ModelLibrary = require(Shared.ModelLibrary)
+local Net = require(Shared.Net)
+local Rules = require(Shared.Rules)
+local StoreIds = require(Shared.StoreIds)
+local Hud = require(script.Parent.Parent.UI.Hud)
+local Kit = require(script.Parent.Parent.UI.Kit)
+local Cinematic = require(script.Parent.Cinematic)
+local Fx = require(script.Parent.Fx)
+local Input = require(script.Parent.Input)
+local Rig = require(script.Parent.Rig)
+local Sound = require(script.Parent.Sound)
+local State = require(script.Parent.State)
+local World = require(script.Parent.World)
+local Lane = { active = false }
+local make, C, rgb = Kit.make, Kit.Color, Color3.fromRGB
+local v, cf, ang = Vector3.new, CFrame.new, CFrame.Angles
+local player = Players.LocalPlayer
+
+local ui, crosshair, tagLabel, tagSmall, hint, knob, slider, luckyButton, tripleButton, autoButton
+local wild, reach = {}, 100
+local yaw, pitch, forward, wantForward = 0, -0.12, 0, 0
+local aiming, playing, waiting, auto, lucky, triple = false, false, 0, false, false, false
+local target, wall, eyeX = nil, nil, 0
+local dragging, sliding = nil, nil
+
+local function motion(one, now)
+	local s = one.seed
+	local x = one.x + math.sin(now * 0.45 + s) * 7
+	local z = one.z + math.cos(now * 0.33 + s * 2) * 6
+	local dx, dz = math.cos(now * 0.45 + s) * 7 * 0.45, -math.sin(now * 0.33 + s * 2) * 6 * 0.33
+	return CFrame.lookAt(v(x, math.abs(math.sin(now * 5 + s)) * 0.5, z), v(x + dx, math.abs(math.sin(now * 5 + s)) * 0.5, z + dz - 1e-3))
+end
+
+-- Rarer animals are bigger out here too, up to a size that still fits between the walls.
+local function body(one)
+	local natural = ModelLibrary.bounds(one.a)
+	local k = Rules.scale(one.a, 1, 34, natural) * 0.92
+	one.tall = natural.Y * k
+	return Rig.new(one.a, { scale = k })
+end
+
+local function clearWild()
+	for _, one in wild do
+		if one.rig then
+			one.rig.model:Destroy()
+		end
+	end
+	wild = {}
+end
+
+local function drawWall()
+	if wall then
+		wall:Destroy()
+	end
+	wall = Instance.new("Model")
+	wall.Name = "RangeWall"
+	local z = -reach
+	Fx.part(v(110, 46, 0.3), v(0, 23, z), rgb(255, 20, 50), { Transparency = 0.78, Parent = wall })
+	Fx.part(v(110, 0.7, 1), v(0, 0.5, z), rgb(255, 70, 90), { Parent = wall })
+	local sign = Fx.part(v(60, 12, 0.2), v(0, 13, z + 0.6), C.White, { Transparency = 1, Parent = wall })
+	local gui = make("SurfaceGui", { Face = Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 16, LightInfluence = 0, Parent = sign })
+	Kit.text("MAX RANGE", 130, { Size = UDim2.fromScale(1, 0.72), TextColor3 = rgb(255, 50, 70), Parent = gui }, 12)
+	Kit.text("Train at your punching bag to go further", 36, { Position = UDim2.fromScale(0, 0.72), Size = UDim2.fromScale(1, 0.28), Parent = gui }, 5)
+	wall.Parent = workspace
+end
+
+local function freeze(on)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if humanoid and root then
+		root.Anchored = on
+	end
+	GuiService.TouchControlsEnabled = not on -- the thumbstick would swallow half the screen while aiming
+end
+
+local function exit()
+	if not Lane.active then
+		return
+	end
+	aiming, auto = false, false
+	clearWild()
+	if wall then
+		wall:Destroy()
+		wall = nil
+	end
+	Net.fire("Lane", false)
+	freeze(false)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root then
+		player.Character:PivotTo(cf(root.Position.X, 4, 25) * ang(0, math.pi, 0))
+	end
+	ui.Visible = false
+	Hud.show(true)
+	workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+	workspace.CurrentCamera.FieldOfView = 70
+	World.busy, Lane.active = false, false
+end
+Lane.exit = exit
+
+local function resume()
+	aiming, playing = true, false
+	ui.Visible = true
+end
+
+local function enter()
+	Lane.active, World.busy = true, true
+	Kit.closeAll()
+	Hud.show(false)
+	freeze(true)
+	local root = player.Character.HumanoidRootPart
+	eyeX = math.clamp(root.Position.X, -34, 34)
+	yaw, pitch, forward, wantForward = 0, -0.1, 0, 0
+	Net.fire("Lane", true)
+	Cinematic.intro()
+	if Lane.active then
+		drawWall()
+		resume()
+	end
+end
+
+local function punch()
+	if not aiming or os.clock() < waiting then
+		return
+	end
+	if not target then
+		Kit.tween(hint, 0.08, { Rotation = 4 })
+		task.delay(0.08, function()
+			Kit.tween(hint, 0.2, { Rotation = 0 }, Enum.EasingStyle.Back)
+		end)
+		return
+	end
+	waiting = os.clock() + 1.4
+	Net.fire("Punch", target.u, lucky and State.data.lucky > 0, triple)
+end
+
+local function pickTarget(camera)
+	local best, score = nil, camera.ViewportSize.Y * (if Input.mode == "keyboard" then 0.13 else 0.17)
+	local mid = camera.ViewportSize / 2
+	for _, one in wild do
+		if one.rig and one.rig.model.Parent then
+			local spot, onScreen = camera:WorldToViewportPoint(one.at.Position + v(0, one.tall * 0.5, 0))
+			if onScreen and spot.Z > 6 then
+				local d = (Vector2.new(spot.X, spot.Y) - mid).Magnitude
+				if d < score then
+					best, score = one, d
+				end
+			end
+		end
+	end
+	return best
+end
+
+local function step(dt)
+	if not aiming then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local now = os.clock()
+	if UserInputService:IsKeyDown(Enum.KeyCode.W) then
+		wantForward += dt * 90
+	elseif UserInputService:IsKeyDown(Enum.KeyCode.S) then
+		wantForward -= dt * 90
+	end
+	-- Controller: left stick moves along the lane, right stick aims. Aim slows down over an animal and leans toward it.
+	local move, aim = Input.stick(Enum.KeyCode.Thumbstick1), Input.stick(Enum.KeyCode.Thumbstick2)
+	if not auto then
+		wantForward += move.Y * dt * 120
+		local slow = if target then 0.5 else 1
+		yaw -= aim.X * math.abs(aim.X) ^ 0.5 * dt * 1.9 * slow
+		pitch += aim.Y * math.abs(aim.Y) ^ 0.5 * dt * 1.3 * slow
+		if target and Input.mode == "gamepad" and (aim.Magnitude > 0 or move.Magnitude > 0) then
+			local rx, ry = CFrame.lookAt(camera.CFrame.Position, target.at.Position + v(0, target.tall * 0.5, 0)):ToOrientation()
+			yaw += (ry - yaw) * math.min(1, dt * 1.8)
+			pitch += (rx - pitch) * math.min(1, dt * 1.8)
+		end
+	end
+	if auto then
+		-- Slides toward the most valuable animal in range, then lines it up.
+		local goal, value = nil, -1
+		for _, one in wild do
+			local worth = Animals.ById[one.a].base
+			if worth > value then
+				goal, value = one, worth
+			end
+		end
+		if goal then
+			wantForward = 14 - goal.z - 42
+			local at = motion(goal, now).Position
+			local turn = CFrame.lookAt(camera.CFrame.Position, at + v(0, 3.5, 0))
+			local rx, ry = turn:ToOrientation()
+			yaw += (ry - yaw) * math.min(1, dt * 7)
+			pitch += (rx - pitch) * math.min(1, dt * 7)
+			if target == goal and math.abs(wantForward - forward) < 9 then
+				punch()
+			end
+		end
+	end
+	local most = math.max(0, reach - 34)
+	wantForward = math.clamp(wantForward, 0, most)
+	forward += (wantForward - forward) * math.min(1, dt * 7)
+	yaw, pitch = math.clamp(yaw, -1, 1), math.clamp(pitch, -0.6, 0.35)
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = 70
+	camera.CFrame = cf(eyeX * (1 - math.min(1, forward / 60)), 12 + math.sin(now * 1.3) * 0.12, 14 - forward) * ang(0, yaw, 0) * ang(pitch, 0, 0) * Fx.shaken()
+	knob.Position = UDim2.new(0.5, 0, 1 - forward / math.max(1, most), 0)
+	-- Animals are built as you get near them and parked again when far away.
+	local eye = camera.CFrame.Position
+	for _, one in wild do
+		one.at = motion(one, now)
+		local far = eye.Z - one.at.Position.Z
+		local near = far > -12 and far < 240
+		if near and not one.rig then
+			one.rig = body(one)
+			one.rig.model.Parent = workspace
+		elseif one.rig then
+			one.rig.model.Parent = if near then workspace else nil
+		end
+		if near then
+			Rig.pose(one.rig, one.at, "run", now * 0.6 + one.seed)
+		end
+	end
+	local found = pickTarget(camera)
+	if found ~= target then
+		if target and target.line then
+			target.line:Destroy()
+			target.line = nil
+		end
+		target = found
+		if target then
+			target.line = World.outline(target.rig.model, C.White)
+			Sound.play("click", 1.8, 0.2)
+		end
+	end
+	tagLabel.Visible, tagSmall.Visible = target ~= nil, target ~= nil
+	if target then
+		local animal = Animals.ById[target.a]
+		local rare = Config.Rarities[animal.rarity]
+		tagLabel.Text, tagLabel.TextColor3 = string.upper(rare.name), rare.color
+		tagSmall.Text = string.upper(animal.name)
+	end
+	for _, line in crosshair:GetChildren() do
+		line.BackgroundColor3 = if target then C.Red else C.White
+	end
+end
+
+local function touching(input): boolean
+	return input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
+end
+
+function Lane.build(gui)
+	ui = make("Frame", { Name = "Aim", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 10, Parent = gui })
+	hint = Kit.text("AIM AT AN ANIMAL", 38, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(700, 48), Parent = ui }, 5)
+	crosshair = make("Frame", { Name = "Crosshair", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(64, 64), BackgroundTransparency = 1, Parent = ui })
+	for i = 0, 3 do
+		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(({ 0.5, 0.5, 0.12, 0.88 })[i + 1], ({ 0.12, 0.88, 0.5, 0.5 })[i + 1]), Size = if i < 2 then UDim2.fromOffset(5, 22) else UDim2.fromOffset(22, 5), BackgroundColor3 = C.White, Parent = crosshair }, { Kit.stroke(2) })
+	end
+	tagSmall = Kit.text("", 21, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.5, -96), Size = UDim2.fromOffset(500, 28), Parent = ui }, 3)
+	tagLabel = Kit.text("", 48, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.5, -44), Size = UDim2.fromOffset(700, 56), Parent = ui }, 5)
+
+	-- Distance slider
+	slider = make("TextButton", { Name = "Slider", Text = "", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 26, 0.48, 0), Size = UDim2.fromOffset(74, 300), BackgroundTransparency = 1, Parent = ui })
+	make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, 12, 1, 0), BackgroundColor3 = C.Red, Parent = slider }, { Kit.corner(6), Kit.stroke(3.5), Kit.gradient(rgb(255, 60, 60), rgb(120, 255, 90)) })
+	knob = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = C.White, Parent = slider }, { Kit.corner(23), Kit.stroke(4), Kit.gradient(C.White, rgb(196, 206, 230)) })
+	Kit.text("FAR", 18, { Position = UDim2.new(0, 0, 0, -46), Parent = slider })
+	Kit.text("NEAR", 18, { Position = UDim2.new(0, 0, 1, 26), Parent = slider })
+
+	-- The big red button
+	local big = make("TextButton", { Name = "Box", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -26), Size = UDim2.fromOffset(212, 212), BackgroundColor3 = C.White, Parent = ui }, { Kit.corner(106), Kit.stroke(7, rgb(70, 0, 8)), Kit.gradient(rgb(255, 84, 74), rgb(176, 0, 18)) })
+	make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromScale(0.72, 0.36), BackgroundColor3 = C.White, BackgroundTransparency = 0.72, Parent = big }, { Kit.corner(60) })
+	Kit.icon("glove", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(112, 112), Parent = big })
+	Kit.text("BOX!", 40, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Parent = big }, 5)
+	local bigScale = make("UIScale", { Parent = big })
+	big.InputBegan:Connect(function(input)
+		if touching(input) then
+			Kit.tween(bigScale, 0.06, { Scale = 0.88 })
+			punch()
+		end
+	end)
+	big.InputEnded:Connect(function()
+		Kit.tween(bigScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+	end)
+
+	local row = make("Frame", { Name = "Options", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -40, 1, -20), Size = UDim2.fromOffset(720, 60), BackgroundTransparency = 1, Parent = ui }, { Kit.list(12, true, Enum.HorizontalAlignment.Center) })
+	local function toggleLucky()
+		if State.data.lucky < 1 then
+			lucky = false
+			Hud.toast("Get Lucky Punches from daily rewards, crystals or the shop", "info")
+		else
+			lucky = not lucky
+		end
+		Lane.refresh()
+	end
+	local function toggleTriple()
+		if State.data.passes.triple then
+			triple = not triple
+		else
+			Lane.pass("triple")
+		end
+		Lane.refresh()
+	end
+	local function toggleAuto()
+		if State.data.passes.auto then
+			auto = not auto
+		else
+			Lane.pass("auto")
+		end
+		Lane.refresh()
+	end
+	luckyButton = Kit.button("", C.Purple, UDim2.fromOffset(206, 56), toggleLucky, 19, "lucky")
+	tripleButton = Kit.button("", C.Orange, UDim2.fromOffset(176, 56), toggleTriple, 19, "triple")
+	autoButton = Kit.button("", C.Red, UDim2.fromOffset(140, 56), toggleAuto, 19, "auto")
+	local leave = Kit.button("EXIT", C.Slate, UDim2.fromOffset(110, 56), exit, 20)
+	for i, button in { luckyButton, tripleButton, autoButton, leave } do
+		button.root.Name = ({ "Lucky", "Triple", "Auto", "Exit" })[i]
+		button.root.LayoutOrder, button.root.Parent = i, row
+	end
+
+	local K = Enum.KeyCode
+	for _, item in { { big, K.ButtonR2, K.Space, punch, 58 }, { luckyButton.root, K.ButtonX, K.One, toggleLucky }, { tripleButton.root, K.ButtonY, K.Two, toggleTriple }, { autoButton.root, K.ButtonL1, K.Three, toggleAuto }, { leave.root, K.ButtonB, K.Q, exit } } do
+		Input.bind("lane", item[2], item[3], item[4])
+		Kit.hint(item[1], "lane", item[2], if item[5] then { Position = UDim2.fromScale(0.12, 0.14), Size = item[5] } else { Position = UDim2.fromOffset(6, 2), Size = 38 })
+	end
+	Kit.hint(slider, "lane", K.Thumbstick1, { Position = UDim2.new(1, 14, 0.5, 0), Size = 48 })
+	Kit.hint(hint, "lane", K.Thumbstick2, { Position = UDim2.new(0.5, 262, 0.5, 0), Size = 52 })
+	Kit.onLayout(function(compact)
+		big.Size = if compact then UDim2.fromOffset(176, 176) else UDim2.fromOffset(212, 212)
+		big.Position = if compact then UDim2.new(1, -16, 1, -14) else UDim2.new(1, -26, 1, -26)
+		row.Position = if compact then UDim2.new(0.5, -96, 1, -12) else UDim2.new(0.5, -40, 1, -20)
+		slider.Size = if compact then UDim2.fromOffset(74, 220) else UDim2.fromOffset(74, 300)
+		hint.Position = UDim2.new(0.5, 0, 0, if compact then 18 else 60)
+	end)
+
+	slider.InputBegan:Connect(function(input)
+		if touching(input) then
+			sliding = input
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input, taken)
+		if not aiming then
+			return
+		end
+		if not taken and touching(input) and input ~= sliding then
+			dragging = { input = input, last = Vector2.new(input.Position.X, input.Position.Y) }
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		local mouse = input.UserInputType == Enum.UserInputType.MouseMovement
+		if sliding and (input == sliding or mouse) then
+			local t = 1 - (input.Position.Y - slider.AbsolutePosition.Y) / math.max(1, slider.AbsoluteSize.Y)
+			wantForward = math.clamp(t, 0, 1) * math.max(0, reach - 34)
+		elseif dragging and (input == dragging.input or mouse) then
+			local at = Vector2.new(input.Position.X, input.Position.Y)
+			local move = at - dragging.last
+			dragging.last = at
+			yaw -= move.X * 0.0034
+			pitch -= move.Y * 0.0034
+		elseif aiming and input.UserInputType == Enum.UserInputType.MouseWheel then
+			wantForward += input.Position.Z * 14
+		end
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if sliding and (input == sliding or input.UserInputType == Enum.UserInputType.MouseButton1) then
+			sliding = nil
+		end
+		if dragging and (input == dragging.input or input.UserInputType == Enum.UserInputType.MouseButton1) then
+			dragging = nil
+		end
+	end)
+end
+
+function Lane.pass(key)
+	if StoreIds.passes[key] then
+		Net.fire("Prompt", "pass", key)
+	else
+		Hud.toast("This pass isn't on sale yet. Check back soon!", "info")
+	end
+end
+
+function Lane.refresh()
+	local data = State.data
+	if data then
+		lucky = lucky and data.lucky > 0
+		luckyButton.set(`LUCKY x{data.lucky}: {if lucky then "ON" else "OFF"}`, if lucky then C.Green else C.Purple)
+		tripleButton.set(`TRIPLE: {if triple then "ON" else "OFF"}`, if triple then C.Green else C.Orange)
+		autoButton.set(if auto then "STOP" else "AUTO", if auto then C.Green else C.Red)
+	end
+end
+
+function Lane.start()
+	Net.listen("Wild", function(list, range)
+		if not Lane.active then
+			return
+		end
+		local moved = range ~= reach
+		reach = range
+		if wall and moved then
+			drawWall()
+		end
+		local fresh = {}
+		for _, one in list do
+			local old = wild[one.u]
+			fresh[one.u] = old or one
+			wild[one.u] = nil
+		end
+		clearWild()
+		wild = fresh
+	end)
+	Net.listen("Caught", function(result)
+		local one = wild[result.u]
+		if not one or not Lane.active then
+			return
+		end
+		wild[result.u] = nil
+		aiming, playing, target = false, true, nil
+		ui.Visible = false
+		if one.line then
+			one.line:Destroy()
+		end
+		one.rig = one.rig or body(one)
+		one.rig.model.Parent = workspace
+		one.at = one.at or motion(one, os.clock())
+		local ok, problem = pcall(Cinematic.play, result, { rig = one.rig, at = one.at, tall = one.tall }, auto)
+		if not ok then
+			warn("[Cinematic] " .. tostring(problem))
+		end
+		one.rig.model:Destroy()
+		if Lane.active then
+			if not result.results[1].placed then
+				Hud.toast("Your pen is full. Open Animals to place your best ones.", "info")
+			end
+			resume()
+		end
+	end)
+	State.onChange(Lane.refresh)
+	RunService:BindToRenderStep("Aim", Enum.RenderPriority.Camera.Value + 1, step)
+	player.CharacterAdded:Connect(function()
+		if Lane.active and not playing then
+			exit()
+		end
+	end)
+	-- Stepping onto the orange strip starts aiming. You have to step off before it can start again.
+	task.spawn(function()
+		local armed = true
+		while true do
+			task.wait(0.1)
+			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if root and State.data and not Lane.active then
+				local on = math.abs(root.Position.X) < Config.Lane.HalfWidth and root.Position.Z < 14 and root.Position.Z > -20
+				if on and armed and not player:GetAttribute("Raiding") then
+					armed = false
+					enter()
+				elseif not on then
+					armed = true
+				end
+			end
+		end
+	end)
+end
+
+return Lane

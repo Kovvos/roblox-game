@@ -1,0 +1,180 @@
+--!nonstrict
+-- Builds the interface and starts the client controllers.
+local Players = game:GetService("Players")
+local StarterGui = game:GetService("StarterGui")
+local TextChatService = game:GetService("TextChatService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared.Config)
+local Format = require(Shared.Format)
+local Net = require(Shared.Net)
+local Rules = require(Shared.Rules)
+local Controllers, UI = script.Parent:WaitForChild("Controllers"), script.Parent:WaitForChild("UI")
+local Kit = require(UI.Kit)
+local Hud = require(UI.Hud)
+local Panels = require(UI.Panels)
+local Cinematic = require(Controllers.Cinematic)
+local Fx = require(Controllers.Fx)
+local Input = require(Controllers.Input)
+local Lane = require(Controllers.Lane)
+local Music = require(Controllers.Music)
+local Raid = require(Controllers.Raid)
+local Sky = require(Controllers.Sky)
+local Sound = require(Controllers.Sound)
+local State = require(Controllers.State)
+local Train = require(Controllers.Train)
+local World = require(Controllers.World)
+
+local player = Players.LocalPlayer
+StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+local gui = Kit.make("ScreenGui", { Name = "Game", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, Parent = player:WaitForChild("PlayerGui") })
+-- One canvas, scaled to fit any screen from a small phone to a 4K TV.
+local canvas = Kit.make("Frame", { Name = "Canvas", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Parent = gui })
+local scale = Kit.make("UIScale", { Parent = canvas })
+local function fit()
+	local size = gui.AbsoluteSize
+	if size.X > 0 then
+		local s = Kit.fit(size)
+		scale.Scale = s
+		canvas.Size = UDim2.fromOffset(size.X / s, size.Y / s)
+	end
+end
+gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+fit()
+
+local open = Panels.build(canvas)
+Panels.toast = Hud.toast
+Hud.build(canvas, open)
+Lane.build(canvas)
+Train.build(canvas)
+Raid.build(canvas)
+Cinematic.build(canvas)
+Fx.start()
+
+-- Which screen has the buttons right now. The topmost one wins.
+Input.contextOf = function()
+	if Cinematic.playing() then
+		return "cinema"
+	elseif Kit.anyOpen() then
+		return "panel"
+	elseif Lane.active then
+		return "lane"
+	elseif player:GetAttribute("Raiding") then
+		return "raid"
+	elseif player:GetAttribute("Training") then
+		return "train"
+	end
+	return "hub"
+end
+Input.vibrate = function()
+	return State.setting("vibration")
+end
+Input.bind("panel", Enum.KeyCode.ButtonB, Enum.KeyCode.X, Kit.closeAll)
+for _, code in { Enum.KeyCode.ButtonX, Enum.KeyCode.ButtonY, Enum.KeyCode.ButtonL1, Enum.KeyCode.ButtonR1 } do
+	Input.bind("panel", code, nil, function()
+		local panel = Kit.current()
+		if panel and panel.keys and panel.keys[code] then
+			panel.keys[code]()
+		end
+	end)
+end
+Input.start()
+Kit.startFocus(player.PlayerGui, canvas)
+Sky.start()
+
+-- News from the server. "hit" is handled by Train.
+local waiting = {}
+local function later(fn) -- don't talk over a cinematic
+	if Lane.active then
+		table.insert(waiting, fn)
+	else
+		fn()
+	end
+end
+local news = {
+	banner = function(title, words, color)
+		Hud.banner("EVENT", words, title, color)
+	end,
+	caught = function(name, id, size, mutation, oneIn, userId)
+		local tier = Config.Catches[math.max(1, Rules.catch(oneIn))]
+		Hud.banner(`{if userId == player.UserId then "YOU" else string.upper(name)} CAUGHT`, string.upper(Rules.title({ a = id, s = size, m = mutation })), `1 in {Format.number(oneIn)}`, Config.Rarities[require(Shared.Animals).ById[id].rarity].color, tier.name)
+	end,
+	zone = function(zone)
+		Hud.pop(Config.Zones[zone].name, "NEW ZONE IN RANGE!", Config.Zones[zone].top)
+		Sound.play("win", 1, 0.5)
+	end,
+	upgrade = function(words)
+		Hud.pop(words, "UPGRADED!", Kit.Color.Gold)
+		Sound.chime(5, 1)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			Fx.ring(root.Position - Vector3.new(0, 2.6, 0), Kit.Color.Gold, 14, 0.6)
+			Fx.burst(root.Position, { Kit.Color.Gold, Kit.Color.White }, 16, 22, 0.8)
+		end
+	end,
+	sold = function(amount, count)
+		Hud.toast(`Sold {count} for {Format.cash(amount)}`, "good")
+		Sound.chime(3, 1.2)
+	end,
+	reward = function(title, words)
+		Hud.pop(title, words, Kit.Color.Pink)
+		Sound.chime(6, 1)
+	end,
+	offline = function(amount, away)
+		Hud.pop(`+{Format.cash(amount)}`, `Your animals earned this in {Format.time(away)} away`, Kit.Color.Green)
+		Sound.chime(5, 1)
+	end,
+	rebirth = function(count)
+		Hud.pop(`REBIRTH {count}!`, "Everything earns faster now", Kit.Color.Gold)
+		Sound.play("win", 0.9, 0.6)
+		Kit.closeAll()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			Fx.confetti(root.Position + Vector3.new(0, 3, 0), 70)
+			Fx.ring(root.Position - Vector3.new(0, 2.6, 0), Kit.Color.Gold, 40, 1, nil, 4)
+		end
+	end,
+	crate = function(list)
+		later(function()
+			task.spawn(Cinematic.crates, list)
+		end)
+	end,
+	raidWon = function(crystals, drop)
+		Raid.knockout()
+		Hud.pop("KNOCKOUT!", `+{crystals} crystals{if drop then " and a baby Frostmaw!" else ""}`, Kit.Color.Cyan)
+	end,
+	raidLost = function()
+		Hud.toast("Frostmaw got away this time", "bad")
+	end,
+}
+Net.listen("Fx", function(kind, ...)
+	if news[kind] then
+		news[kind](...)
+	end
+end)
+Net.listen("Toast", Hud.toast)
+task.spawn(function()
+	while true do
+		task.wait(0.3)
+		if not Lane.active and #waiting > 0 then
+			table.remove(waiting, 1)()
+		end
+	end
+end)
+
+-- VIP players get a tag in chat.
+TextChatService.OnIncomingMessage = function(message)
+	local source = message.TextSource
+	local speaker = source and Players:GetPlayerByUserId(source.UserId)
+	local props = Instance.new("TextChatMessageProperties")
+	if speaker and speaker:GetAttribute("Vip") then
+		props.PrefixText = `<font color="#ffce40">[VIP]</font> {message.PrefixText}`
+	end
+	return props
+end
+
+State.start()
+Music.start()
+World.start(open, Panels.made)
+Lane.start()
+Train.start()
+Raid.start()

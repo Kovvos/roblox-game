@@ -1,0 +1,66 @@
+"""Uploads new models (assets/models/*.glb) and pictures (assets/art/*.png) to Roblox and writes their ids into the game.
+
+Needs ROBLOX_API_KEY with the Assets API (read and write). Anything already in assets/models.json or
+assets/pictures.json is skipped. Without a key the game still runs, with box models and emoji icons.
+"""
+import glob, hashlib, json, os, time, urllib.error, urllib.request, uuid
+
+KEY, API = os.environ.get('ROBLOX_API_KEY', ''), 'https://apis.roblox.com'
+
+def call(method, url, body=None, kind=None):
+    r = urllib.request.Request(url, data=body, method=method, headers={'x-api-key': KEY, **({'Content-Type': kind} if kind else {})})
+    try:
+        with urllib.request.urlopen(r, timeout=60) as f: return f.status, json.load(f)
+    except urllib.error.HTTPError as e: return e.code, e.read().decode(errors='replace')[:300]
+
+def upload(name, path, asset, mime, user):
+    edge = uuid.uuid4().hex
+    info = json.dumps({'assetType': asset, 'displayName': f'Box an Animal {name}'[:50], 'description': 'Game asset', 'creationContext': {'creator': {'userId': user}}})
+    body = (f'--{edge}\r\nContent-Disposition: form-data; name="request"\r\n\r\n{info}\r\n--{edge}\r\nContent-Disposition: form-data; name="fileContent"; filename="{os.path.basename(path)}"\r\n'
+            f'Content-Type: {mime}\r\n\r\n').encode() + open(path, 'rb').read() + f'\r\n--{edge}--\r\n'.encode()
+    status, reply = call('POST', f'{API}/assets/v1/assets', body, f'multipart/form-data; boundary={edge}')
+    if status != 200: return status, reply
+    for _ in range(40):
+        time.sleep(1.5); status, done = call('GET', f"{API}/assets/v1/{reply['path']}")
+        if status == 200 and done.get('done'): return (200, int(done['response']['assetId'])) if 'response' in done else (500, str(done.get('error')))
+    return 504, 'timed out'
+
+def read(path): return json.load(open(path)) if os.path.exists(path) else {}
+models, pictures = read('assets/models.json'), read('assets/pictures.json')
+jobs = [('model', os.path.basename(p)[:-4], p) for p in sorted(glob.glob('assets/models/*.glb')) if os.path.basename(p)[:-4] not in models]
+for p in sorted(glob.glob('assets/art/*.png')):
+    name, mark = os.path.basename(p)[:-4], hashlib.sha256(open(p, 'rb').read()).hexdigest()[:16]
+    if pictures.get(name, {}).get('hash') != mark: jobs.append(('picture', name, p))
+print(f'{len(jobs)} files to upload')
+if jobs and KEY:
+    status, me = call('POST', f'{API}/api-keys/v1/introspect', json.dumps({'apiKey': KEY}).encode(), 'application/json')
+    user = str(me.get('authorizedUserId', '')) if isinstance(me, dict) else ''
+    if not user: print(f'::warning::Could not read the API key owner ({status}). Nothing was uploaded.'); jobs = []
+    kind = 'Image'
+    for what, name, path in jobs:
+        if what == 'model': status, result = upload(name, path, 'Model', 'model/gltf-binary', user)
+        else:
+            status, result = upload(name, path, kind, 'image/png', user)
+            if status == 400 and kind == 'Image': kind = 'Decal'; status, result = upload(name, path, kind, 'image/png', user)
+        for wait in (20, 40, 60): # Roblox limits uploads per minute
+            if status != 429: break
+            time.sleep(wait); status, result = upload(name, path, 'Model' if what == 'model' else kind, 'model/gltf-binary' if what == 'model' else 'image/png', user)
+        if status == 200:
+            print('uploaded', name, result, flush=True)
+            if what == 'model': models[name] = result
+            else: pictures[name] = {'hash': hashlib.sha256(open(path, 'rb').read()).hexdigest()[:16], 'asset': result, 'kind': kind}
+        else:
+            print(f'::warning::{name}: {status} {result}', flush=True)
+            if status in (401, 403): print('::warning::The API key needs the Assets API with read and write.'); break
+json.dump(models, open('assets/models.json', 'w'), indent=1, sort_keys=True); json.dump(pictures, open('assets/pictures.json', 'w'), indent=1, sort_keys=True)
+with open('src/shared/ModelIds.luau', 'w') as f:
+    f.write('-- Uploaded models by id. Filled in from assets/models.json by tools/upload.py.\nreturn {\n' + ''.join(f'\t{k} = {v},\n' for k, v in sorted(models.items())) + '}\n')
+link = lambda p: f"rbxassetid://{p['asset']}" if p['kind'] == 'Image' else f"rbxthumb://type=Asset&id={p['asset']}&w=420&h=420"
+with open('src/shared/Art.luau', 'w') as f:
+    f.write('-- Uploaded pictures by name, written by tools/upload.py. Anything missing falls back to an emoji or a plain colour.\nreturn {\n' + ''.join(f'\t{k} = "{link(v)}",\n' for k, v in sorted(pictures.items())) + '}\n')
+
+# The stud material lives in the project file, because Roblox won't let scripts change it while the game runs.
+if 'studmap' in pictures and 'studnormal' in pictures:
+    project = json.load(open('default.project.json')); look = project['tree']['MaterialService']['Studs']['$properties']
+    look['ColorMap'], look['NormalMap'] = link(pictures['studmap']), link(pictures['studnormal'])
+    json.dump(project, open('default.project.json', 'w'), indent=2)

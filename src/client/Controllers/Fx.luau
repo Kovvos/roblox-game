@@ -1,0 +1,239 @@
+--!nonstrict
+-- Building blocks for every effect: shock rings, rays, cracks, debris, confetti, sparkles and shake.
+local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
+local Kit = require(script.Parent.Parent.UI.Kit)
+local Input = require(script.Parent.Input)
+local State = require(script.Parent.State)
+local Fx = {}
+local random = Random.new()
+local v, cf, ang = Vector3.new, CFrame.new, CFrame.Angles
+local folder = Instance.new("Folder")
+folder.Name = "Effects"
+folder.Parent = workspace
+Fx.folder = folder
+
+function Fx.part(size, at, color, props)
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.Neon
+	p.Size, p.CFrame, p.Color = size, if typeof(at) == "Vector3" then cf(at) else at, color
+	for key, value in props or {} do
+		p[key] = value
+	end
+	p.Parent = (props and props.Parent) or folder
+	return p
+end
+local function ball(p)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = p
+	return p
+end
+
+-- A ring of light that races outward, flat on the floor unless given a rotation.
+function Fx.ring(at, color, radius, seconds, turn, thick)
+	local frame = (if typeof(at) == "Vector3" then cf(at) else at) * (turn or CFrame.identity)
+	local n = 20
+	local parts = {}
+	for i = 1, n do
+		parts[i] = Fx.part(v(1, 1, 1), frame, color)
+	end
+	task.spawn(function()
+		local started = os.clock()
+		while true do
+			local t = (os.clock() - started) / seconds
+			if t >= 1 then
+				break
+			end
+			local e = 1 - (1 - t) ^ 3
+			local r = radius * e
+			local w = (thick or 1.6) * (1 - t)
+			for i, p in parts do
+				p.Size = v(2 * math.pi * r / n * 1.12, w, w)
+				p.CFrame = frame * ang(0, i / n * math.pi * 2, 0) * cf(0, 0, r)
+				p.Transparency = t ^ 2
+			end
+			RunService.RenderStepped:Wait()
+		end
+		for _, p in parts do
+			p:Destroy()
+		end
+	end)
+end
+
+function Fx.flash(at, color, size, seconds)
+	local p = ball(Fx.part(v(size, size, size) * 0.3, at, color, { Transparency = 0.15 }))
+	Kit.tween(p, seconds or 0.25, { Size = v(size, size, size), Transparency = 1 })
+	Debris:AddItem(p, (seconds or 0.25) + 0.05)
+end
+
+-- Curved slashes of wind around a point.
+function Fx.swirl(at, color, radius, count)
+	for i = 1, count or 3 do
+		local start, tilt = random:NextNumber(0, 6.28), ang(random:NextNumber(-0.8, 0.8), 0, random:NextNumber(-0.8, 0.8))
+		local parts = {}
+		for k = 1, 7 do
+			parts[k] = Fx.part(v(radius * 0.36, 0.5, 0.25), at, color, { Transparency = 0.2 })
+		end
+		task.spawn(function()
+			local began = os.clock()
+			while os.clock() - began < 0.35 do
+				local t = (os.clock() - began) / 0.35
+				for k, p in parts do
+					local w = math.sin(k / 8 * math.pi) * radius * 0.28 * (1 - t)
+					p.Size = v(radius * 0.38, w, 0.2)
+					p.CFrame = cf(at) * tilt * ang(0, start + k * 0.3 + t * 4, 0) * cf(0, 0, radius * (0.8 + t * 0.5))
+					p.Transparency = 0.2 + t * 0.8
+				end
+				RunService.RenderStepped:Wait()
+			end
+			for _, p in parts do
+				p:Destroy()
+			end
+		end)
+	end
+end
+
+-- Things that fly, fall and shrink, moved here instead of by physics so they behave the same everywhere.
+local flying = {}
+local function fling(p, velocity, spin, life, gravity)
+	table.insert(flying, { p = p, v = velocity, s = spin, born = os.clock(), life = life, size = p.Size, g = gravity or 70 })
+end
+RunService.RenderStepped:Connect(function(dt)
+	local now = os.clock()
+	for i = #flying, 1, -1 do
+		local f = flying[i]
+		local t = (now - f.born) / f.life
+		if t >= 1 then
+			f.p:Destroy()
+			table.remove(flying, i)
+		else
+			f.v -= v(0, f.g * dt, 0)
+			f.p.CFrame = (f.p.CFrame.Rotation * ang(f.s.X * dt, f.s.Y * dt, f.s.Z * dt)) + f.p.Position + f.v * dt
+			f.p.Size = f.size * (1 - t ^ 3)
+		end
+	end
+end)
+
+local function few(count)
+	return if State.setting("reduced") or State.setting("fast") then math.ceil(count / 3) elseif Kit.compact then math.ceil(count * 0.6) else count
+end
+function Fx.burst(at, color, count, speed, size, neon)
+	for _ = 1, few(count) do
+		if #flying > 160 then
+			return
+		end
+		local s = (size or 1) * random:NextNumber(0.5, 1.2)
+		local p = Fx.part(v(s, s, s), cf(at) * ang(random:NextNumber(0, 6), random:NextNumber(0, 6), 0), if typeof(color) == "table" then color[random:NextInteger(1, #color)] else color, { Material = if neon == false then Enum.Material.SmoothPlastic else Enum.Material.Neon })
+		fling(p, v(random:NextNumber(-1, 1), random:NextNumber(0.3, 1.5), random:NextNumber(-1, 1)) * speed, v(random:NextNumber(-9, 9), random:NextNumber(-9, 9), 0), random:NextNumber(0.5, 1.1))
+	end
+end
+function Fx.confetti(at, count)
+	for _ = 1, few(count) do
+		if #flying > 200 then
+			return
+		end
+		local p = Fx.part(v(random:NextNumber(0.6, 1.5), 0.1, random:NextNumber(0.5, 1)), cf(at) * ang(random:NextNumber(0, 6), random:NextNumber(0, 6), 0), Color3.fromHSV(random:NextNumber(), 0.75, 1), { Material = Enum.Material.SmoothPlastic })
+		fling(p, v(random:NextNumber(-26, 26), random:NextNumber(18, 46), random:NextNumber(-26, 26)), v(random:NextNumber(-14, 14), random:NextNumber(-14, 14), random:NextNumber(-14, 14)), random:NextNumber(1.8, 3.2), 26)
+	end
+end
+
+function Fx.cracks(at, size)
+	for i = 1, 11 do
+		local a, spot = i / 11 * math.pi * 2 + random:NextNumber(-0.2, 0.2), cf(at + v(0, 0.12, 0))
+		for k = 1, 3 do
+			a += random:NextNumber(-0.35, 0.35)
+			local len = size * random:NextNumber(0.28, 0.42)
+			spot *= ang(0, if k == 1 then a else random:NextNumber(-0.7, 0.7), 0)
+			local p = Fx.part(v(size * 0.09 / k, 0.1, len), spot * cf(0, 0, -len / 2), Color3.fromRGB(10, 6, 12), { Material = Enum.Material.SmoothPlastic })
+			spot *= cf(0, 0, -len)
+			Kit.tween(p, 1.8, { Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			Debris:AddItem(p, 1.8)
+		end
+	end
+	Fx.burst(at, { Color3.fromRGB(110, 90, 80), Color3.fromRGB(80, 64, 60) }, 12, size * 2.6, size * 0.2, false)
+end
+
+-- Rotating rays that sit behind something.
+function Fx.rays(at, color, radius, count)
+	local parts, alive = {}, true
+	for i = 1, count or 14 do
+		parts[i] = Fx.part(v(radius * 0.05, radius, 0.1), at, color, { Transparency = 0.55 })
+	end
+	task.spawn(function()
+		while alive do
+			local camera = workspace.CurrentCamera
+			local face = CFrame.lookAt(at, camera.CFrame.Position)
+			for i, p in parts do
+				p.CFrame = face * ang(0, 0, i / #parts * math.pi * 2 + os.clock() * 0.5) * cf(0, radius * 0.62, 6)
+				p.Transparency = 0.55 + math.sin(os.clock() * 3 + i * 1.7) * 0.2
+			end
+			RunService.RenderStepped:Wait()
+		end
+		for _, p in parts do
+			p:Destroy()
+		end
+	end)
+	return function()
+		alive = false
+	end
+end
+
+-- Four-pointed glint that always faces the camera.
+function Fx.glint(at, size, color, seconds)
+	local anchor = Fx.part(v(0.1, 0.1, 0.1), at, color, { Transparency = 1 })
+	local gui = Kit.make("BillboardGui", { Size = UDim2.fromScale(size, size), AlwaysOnTop = true, LightInfluence = 0, Parent = anchor })
+	for i = 0, 1 do
+		Kit.make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = if i == 0 then UDim2.fromScale(1, 0.09) else UDim2.fromScale(0.09, 1), BackgroundColor3 = color, Parent = gui }, {
+			Kit.make("UICorner", { CornerRadius = UDim.new(0.5, 0) }),
+			Kit.make("UIGradient", { Rotation = i * 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }),
+		})
+	end
+	local scale = Kit.make("UIScale", { Scale = 0.05, Parent = gui })
+	Kit.tween(scale, seconds * 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+	task.delay(seconds * 0.5, function()
+		Kit.tween(scale, seconds * 0.45, { Scale = 0 })
+	end)
+	Debris:AddItem(anchor, seconds)
+end
+
+-- Little numbers and words that float up.
+function Fx.number(at, words, color, size)
+	local anchor = Fx.part(v(0.1, 0.1, 0.1), at, color, { Transparency = 1 })
+	local gui = Kit.make("BillboardGui", { Size = UDim2.fromOffset(260, 60), AlwaysOnTop = true, LightInfluence = 0, Parent = anchor })
+	local label = Kit.text(words, size or 30, { Size = UDim2.fromScale(1, 1), TextColor3 = color, Rotation = random:NextNumber(-9, 9), Parent = gui }, 4)
+	Kit.tween(gui, 0.7, { StudsOffsetWorldSpace = v(random:NextNumber(-1.5, 1.5), 4, 0) })
+	task.delay(0.4, function()
+		Kit.fade(label, 0.3, 1)
+	end)
+	Debris:AddItem(anchor, 0.75)
+end
+
+-- Screen shake, added on top of whatever placed the camera this frame.
+local power, untilAt, length = 0, 0, 1
+function Fx.shake(amount, seconds)
+	Input.rumble(amount * 0.7, math.min(seconds, 0.4))
+	if not State.setting("reduced") then
+		power, length, untilAt = amount, seconds, os.clock() + seconds
+	end
+end
+function Fx.shaken(): CFrame
+	local left = untilAt - os.clock()
+	if left <= 0 then
+		return CFrame.identity
+	end
+	local a = power * left / length
+	return cf(random:NextNumber(-a, a), random:NextNumber(-a, a), 0) * ang(0, 0, random:NextNumber(-a, a) * 0.03)
+end
+
+function Fx.start()
+	RunService:BindToRenderStep("Shake", Enum.RenderPriority.Camera.Value + 5, function()
+		local camera = workspace.CurrentCamera
+		if untilAt > os.clock() and camera.CameraType ~= Enum.CameraType.Scriptable then
+			camera.CFrame *= Fx.shaken()
+		end
+	end)
+end
+
+return Fx

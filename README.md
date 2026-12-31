@@ -1,0 +1,53 @@
+# Box an Animal
+
+A Roblox game: train at your punching bag, step up to the line, and launch a rocket glove at wild animals. Each one gets punched into a gift box that grows while your luck rolls, then joins your pen and earns cash.
+
+- 55 animals in 6 zones, 6 sizes, 6 mutations
+- 12 gloves, punching bag levels, pen spots, rebirths, index, daily rewards, codes
+- Winter shop: 8 game passes, 14 products, Snowglobe Crates with odds shown
+- Timed events, and the Frost Cavern boss fight for crystals
+
+## Play it in Studio
+
+Open `BoxAnAnimal.rbxl` and press Play. Studs, icons and the finished animal models only appear after the publish step uploads them. Before that, surfaces are plain, icons are emoji, and animals are built from simple rounded parts.
+
+## Controls
+
+Everything works on touch, controller, and keyboard and mouse. Controller icons appear on the buttons while a controller is in use. Touch and PC show none.  The pictures come from Roblox, so PlayStation and Xbox players each see their own.
+
+| Action | Controller (Xbox names) | Keyboard |
+|---|---|---|
+| Shop, Index, Gloves, Rebirth | Y, D-pad left, right, down | B, N, G, R |
+| Animals, Rewards, Potions | RB, D-pad up, LB | F, H, P |
+| Settings, Odds | View, LT | K, L |
+| Aim, move along the lane | Right stick, left stick | Drag, W and S |
+| Box, hit the bag | RT | Space or click the button |
+| Lucky, Triple, Auto, Exit | X, Y, LB, B | 1, 2, 3, Q |
+| Punch Frostmaw | RT | F or click |
+| Upgrade boards | X | E |
+| Menus | A select, B close, right stick scrolls | Mouse, X closes |
+
+Buttons are set where they're used, with `Input.bind` and `Kit.hint`.
+
+## Publish from GitHub
+
+1. On create.roblox.com, make a new empty experience. Set its server size to 8.
+2. Give your API key access to it: Universe Places (write), Assets (read and write), Game Passes and Developer Products (read and write).
+3. In this repo: Settings, Secrets and variables, Actions. The key goes in the secret `ROBLOX_API_KEY`. Add the variables `BOX_UNIVERSE_ID` and `BOX_PLACE_ID`.
+4. In Actions, open "Check and publish", press Run workflow and pick the branch `box-an-animal`. Every later push to that branch publishes too. Nothing runs until both variables are set. It tests the game, uploads pictures and new models, creates the passes and products, and publishes.
+
+Store buttons say SOON until their item exists on Roblox.
+
+## Where things are
+
+| Folder | What it is |
+|---|---|
+| `src/shared/Config.luau` | Every price, odd, timer and reward. Start here to rebalance. |
+| `src/shared/Animals.luau`, `Rules.luau` | Animals and the maths behind income, luck and range |
+| `src/server/Services` | Saving, boxing, training, raids, shop, map. The server decides every catch. |
+| `src/client/Controllers` | Aiming, cinematics, effects, sky, pens |
+| `src/client/UI` | The UI kit, HUD and menus |
+| `tools` | `icons.py` draws icons and studs, `lowpoly.py` sculpts the animals, `petart.py` makes their pictures, plus uploads and store setup |
+| `tests` | `lune run tests/game.luau` (server and cheats), `lune run tests/ui.luau 844 332 touch` (client on any screen size, played with a controller and a keyboard) |
+
+Codes: `WINTER`, `KNOCKOUT`. Saving uses ProfileStore (Apache 2.0, in `vendor`).

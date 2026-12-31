@@ -1,0 +1,686 @@
+--!strict
+-- Sculpts every animal and monster from soft shapes. Feet sit at y = 0 and faces look toward -Z.
+-- tools/sculpt.py melts the same shapes into smooth meshes; until those are uploaded, the game
+-- builds the animals directly from these shapes.
+
+export type Shape = {
+	group: string, -- shapes in one group share a colour and melt together
+	kind: string, -- "ball" or "cone"
+	size: Vector3, -- ball: full size. cone: start radius, end radius, length
+	cf: CFrame, -- ball: centre. cone: start, pointing along -Z
+}
+export type Look = { color: Color3, glow: boolean }
+export type Spec = { id: string, name: string, shapes: { Shape }, looks: { [string]: Look }, height: number }
+
+local v, rgb = Vector3.new, Color3.fromRGB
+local rad = math.rad
+local WHITE, DARK = rgb(255, 252, 246), rgb(38, 30, 44)
+
+local Sculpt: any = {}
+Sculpt.__index = Sculpt
+
+local function new(colors: { [string]: any }): any
+	local looks: { [string]: Look } = {
+		eye = { color = WHITE, glow = false }, pupil = { color = DARK, glow = false }, shine = { color = WHITE, glow = true }, dark = { color = DARK, glow = false },
+	}
+	for name, value in colors do
+		if typeof(value) == "Color3" then
+			looks[name] = { color = value, glow = false }
+		else
+			looks[name] = { color = value[1], glow = true }
+		end
+	end
+	return setmetatable({ shapes = {}, looks = looks, tag = "", joints = {} }, Sculpt)
+end
+
+-- Shapes drawn inside belong to a moving part that turns around the joint.
+function Sculpt.limb(self: any, tag: string, joint: Vector3, draw: () -> ())
+	local before = self.tag
+	self.tag = tag
+	self.joints[tag] = joint
+	draw()
+	self.tag = before
+end
+
+function Sculpt.ball(self: any, group: string, at: Vector3, size: Vector3, turn: CFrame?)
+	table.insert(self.shapes, { tag = self.tag, group = group, kind = "ball", size = size, cf = CFrame.new(at) * (turn or CFrame.identity) })
+end
+
+function Sculpt.cone(self: any, group: string, from: Vector3, to: Vector3, r0: number, r1: number)
+	local length = (to - from).Magnitude
+	if length > 0.01 then
+		local up = if math.abs((to - from).Unit.Y) > 0.99 then Vector3.xAxis else Vector3.yAxis
+		table.insert(self.shapes, { tag = self.tag, group = group, kind = "cone", size = v(r0, r1, length), cf = CFrame.lookAt(from, to, up) })
+	end
+end
+
+-- A tapering tube through a list of points: tails, necks, horns, tendrils.
+function Sculpt.tube(self: any, group: string, points: { Vector3 }, r0: number, r1: number)
+	for i = 1, #points - 1 do
+		local a, b = (i - 1) / (#points - 1), i / (#points - 1)
+		self:cone(group, points[i], points[i + 1], r0 + (r1 - r0) * a, r0 + (r1 - r0) * b)
+	end
+end
+
+function Sculpt.both(self: any, draw: (side: number) -> ())
+	draw(-1)
+	draw(1)
+end
+
+function Sculpt.eyes(self: any, at: Vector3, r: number, mood: string?)
+	self:both(function(s: number)
+		local c = v(at.X * s, at.Y, at.Z)
+		if mood == "glow" then
+			self:ball("glow", c, v(r * 1.9, r * 1.3, r * 0.9), CFrame.Angles(0, s * -0.35, s * 0.35))
+			return
+		end
+		self:ball("eye", c, v(r * 1.8, r * 2.1, r), CFrame.Angles(0, s * -0.3, 0))
+		self:ball("pupil", c + v(s * -0.05 * r, 0, -r * 0.3), v(r * 1.25, r * 1.55, r * 0.75), CFrame.Angles(0, s * -0.3, 0))
+		self:ball("shine", c + v(-r * 0.25, r * 0.42, -r * 0.62), v(r * 0.45, r * 0.45, r * 0.25))
+		if mood == "fierce" then
+			self:cone("body", c + v(s * r * 1.05, r * 1.15, -r * 0.1), c + v(s * -r * 0.85, r * 0.55, -r * 0.35), r * 0.36, r * 0.3)
+		end
+	end)
+end
+
+-- Paired horns. style: "ram", "antler", "bull", "spike", "back"
+function Sculpt.horns(self: any, at: Vector3, len: number, style: string, group: string?)
+	local g = group or "horn"
+	self:both(function(s: number)
+		local o = v(at.X * s, at.Y, at.Z)
+		local function p(x: number, y: number, z: number): Vector3
+			return o + v(x * s, y, z) * len
+		end
+		if style == "ram" then
+			self:tube(g, { o, p(0.35, 0.3, 0.2), p(0.7, 0.15, 0.4), p(0.8, -0.25, 0.3), p(0.7, -0.45, -0.05) }, len * 0.24, len * 0.07)
+		elseif style == "antler" then
+			self:tube(g, { o, p(0.25, 0.5, 0.1), p(0.6, 0.9, 0.1), p(0.65, 1.4, -0.05) }, len * 0.1, len * 0.05)
+			self:cone(g, p(0.3, 0.55, 0.1), p(0.1, 0.95, -0.25), len * 0.07, len * 0.03)
+			self:cone(g, p(0.55, 0.85, 0.1), p(1, 1.15, 0.1), len * 0.07, len * 0.03)
+		elseif style == "bull" then
+			self:tube(g, { o, p(0.5, 0.05, 0), p(0.85, 0.35, -0.1), p(0.85, 0.8, -0.2) }, len * 0.17, len * 0.03)
+		elseif style == "back" then
+			self:tube(g, { o, p(0.15, 0.35, 0.4), p(0.3, 0.5, 0.9), p(0.4, 0.85, 1.25) }, len * 0.17, len * 0.03)
+		else
+			self:tube(g, { o, p(0.12, 0.5, 0.05), p(0.3, 1, 0.25) }, len * 0.17, len * 0.02)
+		end
+	end)
+end
+
+-- Layered feather or membrane wings.
+function Sculpt.wings(self: any, at: Vector3, span: number, style: string, group: string?)
+	local g = group or "wing"
+	self:both(function(s: number)
+		local o = v(at.X * s, at.Y, at.Z)
+		local function p(x: number, y: number, z: number): Vector3
+			return o + v(x * s, y, z) * span
+		end
+		local before = self.tag
+		self.tag = if s < 0 then "WL" else "WR"
+		self.joints[self.tag] = o
+		if style == "bat" then
+			self:tube("horn", { o, p(0.3, 0.55, 0.1), p(0.95, 0.8, 0.25) }, span * 0.07, span * 0.035)
+			for i = 0, 4 do
+				local t = i / 4
+				local tip = p(0.98 - t * 0.55, 0.72 - t * 0.85, 0.45 + t * 0.1)
+				self:cone(g, p(0.32 - t * 0.16, 0.52 - t * 0.4, 0.14), tip, span * 0.09, span * 0.05)
+				self:cone(g, p(0.62 - t * 0.4, 0.62 - t * 0.6, 0.2), tip, span * 0.1, span * 0.045)
+			end
+		else
+			self:tube(g, { o, p(0.3, 0.42, 0.08), p(0.72, 0.6, 0.2) }, span * 0.11, span * 0.08)
+			for i = 0, 5 do
+				local t = i / 5
+				self:cone(if i % 2 == 0 then g else "wing2", p(0.72 - t * 0.58, 0.58 - t * 0.32, 0.18), p(1.18 - t * 0.72, 0.42 - t * 0.72, 0.42), span * 0.1, span * 0.05)
+			end
+		end
+		self.tag = before
+	end)
+end
+
+-- Four-legged animals: the workhorse. o holds the differences.
+local function quad(colors: any, o: any): any
+	local b = new(colors)
+	local L, H, W = o.length or 2.6, o.leg or 1.1, o.width or 1.7
+	local bodyY = H + W * 0.42
+	local front = v(0, bodyY + (o.chest or 0.15), -L * 0.34)
+	b:ball("body", v(0, bodyY, L * 0.12), v(W, W * 0.95, L))
+	b:ball("body", front, v(W * 1.02, W * 1.02, L * 0.6))
+	b:ball("belly", v(0, bodyY - W * 0.16, -L * 0.06), v(W * 0.84, W * 0.78, L * 0.98))
+	if H > 0 then
+		local r = o.legR or 0.27
+		b:both(function(s: number)
+			for _, z in { -L * 0.36, L * 0.38 } do
+				local top = v(s * W * 0.33, bodyY - W * 0.15, z)
+				b.tag = (if z < 0 then "F" else "B") .. (if s < 0 then "L" else "R")
+				b.joints[b.tag] = top
+				b:cone("body", top, v(s * W * 0.35, r * 1.1, z), r * 1.35, r)
+				b:ball(if o.sock then "sock" else "body", v(s * W * 0.35, r * 0.72, z - r * 0.35), v(r * 2.3, r * 1.45, r * 2.9))
+				if o.claws then
+					for c = -1, 1 do
+						b:cone("horn", v(s * W * 0.35 + c * r * 0.6, r * 0.5, z - r * 1.5), v(s * W * 0.35 + c * r * 0.7, r * 0.15, z - r * (1.7 + o.claws)), r * 0.28, r * 0.06)
+					end
+				end
+			end
+		end)
+	end
+	b.tag = ""
+	-- Neck and head
+	local R = o.head or 0.95
+	local neck = o.neck or 0.45
+	local head = v(0, front.Y + W * 0.2 + neck, -L * 0.5 - R * 0.42 - (o.reach or 0))
+	b:cone("body", front + v(0, W * 0.12, -0.1), head, W * 0.36, R * 0.62)
+	b.tag = "H"
+	b.joints.H = head + v(0, -R * 0.4, R * 0.7)
+	b:ball("body", head, v(R * 2, R * 1.85, R * 1.85))
+	local snout = o.snout or 0.5
+	if o.beak then
+		b:cone("horn", head + v(0, -R * 0.12, -R * 0.75), head + v(0, -R * 0.42, -R * (1.25 + snout)), R * 0.42, R * 0.08)
+	elseif o.trunk then
+		b:tube("body", { head + v(0, -R * 0.1, -R * 0.75), head + v(0, -R * 0.75, -R * 1.25), head + v(0, -R * 1.6, -R * 1.3), head + v(0, -R * 2.05, -R * 1.75) }, R * 0.42, R * 0.2)
+		b:both(function(s: number)
+			b:tube("horn", { head + v(s * R * 0.45, -R * 0.4, -R * 0.7), head + v(s * R * 0.65, -R * 0.95, -R * 1.2), head + v(s * R * 0.55, -R * 0.75, -R * 1.9) }, R * 0.17, R * 0.05)
+		end)
+	else
+		b:ball("belly", head + v(0, -R * 0.3, -R * 0.72), v(R * 1.02, R * 0.72, R * (0.7 + snout)))
+		b:ball(if o.nose then "nose" else "dark", head + v(0, -R * 0.1, -R * (1.02 + snout * 0.52)), v(R * 0.34, R * 0.25, R * 0.24))
+		b:both(function(s: number)
+			b:tube("dark", { head + v(0, -R * 0.42, -R * (1.02 + snout * 0.44)), head + v(s * R * 0.2, -R * 0.5, -R * (0.96 + snout * 0.42)), head + v(s * R * 0.34, -R * 0.4, -R * (0.84 + snout * 0.36)) }, R * 0.045, R * 0.03)
+		end)
+		if o.fangs then
+			b:both(function(s: number)
+				b:cone("tooth", head + v(s * R * 0.28, -R * 0.45, -R * (0.86 + snout * 0.4)), head + v(s * R * 0.3, -R * (0.62 + o.fangs), -R * (0.9 + snout * 0.4)), R * 0.1, R * 0.02)
+			end)
+		end
+	end
+	b:eyes(head + v(R * 0.52, R * 0.2, -R * 0.74), R * (o.eye or 0.24), o.mood)
+	if o.cheeks then
+		b:both(function(s: number)
+			b:ball("cheek", head + v(s * R * 0.74, -R * 0.2, -R * 0.62), v(R * 0.34, R * 0.24, R * 0.2), CFrame.Angles(0, s * -0.7, 0))
+		end)
+	end
+	-- Ears
+	b:both(function(s: number)
+		if o.ears == "long" then
+			b:tube("body", { head + v(s * R * 0.4, R * 0.7, 0.05), head + v(s * R * 0.55, R * 1.6, 0.1), head + v(s * R * 0.75, R * 2.35, 0.3) }, R * 0.26, R * 0.16)
+			b:tube("inner", { head + v(s * R * 0.42, R * 0.95, -R * 0.12), head + v(s * R * 0.56, R * 1.6, -R * 0.1), head + v(s * R * 0.72, R * 2.15, R * 0.12) }, R * 0.14, R * 0.09)
+		elseif o.ears == "point" then
+			b:cone("body", head + v(s * R * 0.55, R * 0.5, 0), head + v(s * R * 0.85, R * 1.45, 0.05), R * 0.36, R * 0.08)
+			b:cone("inner", head + v(s * R * 0.57, R * 0.6, -R * 0.2), head + v(s * R * 0.8, R * 1.2, -R * 0.1), R * 0.2, R * 0.05)
+		elseif o.ears == "round" then
+			b:ball("body", head + v(s * R * 0.72, R * 0.72, 0.05), v(R * 0.72, R * 0.72, R * 0.36))
+			b:ball("inner", head + v(s * R * 0.72, R * 0.72, -R * 0.14), v(R * 0.44, R * 0.44, R * 0.16))
+		elseif o.ears == "flop" then
+			b:ball("body", head + v(s * R * 0.98, R * 0.1, 0.05), v(R * 0.42, R * 1.05, R * 0.7), CFrame.Angles(0, 0, s * 0.35))
+		elseif o.ears == "big" then
+			b:ball("body", head + v(s * R * 1.15, R * 0.15, R * 0.2), v(R * 1.2, R * 1.5, R * 0.28), CFrame.Angles(0, s * -0.4, 0))
+		end
+	end)
+	-- Tail
+	local back = v(0, bodyY + W * 0.12, L * 0.58)
+	b.tag = "T"
+	b.joints.T = back
+	local tl = o.tailLen or 1
+	if o.tail == "puff" then
+		b:ball("tuft", back + v(0, 0.1, 0.15), v(0.75, 0.75, 0.75))
+	elseif o.tail == "brush" then
+		for i = 1, o.tails or 1 do
+			local a = (i - ((o.tails or 1) + 1) / 2) * 0.62
+			local x = math.sin(a)
+			b:tube("body", { back, back + v(x * 0.5, 0.4, 0.6) * tl, back + v(x * 1.1, 1.1, 1) * tl }, 0.2, 0.42)
+			b:cone("tuft", back + v(x * 1.1, 1.1, 1) * tl, back + v(x * 1.55, 1.95, 1.05) * tl, 0.42, 0.1)
+		end
+	elseif o.tail == "thin" then
+		b:tube("body", { back, back + v(0, 0.2, 0.7) * tl, back + v(0, 0.75, 1.15) * tl, back + v(0, 1.35, 1.1) * tl }, 0.15, 0.11)
+		b:ball("tuft", back + v(0, 1.45, 1.1) * tl, v(0.5, 0.62, 0.5))
+	elseif o.tail == "thick" then
+		b:tube("body", { back - v(0, 0.1, 0.3), back + v(0, -0.45, 0.7) * tl, back + v(0.15, -0.62, 1.5) * tl, back + v(0.55, -0.45, 2.2) * tl }, W * 0.32, 0.1)
+		if o.tailTip then
+			b:cone("accent", back + v(0.5, -0.45, 2.1) * tl, back + v(0.95, -0.1, 2.75) * tl, 0.34, 0.04)
+		end
+	elseif o.tail == "hair" then
+		b:tube("tuft", { back, back + v(0, 0.1, 0.55) * tl, back + v(0.1, -0.6, 0.95) * tl, back + v(0.2, -1.2, 0.85) * tl }, 0.24, 0.12)
+	end
+	b.tag = ""
+	-- What it wears
+	if o.back == "spikes" or o.back == "crystals" then
+		for i = 0, 5 do
+			local t = i / 5
+			local z = -L * 0.32 + t * L * 0.85
+			local h = (o.spike or 0.7) * math.sin(math.pi * (0.2 + t * 0.7))
+			b:cone("accent", v(0, bodyY + W * 0.4, z), v(0, bodyY + W * 0.45 + h, z + 0.25), 0.22, 0.03)
+			if o.back == "crystals" then
+				b:both(function(s: number)
+					b:cone("accent", v(s * W * 0.3, bodyY + W * 0.3, z), v(s * W * 0.55, bodyY + W * 0.4 + h * 0.6, z + 0.2), 0.17, 0.03)
+				end)
+			end
+		end
+	elseif o.back == "quills" then
+		for ring = 0, 4 do
+			for i = -3, 3 do
+				local a, z = i * 0.42, -L * 0.25 + ring * L * 0.18
+				local out = v(math.sin(a), math.cos(a), 0.35).Unit
+				b:cone("accent", v(0, bodyY, z) + out * W * 0.38, v(0, bodyY, z) + out * W * 0.76, 0.13, 0.02)
+			end
+		end
+	elseif o.back == "shell" then
+		b:ball("accent", v(0, bodyY + W * 0.16, L * 0.1), v(W * 1.24, W * 1.15, L * 1.08))
+		for ring = -1, 1 do
+			for i = -1, 1 do
+				b:ball("plate", v(i * W * 0.36, bodyY + W * (0.66 - math.abs(i) * 0.14 - math.abs(ring) * 0.08), L * (0.1 + ring * 0.27)), v(W * 0.34, W * 0.18, L * 0.24), CFrame.Angles(ring * 0.4, 0, i * -0.7))
+			end
+		end
+	elseif o.back == "wool" then
+		for i = 1, 22 do
+			local y = 1 - 2 * (i - 0.5) / 22
+			local r, a = math.sqrt(1 - y * y), i * 2.4
+			b:ball("accent", v(r * math.cos(a) * W * 0.52, bodyY + 0.12 + y * W * 0.46, L * 0.1 + r * math.sin(a) * L * 0.46), v(0.85, 0.85, 0.85))
+		end
+		b.tag = "H"
+		b:ball("accent", head + v(0, R * 0.8, 0.1), v(R * 1.2, R * 0.7, R))
+		b.tag = ""
+	elseif o.back == "plates" then
+		for i = 0, 4 do
+			b:ball("accent", v(0, bodyY + W * (0.44 - math.abs(i - 1.5) * 0.04), -L * 0.36 + i * L * 0.22), v(W * 0.92, W * 0.34, L * 0.24), CFrame.Angles(0.3, 0, 0))
+		end
+	end
+	b.tag = "H"
+	if o.mane then
+		local count = if o.mane == "petal" then 12 else 14
+		for layer = 0, 1 do
+			for i = 1, count do
+				local a = (i + layer * 0.5) / count * math.pi * 2
+				local dir = v(math.cos(a), math.sin(a), 0)
+				b:cone(if layer == 0 then "mane" else "mane2", head + dir * R * 0.72 + v(0, 0, R * (0.12 + layer * 0.3)), head + dir * R * (1.5 + layer * 0.22) + v(0, 0, R * (0.3 + layer * 0.4)), R * 0.26, R * (if o.mane == "petal" then 0.2 else 0.08))
+			end
+		end
+	end
+	b.tag = ""
+	if o.crest then -- a hair or flame ridge down the neck
+		for i = 0, 6 do
+			local at = head:Lerp(front + v(0, W * 0.4, 0.2), i / 6) + v(0, R * (0.9 - i * 0.08), R * 0.25)
+			b:cone("mane", at, at + v(0, 0.5, 0.42) * o.crest, 0.24 * o.crest, 0.05)
+		end
+	end
+	b.tag = "H"
+	if o.horns then
+		b:horns(head + v(R * 0.45, R * 0.72, R * 0.05), o.hornLen or 1, o.horns)
+	end
+	if o.unicorn then
+		b:tube("horn", { head + v(0, R * 0.7, -R * 0.45), head + v(0, R * 1.9, -R * 1.05) }, R * 0.2, R * 0.03)
+	end
+	b.tag = ""
+	if o.wings then
+		b:wings(v(W * 0.34, bodyY + W * 0.38, -L * 0.12), o.span or 2.6, o.wings)
+	end
+	if o.fins then
+		b:both(function(s: number)
+			b:ball("body", v(s * W * 0.72, bodyY - W * 0.3, -L * 0.2), v(1.25, 0.24, 0.72), CFrame.Angles(0, s * 0.4, s * -0.45))
+			b:ball("body", v(s * 0.55, bodyY - W * 0.1, L * 0.7), v(1.15, 0.22, 0.7), CFrame.Angles(0, s * -0.5, 0))
+		end)
+	end
+	if o.ring then
+		for i = 1, 26 do
+			local a, n = i / 26 * math.pi * 2, (i + 1) / 26 * math.pi * 2
+			local function at(t: number): Vector3
+				return v(math.cos(t) * W * 1.25, bodyY + math.cos(t) * 0.5, L * 0.12 + math.sin(t) * W * 1.25)
+			end
+			b:cone("ring", at(a), at(n), 0.13, 0.13)
+		end
+	end
+	if o.spots then
+		for i = 1, o.spots do
+			local a = (i * 0.7549 % 1) * 2.7 - 1.35
+			local z = -L * 0.2 + (i * 0.5698 % 1) * L * 0.72
+			b:ball("spot", v(math.sin(a) * W * 0.48, bodyY + math.cos(a) * W * 0.45, z), v(0.44, 0.44, 0.44))
+		end
+	end
+	b.head, b.R = head, R
+	return b
+end
+
+local function bird(colors: any, o: any): any
+	local b = new(colors)
+	local S = o.size or 1
+	b:ball("body", v(0, 1.75, 0) * S, v(1.95, 2.5, 1.9) * S)
+	b:ball("belly", v(0, 1.6, -0.3) * S, v(1.55, 2.05, 1.5) * S)
+	local head = v(0, 3.15 + (o.neck or 0), -0.25) * S
+	b:cone("body", v(0, 2.3, 0) * S, head, 0.72 * S, 0.62 * S)
+	b.tag = "H"
+	b.joints.H = head - v(0, 0.5, 0) * S
+	b:ball("body", head, v(1.7, 1.6, 1.6) * S)
+	if o.mask then
+		b:ball("belly", head + v(0, -0.08, -0.28) * S, v(1.35, 1.2, 1.15) * S)
+	end
+	b:cone("horn", head + v(0, -0.1, -0.65) * S, head + v(0, -0.28 - (o.hook or 0), -1.25) * S, 0.27 * S, 0.05 * S)
+	b:eyes(head + v(0.42, 0.18, -0.66) * S, 0.23 * S, o.mood)
+	b.tag = ""
+	b:both(function(s: number)
+		b:cone("horn", v(s * 0.45, 0.75, 0.05) * S, v(s * 0.48, 0.16, 0) * S, 0.17 * S, 0.14 * S)
+		for t = -1, 1 do
+			b:cone("horn", v(s * 0.48, 0.13, 0) * S, v(s * 0.48 + t * 0.26, 0.1, -0.52) * S, 0.14 * S, 0.08 * S)
+		end
+		if o.wings then
+			return
+		end
+		b:cone("wing", v(s * 0.9, 2.3, 0.05) * S, v(s * 1.25, 0.95, 0.25) * S, 0.42 * S, 0.16 * S)
+	end)
+	if o.wings then
+		b:wings(v(0.7, 2.35, 0.25) * S, o.wings * S, "feather")
+	end
+	for i = -2, 2 do
+		local spread = o.fan or 0.25
+		b:cone(if i % 2 == 0 then "wing" else "wing2", v(0, 1.2, 0.75) * S, v(i * spread * 1.7, 0.75 + (o.tailUp or 0), 1.6 + (o.tailLen or 0)) * S, 0.26 * S, 0.14 * S)
+	end
+	b.tag = "H"
+	if o.crest then
+		for i = -2, 2 do
+			b:cone("mane", head + v(i * 0.13, 0.68, 0.1) * S, head + v(i * 0.36, 1.25 + o.crest - math.abs(i) * 0.16, 0.45) * S, 0.17 * S, 0.05 * S)
+		end
+	end
+	if o.horns then
+		b:horns(head + v(0.45, 0.6, 0.1) * S, 0.9 * S, o.horns)
+	end
+	if o.crown then
+		for i = 1, 7 do
+			local a = i / 7 * math.pi * 2
+			b:cone("gold", head + v(math.cos(a) * 0.5, 0.68, math.sin(a) * 0.5) * S, head + v(math.cos(a) * 0.62, 1.18, math.sin(a) * 0.62) * S, 0.2 * S, 0.05 * S)
+		end
+	end
+	return b
+end
+
+local function biped(colors: any, o: any): any
+	local b = new(colors)
+	local S = o.size or 1
+	b:ball("body", v(0, 1.95, 0) * S, v(2.3, 2.5, 2) * S)
+	b:ball("belly", v(0, 1.8, -0.36) * S, v(1.7, 1.95, 1.5) * S)
+	local head = v(0, 3.55, -0.3) * S
+	b:cone("body", v(0, 2.6, 0) * S, head, 0.95 * S, 0.8 * S)
+	b.tag = "H"
+	b.joints.H = head - v(0, 0.6, 0) * S
+	b:ball("body", head, v(1.95, 1.75, 1.75) * S)
+	b:ball("belly", head + v(0, -0.26, -0.68) * S, v(1, 0.72, 0.8) * S)
+	b:ball("dark", head + v(0, -0.05, -1.05) * S, v(0.34, 0.24, 0.2) * S)
+	b:eyes(head + v(0.5, 0.18, -0.7) * S, 0.22 * S, o.mood)
+	if o.fangs then
+		b:both(function(s: number)
+			b:cone("tooth", head + v(s * 0.3, -0.5, -0.98) * S, head + v(s * 0.33, -0.5 + o.fangs, -1.08) * S, 0.11 * S, 0.03 * S)
+		end)
+	end
+	b:both(function(s: number)
+		b.tag = if s < 0 then "FL" else "FR"
+		b.joints[b.tag] = v(s * 0.95, 2.6, 0) * S
+		b:tube("body", { v(s * 0.95, 2.6, 0) * S, v(s * 1.5, 1.85, -0.2) * S, v(s * 1.55, 1.1, -0.55) * S }, 0.46 * S, 0.4 * S * (o.fists or 1))
+		b:ball(if o.sock then "sock" else "body", v(s * 1.55, 0.95, -0.62) * S, v(0.95, 0.95, 0.95) * S * (o.fists or 1))
+		b.tag = if s < 0 then "BL" else "BR"
+		b.joints[b.tag] = v(s * 0.6, 1.1, 0) * S
+		b:cone("body", v(s * 0.6, 1.1, 0) * S, v(s * 0.65, 0.4, 0) * S, 0.56 * S, 0.46 * S)
+		b:ball(if o.sock then "sock" else "body", v(s * 0.66, 0.3, -0.22) * S, v(1.05, 0.62, 1.4) * S)
+		b.tag = "H"
+		if o.ears == "round" then
+			b:ball("body", head + v(s * 0.72, 0.72, 0.05) * S, v(0.7, 0.7, 0.36) * S)
+			b:ball("inner", head + v(s * 0.72, 0.72, -0.12) * S, v(0.42, 0.42, 0.18) * S)
+		end
+	end)
+	if o.horns then
+		b:horns(head + v(0.6, 0.55, 0) * S, (o.hornLen or 1.1) * S, o.horns)
+	end
+	b.tag = ""
+	if o.shaggy then
+		for i = 1, 26 do
+			local y = 1 - 2 * (i - 0.5) / 26
+			local r, a = math.sqrt(1 - y * y), i * 2.4
+			local at = v(r * math.cos(a) * 1.05, 2.05 + y * 1.1, 0.2 + r * math.sin(a) * 0.95) * S
+			if at.Z > -0.45 * S then
+				b:cone("accent", at, at + v(math.cos(a) * 0.28, -0.42, math.sin(a) * 0.28) * S, 0.34 * S, 0.07 * S)
+			end
+		end
+	end
+	if o.crystals then
+		for i = 1, 11 do
+			local a = -0.5 + i / 11 * 4.1
+			local at = v(math.cos(a) * 0.95, 2.35 + (i % 3) * 0.32, math.sin(a) * 0.9) * S
+			b:cone("accent", at, at * v(1.55, 1.22, 1.55), 0.27 * S, 0.04 * S)
+		end
+	end
+	if o.vents then
+		b:cone("accent", v(0, 3, 0.55) * S, v(0, 4.35, 1.05) * S, 0.62 * S, 0.4 * S)
+		for i = 1, 8 do
+			b:ball("glow", v(math.sin(i * 2.4) * 0.85, 1.1 + i * 0.2, -0.88 + (i % 3) * 0.1) * S, v(0.36, 0.5, 0.3) * S)
+		end
+	end
+	return b
+end
+
+local function serpent(colors: any, o: any): any
+	local b = new(colors)
+	local S = o.size or 1
+	local points = {}
+	for i = 0, 15 do -- a coil resting on the ground
+		local a, r = i / 15 * math.pi * 3.1, 1.75 - i * 0.05
+		table.insert(points, v(math.cos(a) * r, 0.42 + i * 0.045, 0.3 + math.sin(a) * r) * S)
+	end
+	b:tube("body", points, 0.16 * S, 0.58 * S)
+	local heads = o.heads or 1
+	for h = 1, heads do
+		local lean = (h - (heads + 1) / 2) * 1.25
+		local low = if heads > 1 and lean ~= 0 then 0.5 else 0
+		local base = points[#points]
+		local head = v(lean * 1.15, 4.1 - low, -0.85) * S
+		b:tube("body", { base, v(lean * 0.3, 1.7, 0.75) * S, v(lean * 0.75, 2.8 - low * 0.5, 0.45) * S, head + v(0, -0.15, 0.35) * S }, 0.58 * S, 0.46 * S)
+		b:tube("belly", { v(lean * 0.35, 1.7, 0.42) * S, v(lean * 0.75, 2.75 - low * 0.5, 0.12) * S, head + v(0, -0.35, 0.15) * S }, 0.4 * S, 0.32 * S)
+		b:ball("body", head, v(1.35, 1.05, 1.5) * S)
+		b:ball("body", head + v(0, -0.1, -0.7) * S, v(0.95, 0.66, 0.95) * S)
+		b:eyes(head + v(0.46, 0.24, -0.5) * S, 0.2 * S, o.mood)
+		b:both(function(s: number)
+			b:cone("tooth", head + v(s * 0.24, -0.3, -1) * S, head + v(s * 0.25, -0.72, -1.05) * S, 0.09 * S, 0.02 * S)
+		end)
+		if o.hood then
+			b:both(function(s: number)
+				b:ball("accent", head + v(s * 0.75, -0.95, 0.42) * S, v(1.1, 2, 0.32) * S, CFrame.Angles(0.15, 0, s * 0.18))
+				b:ball("glow", head + v(s * 0.78, -0.85, 0.26) * S, v(0.4, 0.62, 0.12) * S)
+			end)
+		end
+		if o.horns then
+			b:horns(head + v(0.38, 0.4, 0.15) * S, (o.hornLen or 0.9) * S, o.horns)
+		end
+		for i = 0, 5 do
+			local t = i / 5
+			local at = v(lean * (1.1 - t * 0.8), 4.35 - low - t * 2.4, -0.45 + t * 1.7) * S
+			b:cone("accent", at, at + v(0, 0.42, 0.55) * S, 0.2 * S, 0.03 * S)
+		end
+	end
+	if o.wings then
+		b:wings(v(0.35, 2.7, 0.75) * S, o.wings * S, o.wingStyle or "bat")
+	end
+	if o.stars then
+		for i = 1, 10 do
+			local p = points[i + 4]
+			b:ball("glow", p + v(0, 0.42, 0) * S, v(0.26, 0.26, 0.26) * S)
+		end
+	end
+	return b
+end
+
+local function bug(colors: any, o: any): any
+	local b = new(colors)
+	local S = o.size or 1
+	b:ball("body", v(0, 1.1, 0.35) * S, v(2.3, 1.35, 2.7) * S)
+	b:ball("body", v(0, 1.1, -1.1) * S, v(1.55, 1.15, 1.35) * S)
+	b:ball("belly", v(0, 0.98, -1.35) * S, v(1.15, 0.8, 1.1) * S)
+	b:eyes(v(0.42, 1.4, -1.6) * S, 0.24 * S, o.mood)
+	b:both(function(s: number)
+		for i = -1, 1 do
+			local hip = v(s * 0.8, 0.9, i * 0.85) * S
+			local knee = v(s * 1.75, 1.35, i * 1.2) * S
+			b:cone("leg", hip, knee, 0.2 * S, 0.17 * S)
+			b:cone("leg", knee, v(s * 2.15, 0.08, i * 1.5) * S, 0.17 * S, 0.06 * S)
+		end
+		if o.shell then
+			b:ball("accent", v(s * 0.5, 1.35, 0.5) * S, v(1.3, 1.35, 2.75) * S, CFrame.Angles(0, s * 0.1, s * -0.2))
+			b:ball("plate", v(s * 0.68, 1.85, 0.15) * S, v(0.42, 0.3, 0.8) * S, CFrame.Angles(0, 0, s * -0.5))
+		end
+		if o.claws then
+			b:tube("body", { v(s * 0.7, 1, -1.4) * S, v(s * 1.7, 1.15, -2) * S, v(s * 1.75, 1.1, -2.7) * S }, 0.26 * S, 0.3 * S)
+			b:ball("accent", v(s * 1.75, 1.15, -3.1) * S, v(0.95, 0.85, 1.25) * S)
+			b:cone("accent", v(s * 1.98, 1.15, -3.5) * S, v(s * 1.62, 1.15, -4.35) * S, 0.27 * S, 0.05 * S)
+			b:cone("accent", v(s * 1.52, 1.15, -3.5) * S, v(s * 1.3, 1.15, -4.15) * S, 0.2 * S, 0.05 * S)
+		end
+	end)
+	if o.horns then
+		b:horns(v(0.35, 1.55, -1.55) * S, 0.9 * S, o.horns)
+	end
+	if o.nose then
+		b:tube("horn", { v(0, 1.35, -1.65) * S, v(0, 1.75, -2.3) * S, v(0, 2.45, -2.55) * S }, 0.24 * S, 0.06 * S)
+	end
+	if o.stinger then
+		b.tag = "T"
+		b.joints.T = v(0, 1.2, 1.5) * S
+		b:tube("body", { v(0, 1.2, 1.5) * S, v(0, 2, 2.4) * S, v(0, 3.3, 2.5) * S, v(0, 4.2, 1.6) * S, v(0, 4.3, 0.7) * S }, 0.55 * S, 0.32 * S)
+		b:ball("glow", v(0, 4.25, 0.45) * S, v(0.85, 0.85, 0.95) * S)
+		b:cone("horn", v(0, 4.1, 0.1) * S, v(0, 3.4, -0.45) * S, 0.24 * S, 0.03 * S)
+		b.tag = ""
+		for i = 0, 4 do
+			b:ball("accent", v(0, 1.75, -0.6 + i * 0.5) * S, v(1.7 - math.abs(i - 1.5) * 0.18, 0.45, 0.42) * S)
+		end
+	end
+	return b
+end
+
+local function floaty(colors: any, o: any): any
+	local b = new(colors)
+	b:ball("body", v(0, 3.1, 0), v(2.7, 2.3, 2.7))
+	b:ball("belly", v(0, 2.75, -0.32), v(2.1, 1.45, 2.1))
+	b:eyes(v(0.52, 2.95, -1.22), 0.27, o.mood)
+	b:tube("dark", { v(-0.2, 2.52, -1.36), v(0, 2.44, -1.38), v(0.2, 2.52, -1.36) }, 0.05, 0.05)
+	if o.arms then
+		b:tube("body", { v(0, 2.4, 0), v(0.25, 1.5, 0.2), v(-0.2, 0.85, 0.4), v(0.35, 0.3, 0.2) }, 0.95, 0.06)
+		b:both(function(s: number)
+			b:tube("body", { v(s * 1.1, 2.75, 0), v(s * 1.85, 2.25, -0.3), v(s * 1.75, 2.75, -0.95) }, 0.4, 0.3)
+			b:ball("gold", v(s * 1.82, 2.42, -0.55), v(0.85, 0.36, 0.85), CFrame.Angles(0.9, 0, 0))
+		end)
+		b:ball("mane", v(0, 4.25, 0.1), v(1.5, 0.75, 1.5))
+		b:ball("gold", v(0, 4.3, -0.62), v(0.5, 0.5, 0.35))
+		b:cone("mane", v(0, 4.35, 0.1), v(0.25, 5.35, 0.45), 0.5, 0.08)
+	else
+		for i = 1, 9 do
+			local a = i / 9 * math.pi * 2
+			local r = 0.88
+			local pts = {}
+			for k = 0, 4 do
+				local sway = math.sin(k * 1.3 + i) * 0.22
+				table.insert(pts, v(math.cos(a) * (r + sway), 2.3 - k * 0.48, math.sin(a) * (r + sway)))
+			end
+			b:tube(if i % 2 == 0 then "accent" else "mane", pts, 0.22, 0.05)
+		end
+		for i = 1, 9 do
+			local a = i * 2.4
+			b:ball("glow", v(math.cos(a) * 0.95, 3.72 + (i % 3) * 0.14, math.sin(a) * 0.95 + 0.1), v(0.3, 0.3, 0.3))
+		end
+	end
+	return b
+end
+
+local GOLD, IVORY, PINK = rgb(255, 204, 72), rgb(255, 242, 214), rgb(255, 156, 170)
+
+-- id = the egg it hatches from (zone, rarity).
+local LIST: { { any } } = {
+	-- Sunny Meadow
+	{ "z1r1", "Daisy Bunny", function() return quad({ body = rgb(255, 250, 238), belly = rgb(255, 255, 255), inner = PINK, tuft = rgb(255, 224, 96), cheek = PINK }, { length = 2, leg = 0.55, width = 1.6, head = 1.05, ears = "long", tail = "puff", cheeks = true, snout = 0.2, eye = 0.27 }) end },
+	{ "z1r2", "Clover Lamb", function() return quad({ body = rgb(92, 74, 78), belly = rgb(112, 92, 94), accent = rgb(150, 222, 124), tuft = rgb(150, 222, 124) }, { length = 2.1, leg = 0.85, width = 1.5, head = 0.8, ears = "flop", tail = "puff", back = "wool", snout = 0.35, eye = 0.29 }) end },
+	{ "z1r3", "Honey Bear", function() return biped({ body = rgb(255, 178, 64), belly = rgb(255, 230, 160), inner = rgb(255, 230, 160) }, { ears = "round" }) end },
+	{ "z1r4", "Sunflower Lion", function() return quad({ body = rgb(222, 150, 74), belly = rgb(250, 212, 148), mane = rgb(255, 208, 52), mane2 = rgb(255, 160, 36), tuft = rgb(255, 178, 40), inner = rgb(250, 212, 148) }, { mane = "petal", tail = "thin", ears = "round", head = 1 }) end },
+	{ "z1r5", "Golden Stag", function() return quad({ body = rgb(196, 124, 70), belly = rgb(255, 232, 196), horn = GOLD, spot = rgb(255, 236, 206), inner = rgb(255, 232, 196), tuft = WHITE, sock = rgb(96, 60, 46) }, { leg = 1.75, legR = 0.21, width = 1.45, neck = 0.95, head = 0.78, horns = "antler", hornLen = 1.75, ears = "flop", tail = "puff", spots = 9, sock = true }) end },
+	{ "z1r6", "Thunder Unicorn", function() return quad({ body = rgb(98, 96, 190), belly = rgb(158, 156, 232), mane = { rgb(255, 236, 92) }, tuft = { rgb(255, 236, 92) }, horn = { rgb(255, 250, 190) }, inner = rgb(158, 156, 232), sock = rgb(255, 226, 90) }, { leg = 1.7, legR = 0.24, width = 1.5, neck = 1.1, head = 0.82, unicorn = true, crest = 1.25, tail = "hair", tailLen = 1.35, ears = "point", snout = 0.75, sock = true }) end },
+	{ "z1r7", "Moon Fox", function() return quad({ body = rgb(66, 74, 146), belly = rgb(206, 230, 255), tuft = { rgb(150, 240, 255) }, inner = { rgb(150, 240, 255) }, glow = { rgb(150, 240, 255) }, spot = { rgb(150, 240, 255) }, sock = rgb(34, 38, 86) }, { leg = 1.1, legR = 0.22, width = 1.35, ears = "point", tail = "brush", tails = 5, tailLen = 1.25, snout = 0.7, head = 0.88, spots = 6, sock = true }) end },
+	{ "z1r8", "Evergarden Dragon", function() return quad({ body = rgb(94, 190, 112), belly = rgb(255, 244, 200), wing = rgb(255, 158, 190), wing2 = rgb(255, 206, 224), horn = GOLD, accent = rgb(255, 132, 172), mane = GOLD }, { length = 3, leg = 1.15, legR = 0.34, width = 1.85, neck = 1.7, reach = 0.35, head = 0.95, horns = "back", hornLen = 1.25, wings = "feather", span = 3.3, tail = "thick", tailTip = true, tailLen = 1.25, back = "spikes", claws = 0.5, snout = 0.7 }) end },
+	-- Clay Canyon
+	{ "z2r1", "Clay Armadillo", function() return quad({ body = rgb(232, 164, 124), belly = rgb(255, 212, 178), accent = rgb(198, 108, 72), plate = rgb(238, 150, 100), inner = PINK }, { length = 2.1, leg = 0.45, width = 1.55, head = 0.72, ears = "point", back = "shell", tail = "thick", tailLen = 0.6, snout = 0.8 }) end },
+	{ "z2r2", "Cactus Hedgehog", function() return quad({ body = rgb(250, 220, 176), belly = rgb(255, 240, 212), accent = rgb(84, 180, 104), inner = PINK, cheek = PINK }, { length = 2, leg = 0.4, width = 1.6, head = 0.92, ears = "round", back = "quills", cheeks = true, snout = 0.5 }) end },
+	{ "z2r3", "Bone Brute", function() return biped({ body = rgb(178, 142, 106), belly = IVORY, accent = IVORY, tooth = WHITE, horn = IVORY, sock = IVORY }, { size = 0.95, horns = "back", crystals = true, sock = true, mood = "fierce", fists = 0.75 }) end },
+	{ "z2r4", "Jewel Scarab", function() return bug({ body = rgb(34, 84, 104), belly = rgb(66, 140, 156), accent = rgb(38, 190, 176), plate = GOLD, leg = rgb(28, 54, 72), horn = GOLD }, { shell = true, nose = true }) end },
+	{ "z2r5", "Sand Cobra", function() return serpent({ body = rgb(230, 178, 98), belly = rgb(255, 236, 190), accent = rgb(176, 98, 56), glow = { rgb(255, 214, 88) }, tooth = WHITE }, { hood = true, mood = "fierce" }) end },
+	{ "z2r6", "Sun Sphinx", function() return quad({ body = rgb(222, 168, 92), belly = rgb(255, 228, 170), horn = IVORY, mane = rgb(44, 84, 170), mane2 = GOLD, wing = rgb(206, 72, 52), wing2 = GOLD, tuft = GOLD, inner = PINK }, { length = 2.8, mane = "fur", wings = "feather", span = 2.7, tail = "thin", ears = "round", claws = 0.3 }) end },
+	{ "z2r7", "Mirage Djinn", function() return floaty({ body = rgb(108, 226, 214), belly = rgb(186, 250, 240), mane = rgb(250, 150, 92), gold = GOLD }, { arms = true }) end },
+	{ "z2r8", "Canyon Thunderbird", function() return bird({ body = rgb(176, 62, 48), belly = rgb(255, 214, 132), wing = rgb(255, 178, 62), wing2 = rgb(60, 188, 196), horn = GOLD, mane = { rgb(255, 232, 110) } }, { size = 1.15, wings = 3.4, crest = 0.75, fan = 0.55, tailLen = 0.7, hook = 0.22, mood = "fierce", horns = "spike" }) end },
+	-- Frost Hollow
+	{ "z3r1", "Snow Seal", function() return quad({ body = rgb(224, 238, 250), belly = WHITE, cheek = rgb(178, 212, 240) }, { length = 2.7, leg = 0, width = 1.75, head = 1.05, neck = 0.35, fins = true, snout = 0.25, eye = 0.3, cheeks = true }) end },
+	{ "z3r2", "Frost Fox", function() return quad({ body = rgb(158, 214, 246), belly = WHITE, tuft = WHITE, inner = WHITE, sock = rgb(86, 142, 196) }, { leg = 0.85, legR = 0.22, width = 1.35, ears = "point", tail = "brush", tailLen = 1.2, snout = 0.65, sock = true }) end },
+	{ "z3r3", "Royal Penguin", function() return bird({ body = rgb(50, 64, 98), belly = WHITE, wing = rgb(40, 52, 84), wing2 = rgb(40, 52, 84), horn = rgb(255, 166, 58), gold = GOLD }, { mask = true, crown = true, fan = 0.1, tailLen = -0.5 }) end },
+	{ "z3r4", "Ice Bear", function() return quad({ tuft = IVORY, body = rgb(206, 232, 250), belly = WHITE, accent = rgb(104, 192, 246), inner = rgb(150, 196, 230), horn = rgb(96, 128, 168) }, { length = 3, leg = 0.95, legR = 0.42, width = 2.2, head = 1.05, ears = "round", back = "crystals", spike = 0.95, claws = 0.3, tail = "puff" }) end },
+	{ "z3r5", "Woolly Mammoth", function() return quad({ body = rgb(146, 94, 68), belly = rgb(178, 122, 88), accent = rgb(118, 72, 54), horn = IVORY, tuft = rgb(118, 72, 54) }, { length = 2.9, leg = 1.05, legR = 0.45, width = 2.25, head = 1.15, trunk = true, ears = "big", back = "wool", tail = "thin", tailLen = 0.6 }) end },
+	{ "z3r6", "Aurora Wolf", function() return quad({ body = rgb(58, 72, 132), belly = rgb(176, 204, 246), mane = { rgb(92, 255, 192) }, mane2 = { rgb(188, 128, 255) }, tuft = { rgb(92, 255, 192) }, inner = { rgb(188, 128, 255) }, horn = WHITE, tooth = WHITE }, { length = 2.8, leg = 1.35, legR = 0.27, width = 1.6, head = 0.95, ears = "point", mane = "fur", tail = "brush", tailLen = 1.35, snout = 0.85, mood = "fierce", fangs = 0.2, claws = 0.3 }) end },
+	{ "z3r7", "Yeti Titan", function() return biped({ body = rgb(126, 176, 222), belly = rgb(200, 228, 248), accent = rgb(240, 250, 255), horn = rgb(72, 92, 142), tooth = WHITE, sock = rgb(96, 142, 198) }, { size = 1.15, shaggy = true, horns = "ram", hornLen = 1.45, fangs = 0.42, fists = 1.35, sock = true, mood = "fierce" }) end },
+	{ "z3r8", "Winter Wyrm", function() return quad({ body = rgb(218, 240, 255), belly = rgb(166, 210, 250), wing = rgb(128, 196, 255), horn = rgb(92, 150, 236), accent = { rgb(156, 236, 255) }, tooth = WHITE }, { length = 3.1, leg = 1.2, legR = 0.35, width = 1.85, neck = 1.9, reach = 0.45, head = 0.98, horns = "back", hornLen = 1.5, wings = "bat", span = 3.5, tail = "thick", tailTip = true, tailLen = 1.35, back = "crystals", spike = 0.8, claws = 0.5, snout = 0.9, mood = "fierce", fangs = 0.25 }) end },
+	-- Ember Rift
+	{ "z4r1", "Coal Pup", function() return quad({ body = rgb(78, 72, 84), belly = rgb(124, 116, 128), inner = rgb(255, 146, 80), tuft = { rgb(255, 146, 60) }, spot = { rgb(255, 126, 50) } }, { length = 2.1, leg = 0.7, width = 1.45, head = 1, ears = "flop", tail = "thin", tailLen = 0.7, spots = 6, eye = 0.28 }) end },
+	{ "z4r2", "Ember Salamander", function() return quad({ body = rgb(240, 98, 46), belly = rgb(255, 208, 120), accent = { rgb(255, 196, 66) }, spot = rgb(255, 178, 60) }, { length = 3, leg = 0.45, width = 1.4, head = 0.95, tail = "thick", tailTip = true, tailLen = 1.15, spots = 9, snout = 0.45, eye = 0.29, neck = 0.15 }) end },
+	{ "z4r3", "Obsidian Panther", function() return quad({ body = rgb(52, 44, 70), belly = rgb(82, 70, 108), accent = rgb(150, 112, 214), inner = rgb(150, 112, 214), glow = { rgb(206, 140, 255) }, tuft = rgb(150, 112, 214), horn = rgb(196, 170, 240) }, { length = 2.9, leg = 1.15, legR = 0.28, width = 1.45, head = 0.88, ears = "point", tail = "thin", tailLen = 1.25, back = "crystals", spike = 0.6, mood = "glow", claws = 0.35 }) end },
+	{ "z4r4", "Magma Turtle", function() return quad({ body = rgb(126, 84, 78), belly = rgb(168, 118, 100), accent = rgb(62, 46, 52), plate = { rgb(255, 128, 42) }, horn = rgb(62, 46, 52) }, { length = 2.7, leg = 0.55, legR = 0.4, width = 2, head = 0.9, back = "shell", tail = "thick", tailLen = 0.5, reach = 0.3, claws = 0.25, snout = 0.35 }) end },
+	{ "z4r5", "Fire Drake", function() return quad({ body = rgb(198, 48, 48), belly = rgb(255, 190, 112), wing = rgb(255, 128, 54), horn = rgb(66, 46, 54), accent = rgb(255, 156, 60), tooth = WHITE }, { length = 2.8, leg = 1.1, legR = 0.32, width = 1.7, neck = 1.35, reach = 0.25, head = 0.92, horns = "back", hornLen = 1.1, wings = "bat", span = 2.8, tail = "thick", tailTip = true, tailLen = 1.15, back = "spikes", claws = 0.4, snout = 0.8, fangs = 0.2 }) end },
+	{ "z4r6", "Volcano Golem", function() return biped({ body = rgb(90, 66, 70), belly = rgb(116, 84, 84), accent = rgb(62, 44, 50), glow = { rgb(255, 122, 34) }, horn = rgb(50, 36, 42), sock = rgb(62, 44, 50), tooth = { rgb(255, 176, 74) } }, { size = 1.15, vents = true, fists = 1.55, sock = true, horns = "bull", hornLen = 1.2, mood = "glow", fangs = 0.35 }) end },
+	{ "z4r7", "Ashwing Phoenix", function() return bird({ body = rgb(222, 72, 40), belly = rgb(255, 190, 84), wing = { rgb(255, 136, 42) }, wing2 = { rgb(255, 214, 90) }, horn = rgb(72, 48, 56), mane = { rgb(255, 222, 104) } }, { size = 1.1, wings = 3.5, crest = 0.95, fan = 0.5, tailLen = 1.7, tailUp = 0.35, neck = 0.3 }) end },
+	{ "z4r8", "Sunforge Griffin", function() return quad({ body = rgb(236, 178, 72), belly = rgb(255, 240, 200), mane = rgb(255, 250, 236), mane2 = rgb(255, 224, 140), wing = rgb(255, 250, 236), wing2 = { rgb(255, 186, 62) }, horn = rgb(255, 146, 44), tuft = { rgb(255, 170, 54) }, inner = IVORY }, { length = 3, leg = 1.45, legR = 0.34, width = 1.85, neck = 0.9, head = 0.98, beak = true, mane = "fur", ears = "point", wings = "feather", span = 3.7, tail = "thin", tailLen = 1.3, claws = 0.6, mood = "fierce" }) end },
+	-- Star Core
+	{ "z5r1", "Moonrock Cub", function() return quad({ body = rgb(186, 186, 208), belly = rgb(222, 222, 238), inner = PINK, spot = rgb(142, 142, 170), tuft = rgb(142, 142, 170) }, { length = 1.8, leg = 0.45, width = 1.4, head = 1, ears = "big", tail = "thin", tailLen = 0.9, spots = 6, eye = 0.27 }) end },
+	{ "z5r2", "Comet Cat", function() return quad({ body = rgb(78, 118, 216), belly = rgb(196, 226, 255), inner = PINK, tuft = { rgb(172, 240, 255) }, spot = { rgb(255, 246, 180) }, sock = WHITE }, { length = 2.3, leg = 0.95, legR = 0.21, width = 1.3, ears = "point", tail = "brush", tailLen = 1.3, snout = 0.25, spots = 6, eye = 0.28, sock = true }) end },
+	{ "z5r3", "Ringworld Whale", function() return quad({ body = rgb(86, 112, 196), belly = rgb(236, 206, 164), ring = rgb(236, 178, 118), spot = rgb(130, 160, 232) }, { length = 3.6, leg = 0, width = 2.1, head = 1.15, neck = 0, fins = true, ring = true, spots = 8, snout = 0.35 }) end },
+	{ "z5r4", "Nebula Jelly", function() return floaty({ body = rgb(150, 88, 224), belly = rgb(255, 158, 224), accent = rgb(255, 130, 214), mane = rgb(116, 200, 255), glow = { rgb(255, 224, 250) } }, {}) end },
+	{ "z5r5", "Eclipse Raven", function() return bird({ body = rgb(46, 36, 62), belly = rgb(76, 60, 98), wing = rgb(38, 28, 52), wing2 = { rgb(255, 176, 62) }, horn = GOLD, mane = { rgb(255, 188, 72) }, glow = { rgb(255, 196, 84) } }, { wings = 3, crest = 0.5, fan = 0.42, tailLen = 0.6, hook = 0.15, mood = "glow" }) end },
+	{ "z5r6", "Quasar Serpent", function() return serpent({ body = rgb(52, 48, 140), belly = rgb(128, 226, 255), accent = { rgb(255, 106, 214) }, horn = { rgb(120, 236, 255) }, glow = { rgb(255, 255, 255) }, tooth = WHITE, wing = rgb(110, 80, 214) }, { horns = "antler", hornLen = 0.95, stars = true, mood = "fierce" }) end },
+	{ "z5r7", "Void Hydra", function() return serpent({ body = rgb(40, 26, 68), belly = rgb(122, 62, 190), accent = { rgb(190, 96, 255) }, horn = rgb(206, 180, 255), glow = { rgb(226, 150, 255) }, tooth = WHITE }, { size = 1.1, heads = 3, horns = "back", hornLen = 0.85, mood = "glow", stars = true }) end },
+	{ "z5r8", "Genesis Dragon", function() return quad({ body = rgb(255, 252, 244), belly = rgb(255, 226, 150), wing = rgb(255, 255, 255), wing2 = { rgb(140, 224, 255) }, horn = GOLD, accent = { rgb(255, 170, 226) }, mane = GOLD, mane2 = { rgb(140, 224, 255) } }, { length = 3.2, leg = 1.35, legR = 0.35, width = 1.9, neck = 2.05, reach = 0.4, head = 1, horns = "antler", hornLen = 1.3, wings = "feather", span = 4.1, tail = "thick", tailTip = true, tailLen = 1.45, back = "spikes", spike = 0.9, claws = 0.5, snout = 0.75, crest = 0.9 }) end },
+	-- Candy Cane Lane
+	{ "z6r1", "Gumdrop Bunny", function() return quad({ body = rgb(120, 226, 150), belly = rgb(214, 255, 214), inner = PINK, tuft = rgb(255, 120, 150), cheek = PINK, spot = rgb(255, 255, 255) }, { length = 2, leg = 0.55, width = 1.65, head = 1.05, ears = "long", tail = "puff", cheeks = true, snout = 0.2, eye = 0.27, spots = 9 }) end },
+	{ "z6r2", "Peppermint Cat", function() return quad({ body = rgb(255, 252, 250), belly = WHITE, inner = rgb(232, 52, 66), tuft = rgb(232, 52, 66), spot = rgb(232, 52, 66), sock = rgb(232, 52, 66) }, { length = 2.3, leg = 0.9, legR = 0.22, width = 1.35, ears = "point", tail = "brush", tailLen = 1.2, snout = 0.25, spots = 10, eye = 0.28, sock = true }) end },
+	{ "z6r3", "Cookie Bear", function() return biped({ body = rgb(192, 116, 58), belly = rgb(236, 172, 104), inner = rgb(255, 250, 240), accent = rgb(255, 250, 240), sock = rgb(255, 250, 240) }, { ears = "round", sock = true }) end },
+	{ "z6r4", "Jingle Reindeer", function() return quad({ body = rgb(156, 96, 58), belly = rgb(255, 230, 190), horn = GOLD, nose = { rgb(255, 60, 50) }, inner = rgb(255, 230, 190), tuft = WHITE, sock = rgb(226, 48, 58), accent = rgb(226, 48, 58) }, { leg = 1.6, legR = 0.24, width = 1.55, neck = 0.85, head = 0.85, horns = "antler", hornLen = 1.65, ears = "flop", tail = "puff", nose = true, sock = true, back = "plates" }) end },
+	{ "z6r5", "Snowcone Owl", function() return bird({ body = rgb(120, 196, 255), belly = WHITE, wing = rgb(255, 128, 190), wing2 = rgb(255, 224, 110), horn = rgb(255, 170, 60), mane = rgb(255, 128, 190) }, { size = 1.15, mask = true, wings = 2.6, crest = 0.5, fan = 0.35, horns = "spike" }) end },
+	{ "z6r6", "Nutcracker Ram", function() return quad({ body = rgb(214, 40, 56), belly = rgb(255, 240, 220), horn = GOLD, accent = rgb(32, 64, 150), tuft = WHITE, inner = PINK, sock = rgb(34, 30, 44), tooth = WHITE }, { length = 2.7, leg = 1.2, legR = 0.33, width = 1.95, head = 1, horns = "ram", hornLen = 1.6, ears = "flop", tail = "puff", back = "plates", mood = "fierce", sock = true }) end },
+	{ "z6r7", "Gingerbread Golem", function() return biped({ body = rgb(176, 100, 48), belly = rgb(214, 144, 78), accent = rgb(255, 92, 128), horn = rgb(255, 250, 240), sock = rgb(255, 250, 240), tooth = WHITE }, { size = 1.2, crystals = true, fists = 1.5, sock = true, horns = "bull", hornLen = 1.2, mood = "fierce", fangs = 0.35 }) end },
+	{ "z6r8", "Sugarplum Dragon", function() return quad({ body = rgb(150, 84, 214), belly = rgb(255, 214, 240), wing = rgb(255, 120, 190), wing2 = rgb(255, 214, 236), horn = WHITE, accent = { rgb(255, 130, 200) }, tooth = WHITE, mane = WHITE }, { length = 3.1, leg = 1.2, legR = 0.35, width = 1.9, neck = 1.8, reach = 0.4, head = 1, horns = "ram", hornLen = 1.4, wings = "feather", span = 3.6, tail = "thick", tailTip = true, tailLen = 1.35, back = "spikes", spike = 0.9, claws = 0.5, snout = 0.75 }) end },
+	-- Snowglobe crate
+	{ "z7r1", "Ornament Crab", function() return bug({ body = rgb(220, 40, 54), belly = rgb(255, 150, 140), accent = GOLD, plate = WHITE, leg = rgb(170, 26, 42), horn = GOLD }, { claws = true, shell = true }) end },
+	{ "z7r2", "Mitten Seal", function() return quad({ body = rgb(70, 178, 122), belly = WHITE, cheek = PINK, spot = rgb(236, 60, 70) }, { length = 2.7, leg = 0, width = 1.75, head = 1.05, neck = 0.35, fins = true, snout = 0.25, eye = 0.3, cheeks = true, spots = 10 }) end },
+	{ "z7r3", "Tinsel Fox", function() return quad({ body = rgb(226, 52, 60), belly = WHITE, tuft = { rgb(255, 226, 120) }, inner = WHITE, sock = rgb(40, 110, 72), glow = { rgb(255, 226, 120) } }, { leg = 1, legR = 0.22, width = 1.35, ears = "point", tail = "brush", tails = 3, tailLen = 1.3, snout = 0.65, sock = true }) end },
+	{ "z7r4", "Sleigh Bear", function() return quad({ body = rgb(250, 250, 255), belly = WHITE, accent = rgb(206, 34, 50), inner = PINK, horn = GOLD, tuft = WHITE, sock = rgb(40, 130, 78) }, { length = 3, leg = 0.95, legR = 0.42, width = 2.25, head = 1.08, ears = "round", back = "plates", claws = 0.25, tail = "puff", sock = true }) end },
+	{ "z7r5", "Chimney Phoenix", function() return bird({ body = rgb(150, 40, 44), belly = rgb(255, 206, 120), wing = { rgb(255, 150, 60) }, wing2 = rgb(56, 150, 88), horn = GOLD, mane = { rgb(255, 226, 120) } }, { size = 1.15, wings = 3.4, crest = 0.9, fan = 0.5, tailLen = 1.5, tailUp = 0.3, neck = 0.3 }) end },
+	{ "z7r6", "Polaris Serpent", function() return serpent({ body = rgb(24, 70, 130), belly = rgb(170, 240, 255), accent = { rgb(120, 236, 255) }, horn = { rgb(255, 250, 200) }, glow = { rgb(255, 250, 200) }, tooth = WHITE, wing = rgb(150, 214, 255) }, { size = 1.1, horns = "antler", hornLen = 1.1, stars = true, wings = 2.8, mood = "glow" }) end },
+	-- The guardians
+	{ "boss1", "Burrowback", function() return quad({ body = rgb(134, 92, 74), belly = rgb(206, 160, 122), accent = rgb(230, 148, 92), horn = IVORY, nose = rgb(255, 142, 150), tooth = WHITE, inner = PINK }, { length = 3.3, leg = 0.7, legR = 0.5, width = 2.4, head = 1.15, neck = 0.1, ears = "round", back = "plates", tail = "thick", tailLen = 0.5, claws = 1.3, snout = 0.85, nose = true, mood = "fierce", fangs = 0.3 }) end },
+	{ "boss2", "Sandsting", function() return bug({ body = rgb(192, 92, 54), belly = rgb(240, 164, 102), accent = rgb(118, 44, 44), leg = rgb(118, 44, 44), horn = IVORY, glow = { rgb(166, 255, 92) } }, { size = 1.15, claws = true, stinger = true, mood = "glow", horns = "spike" }) end },
+	{ "boss3", "Frostmaw", function() return quad({ body = rgb(108, 160, 214), belly = rgb(224, 242, 255), mane = rgb(242, 250, 255), mane2 = rgb(178, 216, 246), accent = { rgb(136, 228, 255) }, horn = rgb(66, 86, 142), tooth = WHITE, tuft = WHITE, glow = { rgb(150, 240, 255) }, inner = WHITE }, { length = 3.4, leg = 1.35, legR = 0.45, width = 2.2, head = 1.3, mane = "fur", horns = "ram", hornLen = 1.5, back = "crystals", spike = 1.1, claws = 0.6, fangs = 0.6, snout = 0.9, mood = "glow", tail = "brush", tailLen = 1.2, ears = "point" }) end },
+	{ "boss4", "Cinderwyrm", function() return quad({ body = rgb(70, 48, 58), belly = { rgb(255, 128, 40) }, wing = rgb(206, 58, 40), horn = rgb(38, 28, 36), accent = { rgb(255, 170, 56) }, glow = { rgb(255, 226, 110) }, tooth = WHITE }, { length = 3.6, leg = 1.4, legR = 0.45, width = 2.2, neck = 1.9, reach = 0.6, head = 1.2, horns = "bull", hornLen = 1.6, wings = "bat", span = 4.2, tail = "thick", tailTip = true, tailLen = 1.6, back = "spikes", spike = 1.2, claws = 0.7, snout = 1, mood = "glow", fangs = 0.4 }) end },
+	{ "boss5", "Astralisk", function() return serpent({ body = rgb(62, 40, 138), belly = { rgb(255, 146, 226) }, accent = { rgb(126, 236, 255) }, horn = { rgb(255, 240, 170) }, wing = rgb(140, 92, 240), glow = { rgb(255, 250, 200) }, tooth = WHITE }, { size = 1.35, hood = true, horns = "antler", hornLen = 1.2, wings = 3.2, stars = true, mood = "glow" }) end },
+}
+
+local Creatures = {}
+Creatures.Ids = {} :: { string }
+Creatures.Names = {} :: { [string]: string }
+local makers: { [string]: () -> any } = {}
+local cache: { [string]: Spec } = {}
+for _, row in LIST do
+	table.insert(Creatures.Ids, row[1])
+	Creatures.Names[row[1]] = row[2]
+	makers[row[1]] = row[3]
+end
+
+function Creatures.get(id: string): Spec
+	local spec = cache[id]
+	if not spec then
+		local made = makers[id]()
+		local top = 0
+		for _, shape in made.shapes do
+			local reach = if shape.kind == "ball" then math.max(shape.size.X, shape.size.Y, shape.size.Z) / 2 else shape.size.X
+			top = math.max(top, shape.cf.Y + reach)
+			if not made.looks[shape.group] then
+				error(`{id} has no colour for {shape.group}`)
+			end
+		end
+		spec = { id = id, name = Creatures.Names[id], shapes = made.shapes, looks = made.looks, joints = made.joints, height = top } :: any
+		cache[id] = spec
+	end
+	return spec
+end
+
+return Creatures

@@ -1,0 +1,472 @@
+--!nonstrict
+-- The one UI kit: chunky black outlines, bright gradients, studded slate panels and winter trim.
+local TweenService = game:GetService("TweenService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Art = require(Shared.Art)
+local GuiService = game:GetService("GuiService")
+local Input = require(script.Parent.Parent.Controllers.Input)
+local Sound = require(script.Parent.Parent.Controllers.Sound)
+local State = require(script.Parent.Parent.Controllers.State)
+
+local Kit = {}
+local rgb = Color3.fromRGB
+Kit.Color = {
+	Ink = rgb(14, 12, 22), Slate = rgb(48, 47, 60), SlateDark = rgb(34, 33, 45), White = rgb(255, 255, 255),
+	Green = rgb(96, 236, 20), GreenDark = rgb(40, 176, 0), Red = rgb(240, 28, 38), Blue = rgb(44, 168, 255), Purple = rgb(176, 70, 255), Gold = rgb(255, 204, 32), Orange = rgb(255, 138, 24), Pink = rgb(255, 90, 170), Cyan = rgb(60, 232, 255), Grey = rgb(116, 116, 132),
+}
+local C = Kit.Color
+local HEAVY = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy)
+local ITALIC = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+Kit.Round = Font.new("rbxasset://fonts/families/FredokaOne.json")
+local EMOJI = {
+	shop = "🛍️", index = "📖", paw = "🐾", gift = "🎁", power = "💪", cash = "💵", luck = "🍀", glove = "🥊", lucky = "🌟", crate = "🔮", crystal = "💎", auto = "🔁", triple = "🥊", crown = "👑", rebirth = "🏆",
+	settings = "⚙️", potion = "🧪", lock = "🔒", timer = "⏱️", snow = "❄️", star = "⭐", target = "🎯", pack = "🎅",
+}
+
+function Kit.make(class, props, children)
+	local object = Instance.new(class)
+	if object:IsA("GuiObject") then
+		object.BorderSizePixel = 0
+	end
+	for key, value in props do
+		if key ~= "Parent" then
+			object[key] = value
+		end
+	end
+	for _, child in children or {} do
+		child.Parent = object
+	end
+	object.Parent = props.Parent
+	return object
+end
+local make = Kit.make
+
+function Kit.corner(radius)
+	return make("UICorner", { CornerRadius = UDim.new(0, radius or 6) })
+end
+function Kit.stroke(thickness, color, onText)
+	return make("UIStroke", { Thickness = thickness or 3, Color = color or C.Ink, LineJoinMode = Enum.LineJoinMode.Round, ApplyStrokeMode = if onText then Enum.ApplyStrokeMode.Contextual else Enum.ApplyStrokeMode.Border })
+end
+function Kit.gradient(a, b, rotation)
+	return make("UIGradient", { Color = ColorSequence.new(a, b), Rotation = rotation or 90 })
+end
+function Kit.rainbow(rotation)
+	local keys = {}
+	for i = 0, 6 do
+		keys[i + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV((0.92 - i * 0.14) % 1, 0.75, 1))
+	end
+	return make("UIGradient", { Color = ColorSequence.new(keys), Rotation = rotation or 0 })
+end
+function Kit.pad(x, y)
+	local h, v = UDim.new(0, x), UDim.new(0, y or x)
+	return make("UIPadding", { PaddingLeft = h, PaddingRight = h, PaddingTop = v, PaddingBottom = v })
+end
+function Kit.list(gap, horizontal, align)
+	return make("UIListLayout", {
+		Padding = UDim.new(0, gap), FillDirection = if horizontal then Enum.FillDirection.Horizontal else Enum.FillDirection.Vertical, SortOrder = Enum.SortOrder.LayoutOrder,
+		HorizontalAlignment = align or (if horizontal then Enum.HorizontalAlignment.Left else Enum.HorizontalAlignment.Center), VerticalAlignment = if horizontal then Enum.VerticalAlignment.Center else Enum.VerticalAlignment.Top,
+	})
+end
+function Kit.grid(w, h, gap)
+	return make("UIGridLayout", { CellSize = UDim2.fromOffset(w, h), CellPadding = UDim2.fromOffset(gap, gap), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
+end
+
+-- White, heavy, outlined text. Everything in the game is written with this.
+function Kit.text(words, size, props, outline)
+	local label = make("TextLabel", { BackgroundTransparency = 1, FontFace = HEAVY, Text = words, TextSize = size, TextColor3 = C.White, Size = UDim2.new(1, 0, 0, size + 6) })
+	Kit.stroke(outline or math.max(2, size / 11), nil, true).Parent = label
+	for key, value in props or {} do
+		if key == "Italic" then
+			label.FontFace = ITALIC
+		else
+			label[key] = value
+		end
+	end
+	return label
+end
+
+function Kit.icon(name, props)
+	local art = Art[name]
+	local object
+	if art then
+		object = make("ImageLabel", { BackgroundTransparency = 1, Image = art, ScaleType = Enum.ScaleType.Fit, Name = "Icon_" .. name })
+	else
+		object = make("TextLabel", { BackgroundTransparency = 1, Text = EMOJI[name] or "⭐", TextScaled = true, FontFace = HEAVY, Name = "Icon_" .. name })
+	end
+	for key, value in props or {} do
+		object[key] = value
+	end
+	return object
+end
+
+-- Screen size. Phones get a shorter canvas with bigger controls instead of a shrunken tablet screen.
+Kit.compact, Kit.size, Kit.k = false, Vector2.new(1180, 700), 1
+local layouts = {}
+function Kit.onLayout(fn)
+	table.insert(layouts, fn)
+	fn(Kit.compact, Kit.size)
+end
+-- Returns the scale for a screen, and tells every layout about the new canvas.
+function Kit.fit(screen: Vector2): number
+	Kit.compact = screen.Y < 500
+	local s = if Kit.compact then math.min(screen.Y / 440, screen.X / 900) else math.min(screen.X / 1180, screen.Y / 700)
+	s = math.clamp(s, 0.4, 3.2)
+	Kit.size = screen / s
+	Kit.k = math.clamp(Kit.size.Y / 700, 0.62, 1) -- for words that sit at fixed heights in cinematics
+	for _, fn in layouts do
+		fn(Kit.compact, Kit.size)
+	end
+	return s
+end
+
+-- Shows the controller icon for a button while a controller is in use. Nothing shows on touch or PC.
+-- context is the screen it works on, or "any".
+function Kit.hint(parent, context, pad, props)
+	local size = props and props.Size or 34
+	local holder = make("Frame", { Name = "Hint", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1, ZIndex = 9, Visible = false, Parent = parent })
+	for name, value in props or {} do
+		if name ~= "Size" then
+			holder[name] = value
+		end
+	end
+	local picture = make("ImageLabel", { Name = "Pad", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Fit, ZIndex = 9, Parent = holder })
+	local cap = make("Frame", { Name = "Key", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0, size * 0.8, 0, size * 0.8), BackgroundColor3 = C.White, ZIndex = 9, Parent = holder }, { Kit.corner(6), Kit.stroke(2.5), Kit.gradient(C.White, rgb(206, 212, 228)) })
+	local words = make("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, FontFace = HEAVY, TextSize = size * 0.42, TextColor3 = C.Ink, ZIndex = 10, Text = "", Parent = cap })
+	local stop = Input.watch(function(mode, now)
+		local here = context == "any" or context == now
+		local text = nil
+		picture.Visible = false
+		if mode == "gamepad" and pad then
+			local image, name = Input.picture(pad)
+			picture.Visible, picture.Image = image ~= nil, image or ""
+			text = if image then nil else name
+		end
+		cap.Visible, words.Text = text ~= nil, text or ""
+		cap.Size = UDim2.fromOffset(math.max(size * 0.8, #(text or "") * size * 0.3 + size * 0.36), size * 0.8)
+		holder.Visible = here and (picture.Visible or cap.Visible)
+	end)
+	holder.Destroying:Connect(stop)
+	return holder
+end
+
+-- Faint studs over any surface.
+function Kit.studs(parent, tile, transparency)
+	if Art.studui then
+		make("ImageLabel", { Name = "Studs", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = Art.studui, ImageTransparency = transparency or 0.86, ScaleType = Enum.ScaleType.Tile, TileSize = UDim2.fromOffset(tile or 26, tile or 26), Parent = parent }, { Kit.corner(5) })
+	end
+end
+
+function Kit.tween(object, seconds, goal, style, direction)
+	local tween = TweenService:Create(object, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, direction or Enum.EasingDirection.Out), goal)
+	tween:Play()
+	return tween
+end
+
+-- Fades text together with its outline.
+function Kit.fade(label, seconds, to)
+	Kit.tween(label, seconds, { TextTransparency = to })
+	local stroke = label:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		Kit.tween(stroke, seconds, { Transparency = to })
+	end
+end
+
+-- Bright bevelled button. Returns { root, label, set }.
+function Kit.button(words, color, size, onClick, textSize, icon)
+	local root = make("TextButton", { Name = "Button", Text = "", AutoButtonColor = false, Selectable = true, BackgroundColor3 = C.White, Size = size }, { Kit.corner(6), Kit.stroke(3) })
+	local fill = Kit.gradient(color:Lerp(C.White, 0.16), color:Lerp(C.Ink, 0.16))
+	fill.Parent = root
+	Kit.studs(root, 22, 0.88)
+	make("Frame", { Name = "Rim", Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), BackgroundTransparency = 1, Parent = root }, { Kit.corner(5), Kit.stroke(2, color:Lerp(C.White, 0.6)) })
+	local scale = make("UIScale", { Parent = root })
+	local label = Kit.text(words, textSize or 20, { Name = "Label", Size = UDim2.new(1, if icon then -(textSize or 20) - 20 else -10, 1, 0), Position = UDim2.fromOffset(if icon then (textSize or 20) + 14 else 5, 0), TextWrapped = true }, 2.5)
+	label.Parent = root
+	if icon then
+		Kit.icon(icon, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset((textSize or 20) + 8, (textSize or 20) + 8), Parent = root })
+	end
+	root.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			Kit.tween(scale, 0.07, { Scale = 0.92 })
+		end
+	end)
+	root.InputEnded:Connect(function()
+		Kit.tween(scale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+	end)
+	root.Activated:Connect(function()
+		Sound.play("click", 1.1, 0.5)
+		onClick()
+	end)
+	return {
+		root = root, label = label,
+		set = function(text, tint)
+			label.Text = text
+			local c = tint or color
+			fill.Color = ColorSequence.new(c:Lerp(C.White, 0.16), c:Lerp(C.Ink, 0.16))
+		end,
+	}
+end
+
+-- Square icon button with its name along the bottom, like Shop and Index.
+function Kit.tile(icon, words, color, size, onClick)
+	local button = Kit.button("", color, UDim2.fromOffset(size, size), onClick, 14)
+	button.root.Name = words
+	Kit.icon(icon, { Position = UDim2.fromScale(0.12, 0.04), Size = UDim2.fromScale(0.76, 0.76), Parent = button.root })
+	Kit.text(words, size * 0.21, { Name = "Words", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.new(1.5, 0, 0, size * 0.3) }, 2.5).Parent = button.root
+	local badge = make("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = C.Red, Visible = false, ZIndex = 3, Parent = button.root }, { Kit.corner(13), Kit.stroke(2.5) })
+	local count = Kit.text("!", 16, { Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = badge }, 2)
+	button.badge = function(value)
+		badge.Visible = value ~= nil
+		count.Text = tostring(value or "")
+	end
+	return button
+end
+
+function Kit.card(size, a, b, props)
+	local frame = make("Frame", { Size = size, BackgroundColor3 = C.White, ClipsDescendants = false }, { Kit.corner(6), Kit.stroke(3), Kit.gradient(a, b or a, 90) })
+	Kit.studs(frame, 30, 0.9)
+	for key, value in props or {} do
+		frame[key] = value
+	end
+	return frame
+end
+
+-- Sun rays behind an item.
+function Kit.rays(parent, color, count, props)
+	local holder = make("Frame", { Name = "Rays", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ClipsDescendants = true, Parent = parent })
+	local spin = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(4, 4), BackgroundTransparency = 1, Parent = holder })
+	for i = 1, count or 8 do
+		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 900), Rotation = i * 180 / (count or 8), BackgroundColor3 = color, BackgroundTransparency = 0.72, Parent = spin }, {
+			make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.1), NumberSequenceKeypoint.new(1, 1) }) }),
+		})
+	end
+	for key, value in props or {} do
+		holder[key] = value
+	end
+	return holder, spin
+end
+
+function Kit.bar(size, color)
+	local frame = make("Frame", { Size = size, BackgroundColor3 = C.Ink }, { Kit.corner(12), Kit.stroke(3) })
+	local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.White, Parent = frame }, { Kit.corner(12), Kit.gradient(color:Lerp(C.White, 0.25), color:Lerp(C.Ink, 0.15)) })
+	return frame, function(amount)
+		Kit.tween(fill, 0.2, { Size = UDim2.fromScale(math.clamp(amount, 0, 1), 1) })
+	end
+end
+
+function Kit.scroll(props)
+	local frame = make("ScrollingFrame", { BackgroundTransparency = 1, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollBarThickness = 8, ScrollBarImageColor3 = rgb(210, 210, 224), ScrollingDirection = Enum.ScrollingDirection.Y, Selectable = false })
+	for key, value in props do
+		frame[key] = value
+	end
+	return frame
+end
+
+function Kit.viewport(model, props, yaw, pitch)
+	local view = make("ViewportFrame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Ambient = rgb(186, 182, 200), LightColor = rgb(255, 250, 236), LightDirection = Vector3.new(-0.6, -1, 0.7) })
+	for key, value in props or {} do
+		view[key] = value
+	end
+	local camera = make("Camera", { FieldOfView = 30, Parent = view })
+	view.CurrentCamera = camera
+	model.Parent = view
+	local cf, size = model:GetBoundingBox()
+	local reach = math.max(size.X, size.Y, size.Z) * 0.6 / math.tan(math.rad(15))
+	camera.CFrame = CFrame.new(cf.Position) * CFrame.Angles(0, math.rad(yaw or 210), 0) * CFrame.Angles(math.rad(-(pitch or 12)), 0, 0) * CFrame.new(0, 0, reach)
+	return view
+end
+
+function Kit.clear(parent)
+	for _, child in parent:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+-- Snow piled on a top edge, with fairy lights hanging under it and a bow in the middle.
+-- Lights stay off the first `clear` pixels, where the title is.
+function Kit.winter(parent, width, big, clear)
+	local top = make("Frame", { Name = "Winter", Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, ZIndex = 6, Parent = parent })
+	local function puff(x, y, w, h, color, z)
+		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = color, ZIndex = z, Parent = top }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	end
+	local step = if big then 46 else 34
+	local n = math.floor(width / step)
+	for pass = 1, 3 do -- outline, then shade, then snow
+		for i = 0, n do
+			local x, h = 14 + i * (width - 28) / n, (if big then 26 else 18) + (i * 7 % 4) * 4
+			local grow = if pass == 1 then 7 else 0
+			puff(x, (if pass == 2 then -5 else -9), step * 1.45 + grow, h + grow, if pass == 1 then C.Ink elseif pass == 2 then rgb(176, 208, 246) else C.White, 5 + pass)
+		end
+	end
+	local bulbs = { rgb(255, 64, 64), rgb(90, 240, 80), rgb(255, 212, 40), rgb(70, 180, 255), rgb(255, 110, 220) }
+	local m = math.floor(width / 58)
+	for i = 0, m - 1 do
+		local x = (i + 0.5) * width / m
+		local y = 22 + math.abs(math.sin(i * 1.4)) * 6
+		if x > (clear or 0) and (not big or math.abs(x - width / 2) > 70) and x < width - (if big then 66 else 0) then
+			make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, 8), Size = UDim2.fromOffset(4, y - 8), BackgroundColor3 = rgb(20, 90, 44), ZIndex = 8, Parent = top })
+			make("Frame", { Name = "Bulb", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y - 2), Size = UDim2.fromOffset(15, 20), BackgroundColor3 = bulbs[i % #bulbs + 1], ZIndex = 9, Parent = top }, { Kit.corner(8), Kit.stroke(2.5), make("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(4, 6), BackgroundColor3 = C.White, BackgroundTransparency = 0.25, ZIndex = 10 }, { Kit.corner(3) }) })
+		end
+	end
+	if big then
+		Kit.icon("bow", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(150, 100), ZIndex = 11, Parent = top, Visible = Art.bow ~= nil })
+	end
+	return top
+end
+
+local current = nil
+-- Only one panel is ever open. Opening another closes the last.
+function Kit.panel(gui, title, icon, color, size, winter)
+	local shade = make("TextButton", { Name = title .. "Shade", Text = "", AutoButtonColor = false, Selectable = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 1, Size = UDim2.new(1, 400, 1, 400), Position = UDim2.fromOffset(-200, -200), Visible = false, ZIndex = 4, Parent = gui })
+	local root = make("Frame", { Name = title, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 10), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = C.Slate, Visible = false, Active = true, ZIndex = 5, Parent = gui }, { Kit.corner(7), Kit.stroke(5) })
+	Kit.studs(root, 34, 0.93)
+	local scale = make("UIScale", { Parent = root })
+	local header = make("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = C.White, ClipsDescendants = true, Parent = root }, { Kit.corner(7), Kit.stroke(4), Kit.gradient(color:Lerp(C.White, 0.28), color:Lerp(C.Ink, 0.1), 0) })
+	Kit.studs(header, 26, 0.85)
+	for i, x in { 0.36, 0.5, 0.58 } do
+		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.5), Size = UDim2.fromOffset(({ 60, 26, 14 })[i], 160), Rotation = 38, BackgroundColor3 = C.White, BackgroundTransparency = 0.72, Parent = header })
+	end
+	Kit.icon(icon, { Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(52, 52), ZIndex = 2, Parent = header })
+	local label = Kit.text(title, 34, { Size = UDim2.new(1, -170, 1, 0), Position = UDim2.fromOffset(74, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2, Parent = header }, 4)
+	local body = make("Frame", { Name = "Body", Size = UDim2.new(1, -24, 1, -84), Position = UDim2.fromOffset(12, 76), BackgroundTransparency = 1, Parent = root })
+	if winter then
+		Kit.winter(root, size.X, true, 330)
+	end
+	local panel = { root = root, body = body, title = label, visible = false, fit = 1 }
+	-- Lists get shorter on small screens. Anything that can't scroll is scaled to fit instead.
+	function panel.layout()
+		local canvas = Kit.size
+		local room = Vector2.new(canvas.X - (if panel.side then 170 else 24), canvas.Y - (if winter then 46 else 20))
+		local tall = size.Y
+		if body:FindFirstChild("Scroll") and not panel.fixed then
+			tall = math.clamp(room.Y, 300, size.Y)
+		end
+		root.Size = UDim2.fromOffset(size.X, tall)
+		root.Position = UDim2.new(0.5, if panel.side then -48 else 0, 0.5, if winter then 14 else 6)
+		panel.fit = math.min(1, room.X / size.X, room.Y / tall)
+		scale.Scale = panel.fit
+	end
+	Kit.onLayout(function()
+		panel.layout()
+	end)
+	function panel.open()
+		if current and current ~= panel then
+			current.close()
+		end
+		current, panel.visible = panel, true
+		panel.layout()
+		if panel.onOpen then
+			panel.onOpen()
+		end
+		root.Visible, shade.Visible = true, true
+		scale.Scale = 0.75 * panel.fit
+		Kit.tween(scale, 0.24, { Scale = panel.fit }, Enum.EasingStyle.Back)
+		Input.update()
+		Kit.tween(shade, 0.2, { BackgroundTransparency = 0.45 })
+		local blur = game:GetService("Lighting"):FindFirstChild("Blur")
+		if blur then
+			Kit.tween(blur, 0.2, { Size = 14 })
+		end
+	end
+	function panel.close()
+		if current == panel then
+			current = nil
+			local blur = game:GetService("Lighting"):FindFirstChild("Blur")
+			if blur then
+				Kit.tween(blur, 0.15, { Size = 0 })
+			end
+		end
+		panel.visible, shade.Visible = false, false
+		Kit.tween(scale, 0.12, { Scale = 0.8 * panel.fit })
+		Input.update()
+		task.delay(0.12, function()
+			root.Visible = panel.visible
+		end)
+	end
+	shade.Activated:Connect(panel.close)
+	local close = Kit.button("X", C.Red, UDim2.fromOffset(54, 50), panel.close, 26)
+	close.root.Name = "Close"
+	close.root.Position = UDim2.new(1, -61, 0, 7)
+	Kit.hint(close.root, "panel", Enum.KeyCode.ButtonB)
+	close.root.ZIndex = 12
+	close.root.Parent = root
+	return panel
+end
+function Kit.current()
+	return current
+end
+
+-- Controller focus: a thick gold frame with the A icon, kept on something useful at all times.
+local badge = nil
+local function first(panel)
+	local best, score = nil, math.huge
+	local tries = { panel.focus and panel.focus() or false }
+	if tries[1] then
+		return tries[1]
+	end
+	for _, d in panel.body:GetDescendants() do
+		if d:IsA("GuiButton") and d.Selectable and d.Visible and d.AbsoluteSize.X > 0 then
+			local at = d.AbsolutePosition
+			if at.Y * 3 + at.X < score then
+				best, score = d, at.Y * 3 + at.X
+			end
+		end
+	end
+	return best or panel.body:FindFirstChildWhichIsA("TextButton", true) or panel.root:FindFirstChild("Close")
+end
+function Kit.startFocus(gui, canvas)
+	local frame = make("Frame", { Name = "Focus", Size = UDim2.new(1, 10, 1, 10), Position = UDim2.fromOffset(-5, -5), BackgroundTransparency = 1 }, { Kit.corner(10), Kit.stroke(5, C.Gold) })
+	gui.SelectionImageObject = frame
+	local legend = make("Frame", { Name = "Legend", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(620, 40), BackgroundTransparency = 1, Visible = false, ZIndex = 13, Parent = canvas }, { Kit.list(8, true, Enum.HorizontalAlignment.Center) })
+	for i, item in { { Enum.KeyCode.ButtonA, "SELECT" }, { Enum.KeyCode.ButtonB, "CLOSE" }, { Enum.KeyCode.Thumbstick2, "SCROLL" } } do
+		local cell = make("Frame", { Name = item[2], LayoutOrder = i, Size = UDim2.fromOffset(142, 38), BackgroundTransparency = 1, ZIndex = 13, Parent = legend })
+		Kit.hint(cell, "panel", item[1], { Position = UDim2.fromOffset(20, 19), Size = 36 })
+		Kit.text(item[2], 18, { Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -44, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 13, Parent = cell })
+	end
+	local function mark()
+		if badge then
+			badge:Destroy()
+			badge = nil
+		end
+		local at = GuiService.SelectedObject
+		if at and Input.mode == "gamepad" and not at:FindFirstChild("Hint") then
+			badge = Kit.hint(at, "any", Enum.KeyCode.ButtonA, { Position = UDim2.new(1, -4, 1, -4), Size = 38 })
+		end
+	end
+	GuiService:GetPropertyChangedSignal("SelectedObject"):Connect(mark)
+	task.spawn(function()
+		while true do
+			local pad = Input.mode == "gamepad"
+			local at = GuiService.SelectedObject
+			if pad and current then
+				if not at or not at:IsDescendantOf(current.root) then
+					GuiService.SelectedObject = first(current)
+				end
+				local list = current.body:FindFirstChild("Scroll")
+				local push = Input.stick(Enum.KeyCode.Thumbstick2)
+				if list and push.Y ~= 0 then
+					list.CanvasPosition -= Vector2.new(0, push.Y * 26)
+				end
+			elseif at then
+				GuiService.SelectedObject = nil
+			end
+			Input.hold(pad and current ~= nil)
+			legend.Visible = pad and current ~= nil and not Kit.compact
+			task.wait(if pad and current then 0.02 else 0.12)
+		end
+	end)
+end
+
+function Kit.anyOpen(): boolean
+	return current ~= nil
+end
+function Kit.closeAll(): boolean
+	if current then
+		current.close()
+		return true
+	end
+	return false
+end
+
+return Kit

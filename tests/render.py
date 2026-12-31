@@ -1,0 +1,63 @@
+"""Preview renders with Blender: python3 tests/render.py world.json out.png px,py,pz lx,ly,lz [fov] [night]
+A scene file carries its own camera: python3 tests/render.py scene.json out.png scene scene [70] [night]"""
+import bpy, os, sys, json, numpy as np, math, mathutils
+src,out,eye,look=sys.argv[1:5]; fov=float(sys.argv[5]) if len(sys.argv)>5 else 70; night='night' in sys.argv
+bpy.ops.wm.read_factory_settings(use_empty=True); S=bpy.context.scene
+d=json.load(open(src)); C=np.array([[1,0,0],[0,0,-1],[0,1,0.]])
+lin=lambda c:tuple(((x+.055)/1.055)**2.4 if x>.04045 else x/12.92 for x in c)
+cube=np.array([[x,y,z] for x in(-.5,.5) for y in(-.5,.5) for z in(-.5,.5)]); cf=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]
+import trimesh
+sp=trimesh.creation.icosphere(2,.5); cy=trimesh.creation.cylinder(.5,1,sections=24); cyv=cy.vertices[:,[2,0,1]]
+geo={'box':(cube,cf),'ball':(sp.vertices,sp.faces.tolist()),'disc':(cyv,cy.faces.tolist())}
+B={}
+for p in d['parts']:
+    key=('n' if p['n'] else 'v' if p.get('v') else 's',round(p['t'],1)); V,F,K=B.setdefault(key,([],[],[]))
+    g,f=geo[p['k']]; m=np.array(p['m']); w=(np.array(g)*p['s'])@m[3:].reshape(3,3).T+m[:3]; o=sum(len(x) for x in V); V.append(w@C.T); F+= [tuple(i+o for i in q) for q in f]; K+=[lin(p['c'])]*len(f)
+def mat(n,neon,t,studs=False):
+    M=bpy.data.materials.new(n); M.use_nodes=True; T=M.node_tree; b=T.nodes['Principled BSDF']; a=T.nodes.new('ShaderNodeVertexColor'); a.layer_name='C'
+    T.links.new(a.outputs[0],b.inputs['Base Color']); b.inputs['Roughness'].default_value=.6; b.inputs['Alpha'].default_value=1-t
+    if studs: # the stud material, projected from every side like Roblox does
+        g=T.nodes.new('ShaderNodeNewGeometry'); v=T.nodes.new('ShaderNodeVectorMath'); v.operation='SCALE'; v.inputs[3].default_value=1/4; im=T.nodes.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.path.abspath('assets/art/studmap.png')); im.projection='BOX'; mx=T.nodes.new('ShaderNodeVectorMath'); mx.operation='MULTIPLY'
+        T.links.new(g.outputs['Position'],v.inputs[0]); T.links.new(v.outputs[0],im.inputs[0]); T.links.new(a.outputs[0],mx.inputs[0]); T.links.new(im.outputs[0],mx.inputs[1]); T.links.new(mx.outputs[0],b.inputs['Base Color'])
+        bp=T.nodes.new('ShaderNodeBump'); bp.inputs['Strength'].default_value=.25; T.links.new(im.outputs[0],bp.inputs['Height']); T.links.new(bp.outputs[0],b.inputs['Normal'])
+    if neon: T.links.new(a.outputs[0],b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=2.2
+    return M
+for (n,t),(V,F,K) in B.items():
+    me=bpy.data.meshes.new('m'); me.from_pydata(np.concatenate(V).tolist(),[],F); ca=me.color_attributes.new('C','FLOAT_COLOR','CORNER')
+    cols=np.concatenate([np.tile([*k,1.],(len(f),1)) for f,k in zip(F,K)]); ca.data.foreach_set('color',cols.ravel()); me.materials.append(mat('x',n=='n',t,n=='v')); S.collection.objects.link(bpy.data.objects.new('m',me))
+cache={}
+for m in d['models']:
+    if m['id'] not in cache:
+        before=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=next(p for p in (f"{r}/{m['id']}.glb" for r in ('assets/models',os.environ.get('MODELS','../kovvos/roblox-game/assets/models'))) if os.path.exists(p))); obs=[o for o in bpy.data.objects if o not in before]
+        cache[m['id']]=[(o.data,o.matrix_world.copy()) for o in obs if o.type=='MESH']
+        for o in obs: bpy.data.objects.remove(o)
+        for me,_ in cache[m['id']]:
+            for M in me.materials:
+                b=M.node_tree.nodes.get('Principled BSDF')
+                if '_ink' in M.name: # Roblox hides back faces, which is what makes the outline work
+                    T=M.node_tree; g=T.nodes.new('ShaderNodeNewGeometry'); t=T.nodes.new('ShaderNodeBsdfTransparent'); e=T.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value=(.004,.003,.008,1); mx=T.nodes.new('ShaderNodeMixShader')
+                    lp=T.nodes.new('ShaderNodeLightPath'); mth=T.nodes.new('ShaderNodeMath'); mth.operation='SUBTRACT'; mth.inputs[0].default_value=1; T.links.new(lp.outputs['Is Camera Ray'],mth.inputs[1]); mxx=T.nodes.new('ShaderNodeMath'); mxx.operation='MAXIMUM'; T.links.new(g.outputs['Backfacing'],mxx.inputs[0]); T.links.new(mth.outputs[0],mxx.inputs[1])
+                    T.links.new(mxx.outputs[0],mx.inputs[0]); T.links.new(e.outputs[0],mx.inputs[1]); T.links.new(t.outputs[0],mx.inputs[2]); T.links.new(mx.outputs[0],T.nodes['Material Output'].inputs[0]); continue
+                if b and M.name.split('.')[0]!='palette': b.inputs['Emission Color'].default_value=b.inputs['Base Color'].default_value; b.inputs['Emission Strength'].default_value=1.6
+    a=np.array(m['m']); R=C@a[3:].reshape(3,3)@C.T; W=mathutils.Matrix.Translation(C@a[:3])@mathutils.Matrix(R.tolist()).to_4x4()@mathutils.Matrix.Scale(m['s'],4)
+    for me,mw in cache[m['id']]:
+        nm=me.name.split('.')[0]; ro=nm.split('_')[-1]
+        if m.get('mu') and ro not in('face','ink'):
+            co,gl,na=m['mu']; key=(me.name,na); 
+            if key not in cache:
+                me2=me.copy(); M=bpy.data.materials.new('mu'); M.use_nodes=True; b=M.node_tree.nodes['Principled BSDF']; c=co if ro=='solid' else [x+(y-x)*.42 for x,y in zip(co,gl)] if ro=='accent' else gl
+                if na=='Rainbow' and ro in('solid','accent'): import colorsys; c=colorsys.hsv_to_rgb(({'M':0,'H':.12,'FL':.55,'FR':.62,'BL':.72,'BR':.8,'T':.35,'WL':.45,'WR':.45}.get(nm.split('_')[0],0)+(.14 if ro=='accent' else 0))%1,.75,1)
+                b.inputs['Base Color'].default_value=(*lin(c),1); b.inputs['Roughness'].default_value=.35
+                if ro not in('solid','accent'): b.inputs['Emission Color'].default_value=(*lin(gl),1); b.inputs['Emission Strength'].default_value=2.5
+                me2.materials.clear(); me2.materials.append(M); cache[key]=me2
+            me=cache[key]
+        o=bpy.data.objects.new('p',me); o.matrix_world=W@mw; S.collection.objects.link(o)
+P=lambda s:mathutils.Vector(C@np.array([float(x) for x in s.split(',')]))
+cam=bpy.data.cameras.new('c'); cam.sensor_fit='VERTICAL'; cam.angle=math.radians(fov); cam.clip_end=5000; o=bpy.data.objects.new('c',cam); 
+if eye!='scene': o.location=P(eye); o.rotation_euler=(P(look)-P(eye)).to_track_quat('-Z','Y').to_euler()
+S.collection.objects.link(o); S.camera=o
+if eye=='scene':
+    m=np.array(d['cam']); R=C@m[3:].reshape(3,3); o.matrix_world=mathutils.Matrix.Translation(C@m[:3])@mathutils.Matrix(R.tolist()).to_4x4(); cam.angle=math.radians(d['fov'])
+sun=bpy.data.lights.new('s','SUN'); sun.energy=1.2 if night else 4.2; sun.angle=.02; o=bpy.data.objects.new('s',sun); o.rotation_euler=(.7,.35,.4); S.collection.objects.link(o)
+S.world=bpy.data.worlds.new('w'); S.world.use_nodes=True; bg=S.world.node_tree.nodes['Background']; bg.inputs[0].default_value=(.03,.02,.16,1) if night else (.25,.5,.95,1); bg.inputs[1].default_value=1.2 if night else 1.15
+S.render.engine='CYCLES'; S.cycles.samples=12; S.cycles.use_denoising=True; S.cycles.max_bounces=3; S.cycles.transparent_max_bounces=24; S.view_settings.view_transform='Standard'; S.render.resolution_x=1180; S.render.resolution_y=760; S.render.filepath=out; bpy.ops.render.render(write_still=True)

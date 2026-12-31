@@ -1,0 +1,95 @@
+--!strict
+-- Every client request goes through here: rate limit, argument types, then a loaded session.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+local Net = require(ReplicatedStorage.Shared.Net)
+local Sessions = require(script.Parent.Sessions)
+
+local NetServer = {}
+local folder = Instance.new("Folder")
+folder.Name = "Remotes"
+local buckets: { [Player]: { [string]: { tokens: number, at: number } } } = {}
+
+for _, name in Net.ToServer do
+	local r = Instance.new("RemoteEvent")
+	r.Name = name
+	r.Parent = folder
+end
+for _, name in Net.ToClient do
+	local r = Instance.new("RemoteEvent")
+	r.Name = name
+	r.Parent = folder
+end
+folder.Parent = ReplicatedStorage
+
+local function allowed(player: Player, name: string, perSecond: number, burst: number): boolean
+	local mine = buckets[player]
+	if not mine then
+		mine = {}
+		buckets[player] = mine
+	end
+	local now = os.clock()
+	local bucket = mine[name] or { tokens = burst, at = now }
+	bucket.tokens = math.min(burst, bucket.tokens + (now - bucket.at) * perSecond)
+	bucket.at = now
+	mine[name] = bucket
+	if bucket.tokens < 1 then
+		return false
+	end
+	bucket.tokens -= 1
+	return true
+end
+
+local function validArgs(types: { string }, args: { [number]: any, n: number }): boolean
+	if args.n ~= #types then
+		return false
+	end
+	for i, expected in types do
+		local value = args[i]
+		if typeof(value) ~= expected then
+			return false
+		end
+		if expected == "number" and (value ~= value or math.abs(value) == math.huge) then
+			return false
+		end
+		if expected == "string" and #value > 40 then
+			return false
+		end
+	end
+	return true
+end
+
+function NetServer.on(name: string, types: { string }, perSecond: number, burst: number, handler: (Sessions.Session, ...any) -> ())
+	local r = folder:FindFirstChild(name) :: RemoteEvent
+	r.OnServerEvent:Connect(function(player: Player, ...: any)
+		if not allowed(player, name, perSecond, burst) then
+			return
+		end
+		local args = table.pack(...)
+		if not validArgs(types, args :: any) then
+			return
+		end
+		local session = Sessions.get(player)
+		if session then
+			handler(session, ...)
+		end
+	end)
+end
+
+function NetServer.send(player: Player, name: string, ...: any)
+	(folder:FindFirstChild(name) :: RemoteEvent):FireClient(player, ...)
+end
+
+function NetServer.sendAll(name: string, ...: any)
+	(folder:FindFirstChild(name) :: RemoteEvent):FireAllClients(...)
+end
+
+function NetServer.toast(player: Player, text: string, style: string?)
+	NetServer.send(player, "Toast", text, style or "info")
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	buckets[player] = nil
+end)
+
+return NetServer
