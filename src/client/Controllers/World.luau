@@ -1,6 +1,7 @@
 --!nonstrict
 -- Everything alive outside the menus: animals in their pens, gloves on hands, punching bags and shop circles.
 local HttpService = game:GetService("HttpService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,19 +15,23 @@ local Rules = require(Shared.Rules)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Fx = require(script.Parent.Fx)
 local Rig = require(script.Parent.Rig)
+local Sound = require(script.Parent.Sound)
 local State = require(script.Parent.State)
-local World = { busy = false }
+local World = { busy = false, bodies = nil }
 local player = Players.LocalPlayer
 local v, cf, ang = Vector3.new, CFrame.new, CFrame.Angles
 
 -- Stands a pen's animals in rows, giants at the back and little ones up front by the fence.
 -- Every player works it out from the same list, so everyone sees the same pen.
-local function arrange(list)
+local function arrange(list, shrink)
 	local width, depth = Config.PenSize.Width - 10, Config.PenSize.Depth - 8
 	local items = {}
 	for _, owned in list do
 		local natural = ModelLibrary.bounds(owned[2])
 		local k = Rules.scale(owned[2], owned[3], 66, natural)
+		if shrink and natural.Y * k > 20 then
+			k = math.max(20 / natural.Y, k * shrink)
+		end
 		table.insert(items, { owned = owned, k = k, long = natural.Z * k, wide = natural.X * k, w = natural.X * k * 0.8 + 2, d = natural.Z * k * 0.62 + 2, tall = natural.Y * k })
 	end
 	table.sort(items, function(p, q)
@@ -45,6 +50,10 @@ local function arrange(list)
 	local total = 0
 	for _, r in rows do
 		total += r.d
+	end
+	-- Too many giants for one pen: all of them come down a size, so each still has room to move.
+	if total > depth * 1.05 and not shrink then
+		return arrange(list, math.clamp((depth / total) ^ 0.42, 0.68, 1))
 	end
 	-- A pen full of giants overlaps a little instead of spilling over the fence.
 	local squeeze = math.min(1, depth / math.max(1, total))
@@ -90,7 +99,221 @@ local function tag(owned, income, tall)
 	return gui
 end
 
+-- Magic that drifts off the rarer animals, coloured by where they come from.
+local MAGIC = { z1 = { Color3.fromRGB(120, 255, 110), Color3.fromRGB(255, 160, 210) }, z2 = { Color3.fromRGB(255, 214, 90), Color3.fromRGB(60, 240, 226) }, z3 = { Color3.fromRGB(210, 246, 255), Color3.fromRGB(90, 214, 255) }, z4 = { Color3.fromRGB(255, 190, 60), Color3.fromRGB(255, 70, 20) }, z5 = { Color3.fromRGB(255, 130, 250), Color3.fromRGB(110, 200, 255) }, z6 = { Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 100, 170) }, z7 = { Color3.fromRGB(255, 236, 130), Color3.fromRGB(255, 90, 90) }, bo = { Color3.fromRGB(230, 250, 255), Color3.fromRGB(90, 214, 255) } }
+
+local function aura(rig, id, mutation, tall)
+	local rarity = Animals.ById[id].rarity
+	if rarity < 4 and mutation < 4 then
+		return nil
+	end
+	local pair = MAGIC[string.sub(id, 1, 2)]
+	local a, b = pair[1], pair[2]
+	if mutation > 1 then
+		a, b = Config.Mutations[mutation].glow, Config.Mutations[mutation].color:Lerp(a, 0.3)
+	end
+	local core = rig.model.PrimaryPart
+	local motes = Instance.new("ParticleEmitter")
+	local ember = string.sub(id, 1, 2) == "z4"
+	motes.Color = ColorSequence.new(a, b)
+	motes.LightEmission, motes.LightInfluence = 0.9, 0
+	motes.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.2, 0.25 + tall * 0.022), NumberSequenceKeypoint.new(1, 0) })
+	motes.Lifetime, motes.Speed = NumberRange.new(1.4, 2.6), NumberRange.new(tall * 0.06, tall * 0.16)
+	motes.Acceleration = v(0, (if ember then 0.22 else 0.07) * tall, 0)
+	motes.SpreadAngle, motes.Rotation, motes.RotSpeed = Vector2.new(180, 180), NumberRange.new(0, 360), NumberRange.new(-90, 90)
+	motes.Rate = 3 + rarity * 1.5
+	motes.Enabled = false
+	motes.Parent = core
+	if rarity >= 7 then
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = b, math.min(60, tall * 1.1), 1.1
+		light.Parent = core
+	end
+	return motes
+end
+
+-- Words and hearts that float up from an animal.
+local function puff(body, words, color)
+	Fx.number(body.at.Position + v(0, body.tall * 1.05, 0), words, color, 26 + math.min(26, body.tall * 0.6))
+end
+
+-- Behaviour ---------------------------------------------------------------
+-- Every animal wanders its own pen: strolling, playing, napping, roaring, greeting its owner.
+-- Positions are flat points in the pen: x across, y toward the back.
+local HALF = Vector2.new(Config.PenSize.Width / 2 - 3, Config.PenSize.Depth / 2 - 3)
+local function flat(body): Vector2
+	return Vector2.new(body.x, body.z)
+end
+local function inside(body, at: Vector2): Vector2
+	local r = math.min(body.reach, 34)
+	return Vector2.new(math.clamp(at.X, r - HALF.X, HALF.X - r), math.clamp(at.Y, r - HALF.Y, HALF.Y - r))
+end
+
+local function decide(body, mates, now)
+	body.act, body.since, body.done, body.arrived = nil, now, false, false
+	-- Greets its owner when they come up to the fence.
+	local guest = body.guest
+	if guest and now > (body.hello or 0) then
+		body.hello = now + math.random(14, 26)
+		body.act, body.length, body.want = if math.random() < 0.5 then "wave" else "jump", 2, guest
+		puff(body, if math.random() < 0.5 then "<3" else "HI!", Color3.fromRGB(255, 110, 170))
+		return
+	end
+	-- Someone new moved in, so its own spot has shifted.
+	if body.tall > 24 and (body.home - flat(body)).Magnitude > 12 then
+		body.act, body.spot, body.length, body.trot = "walk", inside(body, body.home), 14, false
+		return
+	end
+	if math.random() < 0.52 then
+		-- A stroll to a spot nobody bigger is standing on.
+		for _ = 1, 7 do
+			local spot = inside(body, Vector2.new(math.random(-100, 100) / 100 * HALF.X, math.random(-100, 100) / 100 * HALF.Y))
+			if body.tall > 24 then -- giants only shift about a little
+				spot = inside(body, body.home + Vector2.new(math.random(-9, 9), math.random(-5, 5)))
+			end
+			local free = (spot - flat(body)).Magnitude > math.min(4, body.reach * 0.35)
+			for _, mate in mates do
+				if mate ~= body and (flat(mate) - spot).Magnitude < (mate.reach + body.reach) * 0.62 then
+					free = false
+				end
+			end
+			if free then
+				body.act, body.spot, body.length = "walk", spot, 14
+				body.trot = math.random() < 0.3
+				return
+			end
+		end
+	end
+	local habits = Rig.HABITS[body.rig.kind] or Rig.HABITS.quad
+	local night = Lighting.ClockTime < 5
+	local total, list = 0, {}
+	for _, habit in habits do
+		local weight = habit[3]
+		if habit[1] == "sleep" and night then
+			weight *= 2
+		elseif (habit[1] == "roar" or habit[1] == "stomp") and body.tall > 20 then
+			weight *= 2
+		elseif body.tall > 24 and (habit[1] == "jump" or habit[1] == "twirl" or habit[1] == "shake") then
+			weight = 0
+		end
+		total += weight
+		table.insert(list, { habit, weight })
+	end
+	if body.rig.winged and body.rig.kind ~= "bird" then
+		total += 3
+		table.insert(list, { { "fly", 6.5, 3 }, 3 })
+	end
+	if body.rig.kind == "quad" and body.tall > 20 then
+		total += 3
+		table.insert(list, { { "stomp", 2.4, 3 }, 3 })
+	end
+	local roll = math.random() * total
+	local pick = list[1][1]
+	for _, item in list do
+		roll -= item[2]
+		if roll <= 0 then
+			pick = item[1]
+			break
+		end
+	end
+	-- Between acts it simply stands, breathes and looks around.
+	if math.random() < 0.28 then
+		pick = { "rest", math.random(15, 35) / 10 }
+	end
+	body.act = pick[1]
+	body.length = pick[2] * math.clamp((body.k / 2.4) ^ 0.35, 0.85, 1.6)
+	-- Mostly shows off toward the front of the pen.
+	body.want = if body.act == "fly" or math.random() < 0.7 then Vector2.new(body.x + math.random(-30, 30), -HALF.Y - 40) else nil
+end
+
+local function live(body, mates, now, dt)
+	local e = now - body.since
+	if not body.act or e > body.length then
+		decide(body, mates, now)
+		e = 0
+	end
+	local face = nil
+	body.stride = if body.act == "walk" and not body.arrived and e < body.length - 0.35 then math.min(1, body.stride + dt * 3.5) else math.max(0, body.stride - dt * 3.5)
+	if body.act == "walk" then
+		local gap = body.spot - flat(body)
+		if body.arrived or gap.Magnitude < 0.6 + body.k * 0.2 then
+			-- Slows to a stand before choosing what to do next.
+			body.arrived = true
+			if body.stride <= 0 then
+				body.length = 0
+			end
+		else
+			local pace = if body.trot then 1.9 else 1
+			local speed = 3.4 * math.sqrt(body.k) * pace * body.stride
+			local step = gap.Unit * math.min(gap.Magnitude, speed * dt)
+			face = gap.Unit
+			-- Turns first, then sets off, so it never slides sideways.
+			local ahead = Vector2.new(math.sin(body.yaw), math.cos(body.yaw))
+			local ready = math.max(0, ahead:Dot(face))
+			body.x += step.X * ready
+			body.z += step.Y * ready
+			body.phase += step.Magnitude * ready / body.k
+		end
+	elseif body.want then
+		local gap = body.want - flat(body)
+		face = if gap.Magnitude > 0.1 then gap.Unit else nil
+	end
+	-- Nudged out of the way of anything bigger.
+	for _, mate in mates do
+		if mate ~= body and (mate.tall > body.tall or (mate.tall == body.tall and mate.seed > body.seed)) then
+			local apart = flat(body) - flat(mate)
+			local room = (mate.reach + body.reach) * 0.62
+			if apart.Magnitude < room and apart.Magnitude > 0.01 then
+				local shove = apart.Unit * (room - apart.Magnitude) * math.min(1, dt * 3)
+				local to = inside(body, flat(body) + shove)
+				body.phase += (to - flat(body)).Magnitude / body.k
+				body.x, body.z = to.X, to.Y
+			end
+		end
+	end
+	if face then
+		local goal = math.atan2(face.X, face.Y)
+		local turn = (goal - body.yaw + math.pi) % (2 * math.pi) - math.pi
+		body.yaw += turn * math.min(1, dt * 3.2 / math.max(1, body.k / 3))
+		body.phase += math.abs(turn) * dt * 0.5
+	end
+	-- yaw 0 looks toward the back of the pen (+Z), and animals are sculpted facing -Z.
+	local at = body.origin * cf(body.x, 0, body.z) * ang(0, body.yaw + math.pi, 0)
+	body.at = at
+	body.anchor.WorldPosition = at.Position
+	local clock = (now + body.seed) * math.clamp(2.6 / body.k, 0.4, 1.2)
+	local pop = (now - body.born) / 0.6
+	if pop < 1 then
+		at *= cf(0, math.sin(math.max(0, pop) * math.pi) * 5 * body.k ^ 0.5, 0) * ang(0, pop * math.pi * 2, 0)
+	end
+	if body.act == "walk" then
+		Rig.walk(body.rig, at, body.phase, clock, if body.trot then 1.6 else 1, body.stride)
+	else
+		Rig.act(body.rig, at, body.act, e, body.length, clock)
+		-- The big moments shake the ground.
+		local p = e / body.length
+		if not body.done and p > 0.3 and (body.act == "roar" or body.act == "pound" or body.act == "stomp" or body.act == "strike") then
+			body.done = true
+			local near = (workspace.CurrentCamera.CFrame.Position - at.Position).Magnitude < 60 + body.tall * 2
+			if near and not State.setting("fast") then
+				Fx.ring(at * cf(0, 0.4, 0), body.glow, body.tall * 0.9 + 4, 0.7, nil, 0.4 + body.tall * 0.05)
+				if body.act == "roar" then
+					puff(body, if body.tall > 20 then "ROOOAR!" else "RAWR!", body.glow)
+					Sound.play("bass", math.clamp(1.5 - body.tall / 40, 0.4, 1.5), math.min(0.35, body.tall / 90))
+				end
+				if body.tall > 24 then
+					Fx.shake(0.12, 0.35)
+				end
+			end
+		elseif body.act == "sleep" and now > (body.snore or 0) and p < 0.85 then
+			body.snore = now + 2.2
+			puff(body, "Z", Color3.fromRGB(180, 220, 255))
+		end
+	end
+end
+
 local bodies = {}
+World.bodies = bodies
 local function pens()
 	local folder = ReplicatedStorage:WaitForChild("Pens")
 	local function watch(pen)
@@ -102,10 +325,13 @@ local function pens()
 			end
 			for uid, body in shown do
 				local item = want[uid]
-				if item then
-					body.goal = origin * cf(item.at)
+				if item and math.abs(item.k / body.k - 1) < 0.02 then
+					body.home = Vector2.new(item.at.X, item.at.Z)
 					body.gui:GetChildren()[3].Text = `{Format.cash(item.owned[5])}/s`
 				else
+					if item then -- same animal, new size: it carries on from where it stood
+						item.from = body
+					end
 					body.rig.model:Destroy()
 					body.anchor:Destroy()
 					table.remove(bodies, table.find(bodies, body))
@@ -128,7 +354,16 @@ local function pens()
 				gui.Parent = rig.model
 				rig.model.Parent = workspace
 				Rig.pose(rig, at, "still", 0)
-				local body = { rig = rig, at = at, goal = at, anchor = anchor, gui = gui, tall = item.tall, k = item.k, seed = (string.byte(uid, -1) + string.byte(uid, -2) * 3) * 0.37, born = os.clock(), rare = Animals.ById[owned[2]].rarity >= 6 or owned[4] >= 4, glow = if owned[4] > 1 then Config.Mutations[owned[4]].glow else Color3.new(1, 1, 1) }
+				local id = owned[2]
+				local magic = MAGIC[string.sub(id, 1, 2)]
+				local body = {
+					rig = rig, at = at, anchor = anchor, gui = gui, tall = item.tall, k = item.k, seed = (string.byte(uid, -1) + string.byte(uid, -2) * 3) * 0.37, born = os.clock(), pen = pen, origin = origin,
+					x = item.at.X, z = item.at.Z, home = Vector2.new(item.at.X, item.at.Z), stride = 0, yaw = math.pi, phase = 0, since = 0, length = 0, reach = math.min(item.wide, item.long) * 0.4 + 0.5,
+					rare = Animals.ById[id].rarity >= 5 or owned[4] >= 4, glow = if owned[4] > 1 then Config.Mutations[owned[4]].glow else magic[2], motes = aura(rig, id, owned[4], item.tall),
+				}
+				if item.from then
+					body.x, body.z, body.yaw, body.born = item.from.x, item.from.z, item.from.yaw, 0
+				end
 				shown[uid] = body
 				table.insert(bodies, body)
 			end
@@ -150,10 +385,13 @@ local function pens()
 			end)
 			lively = {}
 			for i, body in list do
-				local most = if State.setting("fast") then 5 elseif Kit.compact then 9 else 14
+				local most = if State.setting("fast") then 6 elseif Kit.compact then 12 else 24
 				local near = i <= most and (body.at.Position - eye).Magnitude < 170 + body.tall * 2
 				if near then
 					table.insert(lively, body)
+				end
+				if body.motes then
+					body.motes.Enabled = near and not State.setting("fast")
 				end
 				if near and not body.line then
 					body.line = World.outline(body.rig.model)
@@ -181,17 +419,24 @@ local function pens()
 			return
 		end
 		local now = os.clock()
+		dt = math.min(dt, 0.1)
+		-- Animals greet the player whose pen it is.
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local flock = {}
+		for _, body in bodies do
+			flock[body.pen] = flock[body.pen] or {}
+			table.insert(flock[body.pen], body)
+		end
 		for _, body in lively do
 			if body.rig.model.Parent then
-				local pop = math.clamp((now - body.born) / 0.5, 0, 1)
-				-- Giants breathe slowly, little ones bounce. When the pen is rearranged they stroll to their new spot.
-				local pace = 2.2 / math.sqrt(body.k)
-				local hop = if pop < 1 then math.sin(pop * math.pi) * 5 * body.k ^ 0.5 else math.abs(math.sin(now * pace + body.seed)) * 0.12 * body.k
-				if (body.goal.Position - body.at.Position).Magnitude > 0.05 then
-					body.at = body.at:Lerp(body.goal, math.min(1, dt * 4))
-					body.anchor.WorldPosition = body.at.Position
+				body.guest = nil
+				if root and body.pen:GetAttribute("Owner") == player.UserId then
+					local at = body.origin:PointToObjectSpace(root.Position)
+					if (Vector2.new(at.X, at.Z) - flat(body)).Magnitude < 26 + body.reach then
+						body.guest = Vector2.new(at.X, at.Z)
+					end
 				end
-				Rig.pose(body.rig, body.at * cf(0, hop, 0) * ang(0, math.sin(now * 0.4 + body.seed) * 0.35, 0), "idle", (now + body.seed) * math.clamp(2.4 / body.k, 0.35, 1.2))
+				live(body, flock[body.pen], now, dt)
 			end
 		end
 	end)

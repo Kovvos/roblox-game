@@ -4,6 +4,7 @@ local process = require("@lune/process")
 local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 local rig = require("./rig")
+local pose = require("./pose")
 -- lune run tests/ui.luau [width] [height] [touch | gamepad | keyboard]
 local W, H, MODE = tonumber(process.args[1]) or 1180, tonumber(process.args[2]) or 760, process.args[3] or "touch"
 rig.lastInput = ({ touch = roblox.Enum.UserInputType.Touch, gamepad = roblox.Enum.UserInputType.Gamepad1, keyboard = roblox.Enum.UserInputType.Keyboard })[MODE]
@@ -134,7 +135,7 @@ local function world()
 			table.insert(out.models, { id = o:GetAttribute("Look"), s = o:GetAttribute("Scale"), mu = (function()
 				local mutation = Config.Mutations[o:GetAttribute("Mutation") or 0]
 				return if mutation then { { mutation.color.R, mutation.color.G, mutation.color.B }, { mutation.glow.R, mutation.glow.G, mutation.glow.B }, mutation.name } else nil
-			end)(), m = { o:GetPivot():GetComponents() } })
+			end)(), m = { o:GetPivot():GetComponents() }, tags = pose(rig, o) })
 			return
 		end
 		if o:IsA("BasePart") and o.Transparency < 0.98 then

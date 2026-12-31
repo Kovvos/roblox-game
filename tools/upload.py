@@ -1,7 +1,7 @@
 """Uploads new models (assets/models/*.glb) and pictures (assets/art/*.png) to Roblox and writes their ids into the game.
 
 Needs ROBLOX_API_KEY with the Assets API (read and write). Anything already in assets/models.json or
-assets/pictures.json is skipped. Without a key the game still runs, with box models and emoji icons.
+assets/pictures.json is skipped, unless the file changed since. Without a key the game still runs, with box models and emoji icons.
 """
 import glob, hashlib, json, os, time, urllib.error, urllib.request, uuid
 
@@ -26,8 +26,10 @@ def upload(name, path, asset, mime, user):
     return 504, 'timed out'
 
 def read(path): return json.load(open(path)) if os.path.exists(path) else {}
-models, pictures = read('assets/models.json'), read('assets/pictures.json')
-jobs = [('model', os.path.basename(p)[:-4], p) for p in sorted(glob.glob('assets/models/*.glb')) if os.path.basename(p)[:-4] not in models]
+models, pictures, marks = read('assets/models.json'), read('assets/pictures.json'), read('assets/model_hashes.json')
+mark_of = lambda p: hashlib.sha256(open(p, 'rb').read()).hexdigest()[:16]
+# New models, and any that were resculpted since their last upload.
+jobs = [('model', n, p) for p in sorted(glob.glob('assets/models/*.glb')) for n in [os.path.basename(p)[:-4]] if n not in models or marks.get(n, mark_of(p)) != mark_of(p)]
 for p in sorted(glob.glob('assets/art/*.png')):
     name, mark = os.path.basename(p)[:-4], hashlib.sha256(open(p, 'rb').read()).hexdigest()[:16]
     if pictures.get(name, {}).get('hash') != mark: jobs.append(('picture', name, p))
@@ -47,12 +49,12 @@ if jobs and KEY:
             time.sleep(wait); status, result = upload(name, path, 'Model' if what == 'model' else kind, 'model/gltf-binary' if what == 'model' else 'image/png', user)
         if status == 200:
             print('uploaded', name, result, flush=True)
-            if what == 'model': models[name] = result
+            if what == 'model': models[name] = result; marks[name] = mark_of(path)
             else: pictures[name] = {'hash': hashlib.sha256(open(path, 'rb').read()).hexdigest()[:16], 'asset': result, 'kind': kind}
         else:
             print(f'::warning::{name}: {status} {result}', flush=True)
             if status in (401, 403): print('::warning::The API key needs the Assets API with read and write.'); break
-json.dump(models, open('assets/models.json', 'w'), indent=1, sort_keys=True); json.dump(pictures, open('assets/pictures.json', 'w'), indent=1, sort_keys=True)
+json.dump(marks, open('assets/model_hashes.json', 'w'), indent=1, sort_keys=True); json.dump(models, open('assets/models.json', 'w'), indent=1, sort_keys=True); json.dump(pictures, open('assets/pictures.json', 'w'), indent=1, sort_keys=True)
 with open('src/shared/ModelIds.luau', 'w') as f:
     f.write('-- Uploaded models by id. Filled in from assets/models.json by tools/upload.py.\nreturn {\n' + ''.join(f'\t{k} = {v},\n' for k, v in sorted(models.items())) + '}\n')
 link = lambda p: f"rbxassetid://{p['asset']}" if p['kind'] == 'Image' else f"rbxthumb://type=Asset&id={p['asset']}&w=420&h=420"

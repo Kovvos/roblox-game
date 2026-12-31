@@ -38,20 +38,21 @@ for m in d['models']:
                     T=M.node_tree; g=T.nodes.new('ShaderNodeNewGeometry'); t=T.nodes.new('ShaderNodeBsdfTransparent'); e=T.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value=(.004,.003,.008,1); mx=T.nodes.new('ShaderNodeMixShader')
                     lp=T.nodes.new('ShaderNodeLightPath'); mth=T.nodes.new('ShaderNodeMath'); mth.operation='SUBTRACT'; mth.inputs[0].default_value=1; T.links.new(lp.outputs['Is Camera Ray'],mth.inputs[1]); mxx=T.nodes.new('ShaderNodeMath'); mxx.operation='MAXIMUM'; T.links.new(g.outputs['Backfacing'],mxx.inputs[0]); T.links.new(mth.outputs[0],mxx.inputs[1])
                     T.links.new(mxx.outputs[0],mx.inputs[0]); T.links.new(e.outputs[0],mx.inputs[1]); T.links.new(t.outputs[0],mx.inputs[2]); T.links.new(mx.outputs[0],T.nodes['Material Output'].inputs[0]); continue
-                if b and M.name.split('.')[0]!='palette': b.inputs['Emission Color'].default_value=b.inputs['Base Color'].default_value; b.inputs['Emission Strength'].default_value=1.6
+                if b and M.name.split('.')[0]!='palette': b.inputs['Emission Color'].default_value=b.inputs['Base Color'].default_value; b.inputs['Emission Strength'].default_value=.55
     a=np.array(m['m']); R=C@a[3:].reshape(3,3)@C.T; W=mathutils.Matrix.Translation(C@a[:3])@mathutils.Matrix(R.tolist()).to_4x4()@mathutils.Matrix.Scale(m['s'],4)
+    pose={k:mathutils.Matrix.Translation(C@np.array(q[:3]))@mathutils.Matrix((C@np.array(q[3:]).reshape(3,3)@C.T).tolist()).to_4x4()@mathutils.Matrix.Scale(m['s'],4) for k,q in (m.get('tags') or {}).items()}
     for me,mw in cache[m['id']]:
         nm=me.name.split('.')[0]; ro=nm.split('_')[-1]
         if m.get('mu') and ro not in('face','ink'):
             co,gl,na=m['mu']; key=(me.name,na); 
             if key not in cache:
-                me2=me.copy(); M=bpy.data.materials.new('mu'); M.use_nodes=True; b=M.node_tree.nodes['Principled BSDF']; c=co if ro=='solid' else [x+(y-x)*.42 for x,y in zip(co,gl)] if ro=='accent' else gl
+                me2=me.copy(); M=bpy.data.materials.new('mu'); M.use_nodes=True; b=M.node_tree.nodes['Principled BSDF']; c=co if ro=='solid' else [x+(y-x)*.42 for x,y in zip(co,gl)] if ro=='accent' else [x*.7+y*.3 for x,y in zip([(((v)**(1/2.4))*1.055-.055) if v>.0031308 else v*12.92 for v in me.materials[0].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3]],gl)]
                 if na=='Rainbow' and ro in('solid','accent'): import colorsys; c=colorsys.hsv_to_rgb(({'M':0,'H':.12,'FL':.55,'FR':.62,'BL':.72,'BR':.8,'T':.35,'WL':.45,'WR':.45}.get(nm.split('_')[0],0)+(.14 if ro=='accent' else 0))%1,.75,1)
                 b.inputs['Base Color'].default_value=(*lin(c),1); b.inputs['Roughness'].default_value=.35
-                if ro not in('solid','accent'): b.inputs['Emission Color'].default_value=(*lin(gl),1); b.inputs['Emission Strength'].default_value=2.5
+                if ro not in('solid','accent'): b.inputs['Emission Color'].default_value=(*lin(c),1); b.inputs['Emission Strength'].default_value=.6
                 me2.materials.clear(); me2.materials.append(M); cache[key]=me2
             me=cache[key]
-        o=bpy.data.objects.new('p',me); o.matrix_world=W@mw; S.collection.objects.link(o)
+        o=bpy.data.objects.new('p',me); o.matrix_world=pose.get(nm.split('_')[0],W)@mw; S.collection.objects.link(o)
 P=lambda s:mathutils.Vector(C@np.array([float(x) for x in s.split(',')]))
 cam=bpy.data.cameras.new('c'); cam.sensor_fit='VERTICAL'; cam.angle=math.radians(fov); cam.clip_end=5000; o=bpy.data.objects.new('c',cam); 
 if eye!='scene': o.location=P(eye); o.rotation_euler=(P(look)-P(eye)).to_track_quat('-Z','Y').to_euler()

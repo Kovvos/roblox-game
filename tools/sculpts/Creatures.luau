@@ -21,7 +21,7 @@ Sculpt.__index = Sculpt
 
 local function new(colors: { [string]: any }): any
 	local looks: { [string]: Look } = {
-		eye = { color = WHITE, glow = false }, pupil = { color = DARK, glow = false }, shine = { color = WHITE, glow = true }, dark = { color = DARK, glow = false },
+		eye = { color = WHITE, glow = false }, pupil = { color = DARK, glow = false }, shine = { color = WHITE, glow = true }, tooth = { color = WHITE, glow = false }, dark = { color = DARK, glow = false },
 	}
 	for name, value in colors do
 		if typeof(value) == "Color3" then
@@ -30,6 +30,8 @@ local function new(colors: { [string]: any }): any
 			looks[name] = { color = value[1], glow = true }
 		end
 	end
+	looks.lid = looks.lid or { color = looks.body.color:Lerp(DARK, 0.28), glow = false }
+	looks.iris = looks.iris or { color = rgb(120, 70, 40), glow = false }
 	return setmetatable({ shapes = {}, looks = looks, tag = "", joints = {} }, Sculpt)
 end
 
@@ -71,14 +73,20 @@ function Sculpt.eyes(self: any, at: Vector3, r: number, mood: string?)
 	self:both(function(s: number)
 		local c = v(at.X * s, at.Y, at.Z)
 		if mood == "glow" then
-			self:ball("glow", c, v(r * 1.9, r * 1.3, r * 0.9), CFrame.Angles(0, s * -0.35, s * 0.35))
+			self:ball("dark", c + v(0, 0, r * 0.12), v(r * 2.3, r * 1.75, r * 0.9), CFrame.Angles(0, s * -0.35, s * 0.35))
+			self:ball("glow", c, v(r * 1.8, r * 1.15, r * 0.95), CFrame.Angles(0, s * -0.35, s * 0.35))
 			return
 		end
-		self:ball("eye", c, v(r * 1.8, r * 2.1, r), CFrame.Angles(0, s * -0.3, 0))
-		self:ball("pupil", c + v(s * -0.05 * r, 0, -r * 0.3), v(r * 1.25, r * 1.55, r * 0.75), CFrame.Angles(0, s * -0.3, 0))
-		self:ball("shine", c + v(-r * 0.25, r * 0.42, -r * 0.62), v(r * 0.45, r * 0.45, r * 0.25))
+		local turn = CFrame.Angles(0, s * -0.3, 0)
+		self:ball("eye", c, v(r * 1.8, r * 2.1, r), turn)
+		self:ball("iris", c + v(s * -0.04 * r, -r * 0.04, -r * 0.2), v(r * 1.45, r * 1.75, r * 0.84), turn)
+		self:ball("pupil", c + v(s * -0.06 * r, 0, -r * 0.38), v(r * (if mood == "fierce" then 0.62 else 0.95), r * 1.3, r * 0.66), turn)
+		self:ball("shine", c + v(-r * 0.25, r * 0.42, -r * 0.64), v(r * 0.46, r * 0.46, r * 0.25))
+		self:ball("shine", c + v(r * 0.24, -r * 0.4, -r * 0.62), v(r * 0.24, r * 0.24, r * 0.2))
 		if mood == "fierce" then
-			self:cone("body", c + v(s * r * 1.05, r * 1.15, -r * 0.1), c + v(s * -r * 0.85, r * 0.55, -r * 0.35), r * 0.36, r * 0.3)
+			self:cone("lid", c + v(s * r * 1.15, r * 1.2, -r * 0.1), c + v(s * -r * 0.9, r * 0.5, -r * 0.4), r * 0.42, r * 0.3)
+		else
+			self:cone("lid", c + v(s * r * 0.95, r * 0.86, -r * 0.05), c + v(s * -r * 0.7, r * 0.84, -r * 0.22), r * 0.2, r * 0.16)
 		end
 	end)
 end
@@ -118,6 +126,7 @@ function Sculpt.wings(self: any, at: Vector3, span: number, style: string, group
 		local before = self.tag
 		self.tag = if s < 0 then "WL" else "WR"
 		self.joints[self.tag] = o
+		self.joints[self.tag .. "t"] = p(0.42, 0.48, 0.12)
 		if style == "bat" then
 			self:tube("horn", { o, p(0.3, 0.55, 0.1), p(0.95, 0.8, 0.25) }, span * 0.07, span * 0.035)
 			for i = 0, 4 do
@@ -130,6 +139,7 @@ function Sculpt.wings(self: any, at: Vector3, span: number, style: string, group
 			self:tube(g, { o, p(0.3, 0.42, 0.08), p(0.72, 0.6, 0.2) }, span * 0.11, span * 0.08)
 			for i = 0, 5 do
 				local t = i / 5
+				self.tag = if i < 3 then (if s < 0 then "WLt" else "WRt") else (if s < 0 then "WL" else "WR")
 				self:cone(if i % 2 == 0 then g else "wing2", p(0.72 - t * 0.58, 0.58 - t * 0.32, 0.18), p(1.18 - t * 0.72, 0.42 - t * 0.72, 0.42), span * 0.1, span * 0.05)
 			end
 		end
@@ -153,11 +163,25 @@ local function quad(colors: any, o: any): any
 				local top = v(s * W * 0.33, bodyY - W * 0.15, z)
 				b.tag = (if z < 0 then "F" else "B") .. (if s < 0 then "L" else "R")
 				b.joints[b.tag] = top
-				b:cone("body", top, v(s * W * 0.35, r * 1.1, z), r * 1.35, r)
-				b:ball(if o.sock then "sock" else "body", v(s * W * 0.35, r * 0.72, z - r * 0.35), v(r * 2.3, r * 1.45, r * 2.9))
+				local front = z < 0
+				local knee = v(s * W * 0.36, r * 1.1 + (top.Y - r * 1.1) * 0.46, z + (if front then r * 0.25 else -r * 0.35))
+				b:ball("body", top + v(s * r * 0.25, -r * 0.1, 0), v(r * 2.5, r * 3.3, r * (if front then 2.9 else 3.7)))
+				b:cone("body", top, knee, r * 1.35, r * 1.02)
+				b.tag ..= "k"
+				b.joints[b.tag] = knee
+				b:cone("body", knee, v(s * W * 0.35, r * 1.1, z), r * 1.02, r * 0.86)
+				b:ball(if o.sock then "sock" else "body", v(s * W * 0.35, r * 0.72, z - r * 0.35), v(r * 2.3, r * 1.45, r * 2.7))
+				b.ankles = b.ankles or {}
+				table.insert(b.ankles, { tag = b.tag, at = v(s * W * 0.35, r * 1.75, z - r * 0.02), r = r * 1.08 })
+				for t = -1, 1 do
+					b:ball(if o.sock then "sock" else "body", v(s * W * 0.35 + t * r * 0.68, r * 0.5, z - r * 1.45), v(r * 0.86, r * 0.95, r * 1.15))
+				end
+				for c = 1, 3 do -- a feather of fur behind the ankle
+					b:cone("fur", v(s * W * 0.35 + (c - 2) * r * 0.5, r * (1.5 + c % 2 * 0.4), z + r * 0.4), v(s * W * 0.35 + (c - 2) * r * 0.9, r * 0.75, z + r * 1.7), r * 0.42, r * 0.05)
+				end
 				if o.claws then
 					for c = -1, 1 do
-						b:cone("horn", v(s * W * 0.35 + c * r * 0.6, r * 0.5, z - r * 1.5), v(s * W * 0.35 + c * r * 0.7, r * 0.15, z - r * (1.7 + o.claws)), r * 0.28, r * 0.06)
+						b:cone("horn", v(s * W * 0.35 + c * r * 0.6, r * 0.5, z - r * 1.85), v(s * W * 0.35 + c * r * 0.7, r * 0.15, z - r * (2 + o.claws)), r * 0.28, r * 0.06)
 					end
 				end
 			end
@@ -186,6 +210,16 @@ local function quad(colors: any, o: any): any
 		b:both(function(s: number)
 			b:tube("dark", { head + v(0, -R * 0.42, -R * (1.02 + snout * 0.44)), head + v(s * R * 0.2, -R * 0.5, -R * (0.96 + snout * 0.42)), head + v(s * R * 0.34, -R * 0.4, -R * (0.84 + snout * 0.36)) }, R * 0.045, R * 0.03)
 		end)
+		-- The lower jaw opens when it roars.
+		b.tag = "J"
+		b.joints.J = head + v(0, -R * 0.42, -R * 0.35)
+		b:ball("dark", head + v(0, -R * 0.5, -R * (0.72 + snout * 0.22)), v(R * 0.74, R * 0.2, R * (0.62 + snout * 0.8)))
+		b:ball("belly", head + v(0, -R * 0.62, -R * (0.66 + snout * 0.2)), v(R * 0.82, R * 0.3, R * (0.7 + snout * 0.8)))
+		b:cone("fur", head + v(0, -R * 0.66, -R * 0.7), head + v(0, -R * 1.12, -R * 0.72), R * 0.2, R * 0.03)
+		b:both(function(s: number)
+			b:cone("tooth", head + v(s * R * 0.24, -R * 0.58, -R * (0.86 + snout * 0.42)), head + v(s * R * 0.25, -R * 0.38, -R * (0.88 + snout * 0.42)), R * 0.07, R * 0.015)
+		end)
+		b.tag = "H"
 		if o.fangs then
 			b:both(function(s: number)
 				b:cone("tooth", head + v(s * R * 0.28, -R * 0.45, -R * (0.86 + snout * 0.4)), head + v(s * R * 0.3, -R * (0.62 + o.fangs), -R * (0.9 + snout * 0.4)), R * 0.1, R * 0.02)
@@ -334,7 +368,30 @@ local function quad(colors: any, o: any): any
 			b:ball("spot", v(math.sin(a) * W * 0.48, bodyY + math.cos(a) * W * 0.45, z), v(0.44, 0.44, 0.44))
 		end
 	end
-	b.head, b.R = head, R
+	if not o.trunk and not o.beak then
+		b:both(function(s: number)
+			for i = 0, 2 do -- ragged cheeks
+				b:cone("fur", head + v(s * R * 0.72, -R * (0.05 + i * 0.24), R * 0.02), head + v(s * R * (1.28 - i * 0.12), -R * (0.22 + i * 0.36), R * (0.3 + i * 0.05)), R * 0.27, R * 0.03)
+			end
+		end)
+	end
+	b.tag = ""
+	for row = 0, 1 do -- chest ruff
+		for i = -2 + row * 0.5, 2 - row * 0.5 do
+			local a = front + v(i * W * 0.17, -W * (0.02 + row * 0.2) - math.abs(i) * 0.03, -L * 0.27 + math.abs(i) * W * 0.05)
+			b:cone("fur", a, a + v(i * W * 0.07, -W * 0.34, -W * 0.07), W * 0.13, W * 0.015)
+		end
+	end
+	local back = {}
+	for i = 0, 4 do
+		back[i + 1] = v(0, bodyY + W * (0.5 - math.abs(i - 1.6) * 0.035), -L * 0.3 + i * L * 0.2)
+	end
+	b.info = { ankles = b.ankles, kind = if (o.leg or 1.1) == 0 then "fins" else "quad", head = head, R = R, top = head + v(0, R * 0.9, 0), brow = head + v(0, R * 0.62, -R * 0.78), back = back, chest = front + v(0, -W * 0.12, -L * 0.33), center = v(0, bodyY, 0), W = W, L = L, shoulder = v(W * 0.46, bodyY + W * 0.3, -L * 0.3), wingAt = v(W * 0.3, bodyY + W * 0.4, -L * 0.1),
+		flank = function(s: number, u: number, a: number): Vector3
+			local k = math.sqrt(math.max(0, 1 - u * u))
+			return v(s * math.sin(a) * W * 0.5 * k, bodyY + math.cos(a) * W * 0.475 * k, L * 0.12 + u * L * 0.5)
+		end,
+		horns = o.horns or o.unicorn, wings = o.wings, backed = o.back and o.back ~= "wool", shelled = o.back == "shell" or o.back == "wool" or o.back == "quills" }
 	return b
 end
 
@@ -386,6 +443,25 @@ local function bird(colors: any, o: any): any
 			b:cone("gold", head + v(math.cos(a) * 0.5, 0.68, math.sin(a) * 0.5) * S, head + v(math.cos(a) * 0.62, 1.18, math.sin(a) * 0.62) * S, 0.2 * S, 0.05 * S)
 		end
 	end
+	b.tag = "H"
+	b:both(function(s: number)
+		for i = 0, 2 do
+			b:cone("fur", head + v(s * 0.55, -0.05 - i * 0.2, 0.1) * S, head + v(s * (0.98 - i * 0.1), -0.25 - i * 0.28, 0.42) * S, 0.2 * S, 0.03 * S)
+		end
+	end)
+	b.tag = ""
+	for row = 0, 2 do -- layered breast feathers
+		for i = -2 + row % 2 * 0.5, 2 - row % 2 * 0.5 do
+			local at = v(i * 0.27, 2.3 - row * 0.34, -0.78 + math.abs(i) * 0.12 - row * 0.05) * S
+			b:cone("fur", at, at + v(i * 0.05, -0.42, -0.1) * S, 0.19 * S, 0.04 * S)
+		end
+	end
+	b.info = { kind = "bird", head = head, R = 0.82 * S, top = head + v(0, 0.75, 0) * S, brow = head + v(0, 0.5, -0.62) * S, back = { v(0, 2.7, 0.75) * S, v(0, 2.3, 0.92) * S, v(0, 1.85, 0.98) * S }, chest = v(0, 2.05, -0.98) * S, center = v(0, 1.8, 0) * S, W = 1.95 * S, L = 1.9 * S, shoulder = v(0.85, 2.65, 0) * S, wingAt = v(0.6, 2.3, 0.4) * S,
+		flank = function(s: number, u: number, a: number): Vector3
+			local k = math.sqrt(math.max(0, 1 - u * u))
+			return v(s * math.cos(a - 0.9) * 0.98 * k, 1.75 + u * 1.25, math.sin(a - 0.9) * 0.95 * k) * S
+		end,
+		horns = o.horns or o.crown or o.crest, wings = true }
 	return b
 end
 
@@ -449,6 +525,39 @@ local function biped(colors: any, o: any): any
 			b:ball("glow", v(math.sin(i * 2.4) * 0.85, 1.1 + i * 0.2, -0.88 + (i % 3) * 0.1) * S, v(0.36, 0.5, 0.3) * S)
 		end
 	end
+	b.tag = "H"
+	b:both(function(s: number)
+		for i = 0, 2 do
+			b:cone("fur", head + v(s * 0.72, -0.05 - i * 0.24, 0) * S, head + v(s * (1.3 - i * 0.12), -0.22 - i * 0.36, 0.25) * S, 0.27 * S, 0.03 * S)
+		end
+	end)
+	b.tag = ""
+	for i = -2, 2 do
+		local at = v(i * 0.28, 2.75 - math.abs(i) * 0.05, -0.72 + math.abs(i) * 0.1) * S
+		b:cone("fur", at, at + v(i * 0.12, -0.62, -0.12) * S, 0.24 * S, 0.03 * S)
+	end
+	b:both(function(s: number)
+		b.tag = if s < 0 then "FL" else "FR"
+		for i = 0, 2 do -- shaggy forearms and knuckles
+			b:cone("fur", v(s * (1.75), 1.75 - i * 0.28, -0.2) * S, v(s * 2.15, 1.35 - i * 0.3, 0.12) * S, 0.24 * S, 0.03 * S)
+			b:ball(if o.sock then "sock" else "body", v(s * (1.25 + i * 0.27) * (1 + ((o.fists or 1) - 1) * 0.1), 0.78, -1.05 * (1 + ((o.fists or 1) - 1) * 0.32)) * S, v(0.36, 0.42, 0.42) * S * (o.fists or 1))
+		end
+		b.tag = if s < 0 then "BL" else "BR"
+		for t = -1, 1 do
+			b:ball(if o.sock then "sock" else "body", v(s * 0.66 + t * 0.33, 0.24, -0.86) * S, v(0.4, 0.42, 0.5) * S)
+		end
+	end)
+	b.tag = "J"
+	b.joints.J = head + v(0, -0.45, -0.45) * S
+	b:ball("dark", head + v(0, -0.52, -0.82) * S, v(0.72, 0.2, 0.5) * S)
+	b:ball("belly", head + v(0, -0.62, -0.78) * S, v(0.82, 0.32, 0.6) * S)
+	b.tag = ""
+	b.info = { kind = "biped", head = head, R = 0.95 * S, top = head + v(0, 0.85, 0) * S, brow = head + v(0, 0.55, -0.72) * S, back = { v(0, 3, 0.85) * S, v(0, 2.45, 1.02) * S, v(0, 1.9, 1.02) * S }, chest = v(0, 2.45, -1.05) * S, center = v(0, 2, 0) * S, W = 2.3 * S, L = 2 * S, shoulder = v(1.05, 2.95, 0) * S, wingAt = v(0.6, 2.7, 0.8) * S,
+		flank = function(s: number, u: number, a: number): Vector3
+			local k = math.sqrt(math.max(0, 1 - u * u))
+			return v(s * math.cos(a - 1.1) * 1.16 * k, 1.95 + u * 1.25, math.sin(a - 1.1) * 1.01 * k) * S
+		end,
+		horns = o.horns, wings = false, backed = o.crystals }
 	return b
 end
 
@@ -499,6 +608,18 @@ local function serpent(colors: any, o: any): any
 			b:ball("glow", p + v(0, 0.42, 0) * S, v(0.26, 0.26, 0.26) * S)
 		end
 	end
+	local top = v(0, 4.1, -0.85) * S
+	for i = 2, 15 do -- belly scutes and side scales on the coil
+		local p = points[i]
+		b:ball("fur", p + (p * v(1, 0, 1)).Unit * (0.16 + 0.42 * i / 16) * S, v(0.34, 0.3, 0.34) * S)
+	end
+	b.info = { kind = "serpent", head = top, R = 0.72 * S, top = top + v(0, 0.55, 0.1) * S, brow = top + v(0, 0.42, -0.55) * S, back = { v(0, 3.6, 0.35) * S, v(0, 2.9, 0.95) * S, v(0, 2.1, 1.3) * S }, chest = v(0, 2.6, -0.1) * S, center = v(0, 1.2, 0.3) * S, W = 2.6 * S, L = 3 * S, shoulder = v(0.55, 2.9, 0.5) * S, wingAt = v(0.35, 2.7, 0.8) * S,
+		flank = function(s: number, u: number, a: number): Vector3
+			local i = math.clamp(math.floor((u + 1) * 7) + 1, 1, 15)
+			local p = points[i] + v(0, (0.2 + 0.4 * i / 16) * S, 0)
+			return p + v(s * 0.05, 0, a * 0.05)
+		end,
+		horns = o.horns, wings = o.wings, backed = true }
 	return b
 end
 
@@ -544,6 +665,12 @@ local function bug(colors: any, o: any): any
 			b:ball("accent", v(0, 1.75, -0.6 + i * 0.5) * S, v(1.7 - math.abs(i - 1.5) * 0.18, 0.45, 0.42) * S)
 		end
 	end
+	b.info = { kind = "bug", head = v(0, 1.15, -1.3) * S, R = 0.72 * S, top = v(0, 1.75, -1.2) * S, brow = v(0, 1.6, -1.7) * S, back = { v(0, 1.95, -0.3) * S, v(0, 2.05, 0.4) * S, v(0, 1.9, 1.1) * S }, chest = v(0, 0.7, -1.7) * S, center = v(0, 1.1, 0.2) * S, W = 2.3 * S, L = 2.7 * S, shoulder = v(0.9, 1.5, -0.6) * S, wingAt = v(0.5, 1.9, 0.3) * S,
+		flank = function(s: number, u: number, a: number): Vector3
+			local k = math.sqrt(math.max(0, 1 - u * u))
+			return v(s * (0.42 + math.sin(a) * 0.7 * k), 1.36 + math.cos(a) * 0.68 * k, 0.5 + u * 1.35) * S
+		end,
+		horns = o.horns or o.nose, wings = false, shelled = true }
 	return b
 end
 
@@ -578,6 +705,222 @@ local function floaty(colors: any, o: any): any
 			b:ball("glow", v(math.cos(a) * 0.95, 3.72 + (i % 3) * 0.14, math.sin(a) * 0.95 + 0.1), v(0.3, 0.3, 0.3))
 		end
 	end
+	b.info = { kind = "floaty", head = v(0, 3.1, 0), R = 1.3, top = v(0, 4.3, 0), brow = v(0, 3.75, -1.05), back = { v(0, 4.05, 0.7), v(0, 3.5, 1.2), v(0, 2.9, 1.3) }, chest = v(0, 2.3, -1.1), center = v(0, 2.8, 0), W = 2.7, L = 2.7, shoulder = v(1.2, 3.5, 0), wingAt = v(0.9, 3.1, 0.8),
+		flank = function(s: number, u: number, a: number): Vector3
+			local k = math.sqrt(math.max(0, 1 - u * u))
+			return v(s * math.sin(a) * 1.35 * k, 3.1 + math.cos(a) * 1.15 * k, u * 1.35)
+		end,
+		horns = o.arms, wings = false, shelled = true }
+	return b
+end
+
+-- Fantasy layer -----------------------------------------------------------
+-- Each home gives its animals one kind of magic. Rarer animals carry more of it.
+type Theme = { gem: Color3, trim: Color3, a: Color3, b: Color3, iris: Color3, motif: string }
+local THEMES: { [string]: Theme } = {
+	z1 = { gem = rgb(70, 255, 90), trim = rgb(150, 104, 62), a = rgb(255, 146, 196), b = rgb(86, 196, 84), iris = rgb(64, 170, 74), motif = "bloom" },
+	z2 = { gem = rgb(30, 232, 220), trim = rgb(255, 198, 60), a = rgb(255, 198, 60), b = rgb(222, 92, 48), iris = rgb(222, 140, 30), motif = "sun" },
+	z3 = { gem = rgb(70, 220, 255), trim = rgb(196, 224, 250), a = rgb(120, 206, 255), b = rgb(236, 250, 255), iris = rgb(48, 150, 240), motif = "ice" },
+	z4 = { gem = rgb(255, 112, 16), trim = rgb(58, 42, 50), a = rgb(255, 96, 34), b = rgb(58, 42, 50), iris = rgb(255, 120, 20), motif = "ember" },
+	z5 = { gem = rgb(255, 80, 240), trim = rgb(232, 214, 255), a = rgb(120, 230, 255), b = rgb(150, 96, 255), iris = rgb(168, 80, 255), motif = "star" },
+	z6 = { gem = rgb(255, 80, 160), trim = rgb(255, 255, 255), a = rgb(236, 48, 70), b = rgb(255, 255, 255), iris = rgb(220, 60, 120), motif = "candy" },
+	z7 = { gem = rgb(255, 208, 50), trim = rgb(255, 206, 60), a = rgb(226, 40, 54), b = rgb(36, 150, 76), iris = rgb(40, 150, 90), motif = "winter" },
+	bo = { gem = rgb(80, 226, 255), trim = rgb(206, 232, 255), a = rgb(120, 206, 255), b = rgb(240, 252, 255), iris = rgb(60, 190, 255), motif = "ice" },
+}
+
+local function adorn(b: any, id: string)
+	local theme, i = THEMES[string.sub(id, 1, 2)], b.info
+	local rarity = tonumber(string.sub(id, 4, 4)) or 8
+	if string.sub(id, 1, 2) == "z7" then
+		rarity += 2
+	end
+	local function give(name: string, color: Color3, glow: boolean?)
+		b.looks[name] = { color = color, glow = glow == true }
+	end
+	give("iris", theme.iris)
+	give("gem", theme.gem, true)
+	give("rune", theme.gem, true)
+	give("trim", theme.trim)
+	give("ma", theme.a)
+	give("mb", theme.b)
+	local body = b.looks.body.color
+	local bright = body.R + body.G + body.B > 1.5
+	give("fur", if b.looks.fur then b.looks.fur.color else (if bright then body:Lerp(DARK, 0.12) else body:Lerp(WHITE, 0.2)):Lerp(theme.b, 0.12))
+	give("mark", body:Lerp(if bright then theme.b else theme.a, 0.55))
+	local R, W = i.R, i.W
+	local motif = theme.motif
+
+	-- One piece of the home's magic, growing out of `at` along `dir`.
+	local function grow(at: Vector3, dir: Vector3, len: number)
+		local d = dir.Unit
+		local side = d:Cross(if math.abs(d.Y) > 0.9 then Vector3.xAxis else Vector3.yAxis).Unit
+		if motif == "bloom" then
+			b:cone("mb", at, at + d * len * 0.7, len * 0.13, len * 0.08)
+			for k = 0, 4 do
+				local a = k / 5 * math.pi * 2
+				local out = side * math.cos(a) + d:Cross(side) * math.sin(a)
+				b:ball("ma", at + d * len * 0.78 + out * len * 0.22, v(1, 0.6, 1) * len * 0.36)
+			end
+			b:ball("gem", at + d * len * 0.92, Vector3.one * len * 0.28)
+			b:cone("mb", at + d * len * 0.2, at + d * len * 0.35 + side * len * 0.6, len * 0.15, len * 0.02)
+		elseif motif == "sun" then
+			b:cone("trim", at, at + d * len, len * 0.2, len * 0.02)
+			b:ball("gem", at + d * len * 0.18, Vector3.one * len * 0.34)
+			b:cone("trim", at + side * len * 0.12, at + d * len * 0.62 + side * len * 0.42, len * 0.12, len * 0.015)
+			b:cone("trim", at - side * len * 0.12, at + d * len * 0.62 - side * len * 0.42, len * 0.12, len * 0.015)
+		elseif motif == "ice" then
+			b:cone("ma", at, at + d * len * 0.6, len * 0.17, len * 0.2)
+			b:cone("ma", at + d * len * 0.6, at + d * len * 1.15, len * 0.2, len * 0.015)
+			b:cone("gem", at + side * len * 0.12, at + d * len * 0.7 + side * len * 0.42, len * 0.12, len * 0.015)
+			b:cone("mb", at - side * len * 0.12, at + d * len * 0.55 - side * len * 0.4, len * 0.12, len * 0.015)
+		elseif motif == "ember" then
+			b:cone("trim", at, at + d * len * 0.75, len * 0.26, len * 0.13)
+			b:cone("gem", at + d * len * 0.6, at + d * len * 1.15, len * 0.14, len * 0.015)
+			b:cone("trim", at + side * len * 0.1, at + d * len * 0.55 + side * len * 0.35, len * 0.15, len * 0.02)
+		elseif motif == "star" then
+			b:cone("mb", at, at + d * len * 0.35, len * 0.08, len * 0.07)
+			b:cone("gem", at + d * len * 0.66, at + d * len * 0.3, len * 0.21, len * 0.015)
+			b:cone("gem", at + d * len * 0.66, at + d * len * 1.15, len * 0.21, len * 0.015)
+		elseif motif == "candy" then
+			for k = 0, 3 do
+				b:cone(if k % 2 == 0 then "ma" else "mb", at + d * len * k * 0.2, at + d * len * (k + 1) * 0.2, len * 0.13, len * 0.13)
+			end
+			b:cone("ma", at + d * len * 0.8, at + d * len * 0.98 + side * len * 0.2, len * 0.13, len * 0.13)
+			b:cone("mb", at + d * len * 0.98 + side * len * 0.2, at + d * len * 0.8 + side * len * 0.42, len * 0.13, len * 0.12)
+		else
+			b:cone("trim", at, at + d * len * 0.35, len * 0.1, len * 0.12)
+			b:ball(if math.floor(at.Z * 7) % 2 == 0 then "ma" else "mb", at + d * len * 0.62, Vector3.one * len * 0.6)
+			b:ball("gem", at + d * len * 0.98, Vector3.one * len * 0.24)
+		end
+	end
+
+	-- Glowing runes down the sides, and a magic band on every ankle.
+	local paint = "rune"
+	b.tag = ""
+	if not i.shelled and i.kind ~= "serpent" then
+		b:both(function(s: number)
+			for n = 0, 2 do
+				local u = if i.kind == "quad" or i.kind == "fins" then 0.05 + n * 0.26 else -0.35 + n * 0.32
+				local last: Vector3? = nil
+				for k = 0, 3 do
+					local p = i.flank(s, u + (k % 2) * 0.09, 0.62 + k * 0.27)
+					if last then
+						b:cone(paint, last, p, W * (0.062 - k * 0.007), W * (0.054 - k * 0.009))
+					end
+					last = p
+				end
+			end
+			if rarity >= 4 then -- a sigil on the shoulder
+				for k = 0, 5 do
+					local a0, a1 = k / 6 * math.pi * 2, (k + 1) / 6 * math.pi * 2
+					local function at(a: number): Vector3
+						return if i.kind == "quad" or i.kind == "fins" then i.flank(s, -0.52 + math.cos(a) * 0.12, 1.12 + math.sin(a) * 0.25) + v(s * W * 0.1, 0, 0) else i.flank(s, 0.62 + math.cos(a) * 0.12, 1.1 + math.sin(a) * 0.2)
+					end
+					b:cone("rune", at(a0), at(a1), W * 0.026, W * 0.026)
+				end
+			end
+		end)
+	end
+
+	-- Head: a gem on the brow, themed horns, and a crown for the rarest.
+	for _, leg in i.ankles or {} do
+		b.tag = leg.tag
+		for k = 0, 7 do
+			local a0, a1 = k / 8 * math.pi * 2, (k + 1) / 8 * math.pi * 2
+			b:cone(if rarity >= 4 then "trim" else "rune", leg.at + v(math.cos(a0), 0, math.sin(a0)) * leg.r, leg.at + v(math.cos(a1), 0, math.sin(a1)) * leg.r, leg.r * 0.16, leg.r * 0.16)
+		end
+		b:ball("gem", leg.at - v(0, 0, leg.r * 1.02), Vector3.one * leg.r * 0.46)
+	end
+	b.tag = "H"
+	do
+		b:cone("gem", i.brow + v(0, R * 0.2, -R * 0.02), i.brow + v(0, -R * 0.12, -R * 0.12), R * 0.12, R * 0.02)
+		b:cone("trim", i.brow + v(-R * 0.3, R * 0.2, R * 0.06), i.brow + v(0, R * 0.02, -R * 0.06), R * 0.055, R * 0.055)
+		b:cone("trim", i.brow + v(R * 0.3, R * 0.2, R * 0.06), i.brow + v(0, R * 0.02, -R * 0.06), R * 0.055, R * 0.055)
+	end
+	if not i.horns then
+		b:both(function(s: number)
+			grow(i.top + v(s * R * 0.42, -R * 0.12, R * 0.05), v(s * 0.45, 1, 0.25), R * (0.86 + rarity * 0.03))
+		end)
+	else
+		b:both(function(s: number)
+			grow(i.top + v(s * R * 0.78, -R * 0.35, R * 0.35), v(s * 1, 0.55, 0.55), R * 0.55)
+		end)
+	end
+	if rarity >= 7 then
+		for k = -2, 2 do
+			b:cone("trim", i.top + v(k * R * 0.17, -R * 0.02, -R * 0.42), i.top + v(k * R * 0.24, R * (0.62 - math.abs(k) * 0.12), -R * 0.5), R * 0.11, R * 0.015)
+		end
+	end
+
+	-- Back and shoulders.
+	b.tag = ""
+	if not i.backed or rarity >= 6 then
+		for n, p in i.back do
+			local size = W * (0.34 + rarity * 0.008) * (1 - math.abs(n - 2) * 0.13)
+			if i.kind == "quad" or i.kind == "fins" then
+				grow(p - v(0, W * 0.06, 0), v(if n % 2 == 0 then 0.25 else -0.25, 1, 0.45), size)
+			else
+				grow(p, v(if n % 2 == 0 then 0.3 else -0.3, 0.75, 1), size)
+			end
+		end
+	end
+	if rarity >= 5 and i.kind ~= "serpent" and i.kind ~= "floaty" and i.kind ~= "bug" then
+		b:both(function(s: number) -- layered shoulder armour with a gem
+			local p = i.shoulder * v(s, 1, 1)
+			for k = 0, 2 do
+				b:ball(if k == 1 then "ma" else "trim", p + v(s * W * 0.05 * k, -W * 0.1 * k, 0), v(W * 0.34, W * 0.17, W * 0.46), CFrame.Angles(0, 0, s * (-0.55 - k * 0.22)))
+			end
+			b:ball("gem", p + v(s * W * 0.12, W * 0.06, 0), Vector3.one * W * 0.13)
+			grow(p + v(s * W * 0.04, W * 0.04, W * 0.1), v(s * 0.9, 0.8, 0.5), W * 0.3)
+		end)
+		b:ball("trim", i.chest, v(W * 0.34, W * 0.34, W * 0.16))
+		b:ball("gem", i.chest + v(0, 0, -W * 0.06), v(W * 0.2, W * 0.24, W * 0.14))
+	end
+
+	-- Spirit wings for the great beasts that have none.
+	if rarity >= 7 and not i.wings then
+		b:both(function(s: number)
+			local o = i.wingAt * v(s, 1, 1)
+			b.tag = if s < 0 then "WL" else "WR"
+			b.joints[b.tag] = o
+			for k = 0, 4 do
+				local a = 0.95 - k * 0.32
+				b:cone(if k % 2 == 0 then "gem" else "ma", o, o + v(s * math.cos(a), math.sin(a), 0.42) * W * (1.25 - k * 0.12), W * 0.1, W * 0.02)
+			end
+		end)
+	end
+
+	-- A spiked disc of light turning behind the head, and shards that circle the body.
+	if rarity >= 6 then
+		b.tag = "O"
+		local hub = i.head + v(0, R * 0.35, R * 0.95)
+		b.joints.O = hub
+		local function on(a: number, far: number): Vector3
+			return hub + v(math.cos(a), math.sin(a), 0) * R * far
+		end
+		for k = 0, 23 do
+			local a0, a1 = k / 24 * math.pi * 2, (k + 1) / 24 * math.pi * 2
+			b:cone(if k % 3 == 0 then "trim" else "gem", on(a0, 1.75), on(a1, 1.75), R * 0.075, R * 0.075)
+		end
+		for k = 0, 7 do
+			local a = k / 8 * math.pi * 2
+			b:cone("gem", on(a, 1.7), on(a, if k % 2 == 0 then 2.55 else 2.15), R * 0.15, R * 0.012)
+			b:ball("trim", on(a, 1.76), Vector3.one * R * 0.24)
+		end
+	end
+	if rarity >= 7 then
+		b.tag = "C"
+		b.joints.C = i.center
+		local count = if rarity >= 8 then 5 else 3
+		for k = 1, count do
+			local a = k / count * math.pi * 2
+			local p = i.center + v(math.cos(a) * W * 1.35, math.sin(a * 2) * W * 0.18 + W * 0.1, math.sin(a) * math.max(W, i.L * 0.62) * 1.15)
+			b:cone("gem", p, p + v(0, W * 0.27, 0), W * 0.1, W * 0.01)
+			b:cone("gem", p, p - v(0, W * 0.2, 0), W * 0.1, W * 0.01)
+			b:ball("trim", p, v(W * 0.24, W * 0.05, W * 0.24))
+		end
+	end
+	b.tag = ""
 	return b
 end
 
@@ -668,7 +1011,7 @@ end
 function Creatures.get(id: string): Spec
 	local spec = cache[id]
 	if not spec then
-		local made = makers[id]()
+		local made = adorn(makers[id](), id)
 		local top = 0
 		for _, shape in made.shapes do
 			local reach = if shape.kind == "ball" then math.max(shape.size.X, shape.size.Y, shape.size.Z) / 2 else shape.size.X
@@ -677,7 +1020,7 @@ function Creatures.get(id: string): Spec
 				error(`{id} has no colour for {shape.group}`)
 			end
 		end
-		spec = { id = id, name = Creatures.Names[id], shapes = made.shapes, looks = made.looks, joints = made.joints, height = top } :: any
+		spec = { id = id, name = Creatures.Names[id], shapes = made.shapes, looks = made.looks, joints = made.joints, height = top, kind = made.info.kind } :: any
 		cache[id] = spec
 	end
 	return spec

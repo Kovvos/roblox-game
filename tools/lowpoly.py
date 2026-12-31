@@ -11,7 +11,7 @@ from skimage import measure
 from PIL import Image, ImageDraw
 from voxelize import sdf, reach
 
-FACE = {'eye', 'pupil', 'shine', 'dark', 'nose', 'tooth', 'cheek'}
+FACE = {'eye', 'pupil', 'shine', 'dark', 'nose', 'tooth', 'cheek', 'iris', 'lid'}
 CELL, SPAN = 128, 4.0  # one swatch is 128 px and covers 4 units of model
 
 def role(g, glow): return g if glow else 'face' if g in FACE else 'solid' if g == 'body' else 'accent'
@@ -104,7 +104,8 @@ if __name__ == '__main__':
         lines = [' '.join([s['t'] or 'M', s['g'], s['k'][0], *('%.2f' % x for x in s['s']), *('%.2f' % x for x in s['m'])]) for s in item['shapes']]
         looks = ', '.join('%s = { %d, %d, %d, %d }' % (g, *[round(x * 255) for x in l['c']], l['glow']) for g, l in item['looks'].items() if any(s['g'] == g for s in item['shapes']))
         joints = ', '.join('%s = { %s }' % (k, fmt(v)) for k, v in item['joints'].items() if k != '_')
-        lo = np.min([v[:3] - np.array(v[3:]) / 2 for v in map(np.array, bounds.values())], 0); hi = np.max([v[:3] + np.array(v[3:]) / 2 for v in map(np.array, bounds.values())], 0)
-        B.append((item['id'], '\t%s = { low = { %s }, high = { %s }, joints = { %s }, looks = { %s }, shapes = "%s" },' % (item['id'], fmt(lo), fmt(hi), joints, looks, ';'.join(lines))))
+        core = [np.array(v) for k, v in bounds.items() if k.split('_')[0] not in ('O', 'C')]  # halos and orbiting shards don't count as size
+        lo = np.min([v[:3] - v[3:] / 2 for v in core], 0); hi = np.max([v[:3] + v[3:] / 2 for v in core], 0)
+        B.append((item['id'], '\t%s = { move = "%s", low = { %s }, high = { %s }, joints = { %s }, looks = { %s }, shapes = "%s" },' % (item['id'], item['move'], fmt(lo), fmt(hi), joints, looks, ';'.join(lines))))
         print(item['id'], tris, len(bounds), flush=True)
     merge('src/shared/ModelBounds.luau', A); merge('src/shared/Shapes.luau', B)

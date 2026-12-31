@@ -562,6 +562,9 @@ function Cinematic.play(result, target, quick: boolean?)
 	local function pose(now)
 		local drop = math.max(0, 1 - now * 3.2)
 		Rig.pose(star, cf(ground + v(0, drop ^ 2 * 9 + math.abs(math.sin(now * 3)) * 0.5, 0)) * ang(0, math.pi + math.sin(now * 0.9) * 0.4, 0), "idle", now)
+		if now > 0.35 and now < 2.95 then -- it shows off the moment it bursts out
+			Rig.act(star, cf(ground) * ang(0, math.pi, 0), "roar", now - 0.35, 2.6, now)
+		end
 		local far = tall * 1.45 + 9
 		look(ground + v(math.sin(now * 0.35) * far * 0.2, tall * 0.35 + 2.4, far + 6 * drop), ground + v(0, tall * 0.4, 0), 62)
 		local count = math.min(#title, math.floor(now * 30))

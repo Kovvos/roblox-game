@@ -2,7 +2,8 @@
 
 A Roblox game: train at your punching bag, step up to the line, and launch a rocket glove at wild animals. Each one gets punched into a gift box that grows while your luck rolls, then joins your pen and earns cash.
 
-- 55 animals in 6 zones, 6 sizes, 6 mutations
+- 55 mythical animals in 6 zones, 6 sizes, 6 mutations. Each zone has its own magic, and rarer animals carry more: runes, armour, crowns, light rings, circling shards
+- Living pens: animals stroll, sit, nap, sniff, shake, leap, fly, roar, stomp and greet their owner
 - 12 gloves, punching bag levels, pen spots, rebirths, index, daily rewards, codes
 - Winter shop: 8 game passes, 14 products, Snowglobe Crates with odds shown
 - Timed events, and the Frost Cavern boss fight for crystals
@@ -48,6 +49,6 @@ Store buttons say SOON until their item exists on Roblox.
 | `src/client/Controllers` | Aiming, cinematics, effects, sky, pens |
 | `src/client/UI` | The UI kit, HUD and menus |
 | `tools` | `icons.py` draws icons and studs, `lowpoly.py` sculpts the animals, `petart.py` makes their pictures, plus uploads and store setup |
-| `tests` | `lune run tests/game.luau` (server and cheats), `lune run tests/ui.luau 844 332 touch` (client on any screen size, played with a controller and a keyboard) |
+| `tests` | `lune run tests/game.luau` (server and cheats), `lune run tests/pens.luau` (every animal act and a full pen), `lune run tests/ui.luau 844 332 touch` (client on any screen size, played with a controller and a keyboard) |
 
 Codes: `WINTER`, `KNOCKOUT`. Saving uses ProfileStore (Apache 2.0, in `vendor`).

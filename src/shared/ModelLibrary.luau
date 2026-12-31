@@ -10,13 +10,18 @@ export type Options = { scale: number?, welded: boolean?, mutation: number?, fit
 type Box = { name: string, size: Vector3, at: Vector3 }
 
 local ModelLibrary = {}
-local FACE = { eye = true, pupil = true, shine = true, dark = true, nose = true, tooth = true, cheek = true }
+local FACE = { eye = true, pupil = true, shine = true, dark = true, nose = true, tooth = true, cheek = true, iris = true, lid = true }
 local RAINBOW = { M = 0, H = 0.12, FL = 0.55, FR = 0.62, BL = 0.72, BR = 0.8, T = 0.35, WL = 0.45, WR = 0.45 }
 local boxes: { [string]: { Box } } = {}
 local extents: { [string]: { Vector3 } } = {}
 
 function ModelLibrary.has(id: string): boolean
 	return (Shapes[id] or Voxels[id]) ~= nil
+end
+
+-- How it gets around: quad, biped, bird, serpent, bug, fins or floaty.
+function ModelLibrary.move(id: string): string
+	return if Shapes[id] then Shapes[id].move else "quad"
 end
 
 -- Moving parts of a model and the point each one turns around.
@@ -104,12 +109,12 @@ function ModelLibrary.build(id: string, options: Options?): Model
 	end
 
 	local mutation = if o.mutation and o.mutation > 1 then Config.Mutations[o.mutation] else nil
-	-- A mutation recolours the body. Faces keep their own colours, and anything that glowed takes the mutation's glow.
+	-- A mutation recolours the body. Faces keep their own colours, and runes and gems keep most of theirs so they stand out.
 	local function repaint(part: BasePart, role: string, glow: boolean, tag: string)
 		if not mutation or role == "face" or role == "ink" then
 			return
 		end
-		part.Color = if glow then mutation.glow elseif role == "accent" then mutation.color:Lerp(mutation.glow, 0.42) else mutation.color
+		part.Color = if glow then (ModelLibrary.look(id, role)):Lerp(mutation.glow, 0.3) elseif role == "accent" then mutation.color:Lerp(mutation.glow, 0.42) else mutation.color
 		if mutation.name == "Rainbow" and not glow then
 			part.Color = Color3.fromHSV(((RAINBOW[tag] or 0) + (if role == "accent" then 0.14 else 0)) % 1, 0.75, 1)
 		end
