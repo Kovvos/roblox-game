@@ -1,9 +1,8 @@
 name: Check and publish
 
+# Publishing on push is off: Box an Animal (branch box-an-animal) now uses this experience.
+# Running this by hand on main would replace it with Dig for an Egg.
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 permissions:
