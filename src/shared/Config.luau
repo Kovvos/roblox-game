@@ -126,7 +126,7 @@ Config.Passes = {
 	{ key = "triple", name = "Triple Punch", price = 399, blurb = "Catch 3 animals with one punch", icon = "triple", color = rgb(255, 130, 40) },
 	{ key = "auto", name = "Auto Box", price = 149, blurb = "Aims and punches for you", icon = "auto", color = rgb(60, 200, 120) },
 	{ key = "pen", name = "Bigger Pen", price = 149, blurb = "4 more spots in your pen", icon = "paw", color = rgb(255, 120, 170) },
-	{ key = "vip", name = "VIP", price = 249, blurb = "+25% cash, gold name and chat tag", icon = "crown", color = rgb(255, 190, 30) },
+	{ key = "vip", name = "VIP Boxer", price = 249, blurb = "+25% cash, gold name and chat tag", icon = "crown", color = rgb(255, 190, 30) },
 } :: { { key: string, name: string, price: number, blurb: string, icon: string, color: Color3 } }
 Config.Products = {
 	{ key = "frostpack", name = "Frost Pack", price = 29, blurb = "Big Frosted Frost Fox, cash, power and 3 Lucky Punches", section = "Starter" },
