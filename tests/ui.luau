@@ -167,6 +167,19 @@ fail("start")
 fs.writeDir("build")
 rig.workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(-18, 17, 66), roblox.Vector3.new(-130, 22, 50))
 shot("hud", true)
+do -- what somebody sees the first time they join
+	local d = a.data
+	local keep = { cash = d.cash, power = d.power, crystals = d.crystals, gloves = d.gloves, lucky = d.lucky, passes = d.passes, stats = d.stats, boosts = d.boosts }
+	d.cash, d.power, d.crystals, d.gloves, d.lucky, d.passes, d.stats, d.boosts = 0, 0, 0, 1, 0, {}, { punches = 0, rarest = 0, raids = 0 }, {}
+	a.dirty = true
+	rig.step(1)
+	shot("fresh")
+	for key, value in keep do
+		d[key] = value
+	end
+	a.dirty = true
+	rig.step(1)
+end
 local Panels = rig.require(rig.client.UI.Panels)
 for _, name in { "Shop", "Index", "Animals", "Gloves", "Potions", "Rebirth", "Rewards", "Settings", "Odds" } do
 	Panels.made[name].open()
@@ -213,6 +226,10 @@ assert(got, "auto box never punched")
 canvas.Aim.Options.Auto.Activated:Fire()
 rig.step(12)
 fail("quick cinematic")
+assert(canvas.Hud.Visible, "a catch should end at home")
+canvas.Hud.Actions.Box.Activated:Fire()
+rig.step(4)
+assert(a.wild and next(a.wild), "the BOX! button did not reach the lane")
 -- One staged catch so every branch of the full cinematic plays.
 local remotes = rig.game:GetService("ReplicatedStorage").Remotes
 local wildId
@@ -229,8 +246,9 @@ end
 Input.InputBegan:Fire({ UserInputType = E.UserInputType.MouseButton1, KeyCode = E.KeyCode.A }, false)
 rig.step(1)
 fail("cinematic end")
-canvas.Aim.Options.Exit.Activated:Fire()
-rig.step(1)
+rig.step(6)
+assert(not me:GetAttribute("Boxing"), "a catch should end at home")
+shot("home", true)
 fail("exit")
 assert(canvas.Hud.Visible, "HUD did not come back")
 -- Every message once, so a typo in a rare one can't hide.
@@ -302,7 +320,7 @@ for _, device in { "gamepad", "keyboard" } do
 	rig.moveTo(me, roblox.Vector3.new(0, 4, 100))
 	rig.step(1)
 	assert(Control.context() == "hub", Control.context())
-	for name, codes in { Shop = { K.ButtonY, K.B }, Index = { K.DPadLeft, K.N }, Gloves = { K.DPadRight, K.G }, Rebirth = { K.DPadDown, K.R }, Animals = { K.ButtonR1, K.F }, Rewards = { K.DPadUp, K.H }, Potions = { K.ButtonL1, K.P }, Settings = { K.ButtonSelect, K.K }, Odds = { K.ButtonL2, K.L } } do
+	for name, codes in { Shop = { K.ButtonY, K.B }, Index = { K.DPadLeft, K.N }, Gloves = { K.DPadRight, K.G }, Rebirth = { K.DPadDown, K.R }, Animals = { K.ButtonR1, K.F }, Rewards = { K.DPadUp, K.H }, Potions = { K.ButtonL1, K.P }, Settings = { K.ButtonSelect, K.K }, Odds = { K.ButtonR3, K.L } } do
 		press(codes[if device == "gamepad" then 1 else 2])
 		assert(made[name].visible, `{device}: {name} did not open`)
 		if device == "gamepad" then
@@ -353,14 +371,25 @@ for _, device in { "gamepad", "keyboard" } do
 	push(K.Thumbstick2, 0, 0)
 	for _ = 1, 60 do
 		press(if device == "gamepad" then K.ButtonA else K.Space)
-		if Control.context() == "lane" then
+		if Control.context() == "hub" then
 			break
 		end
 	end
-	assert(Control.context() == "lane", "stuck in the cinematic")
+	assert(Control.context() == "hub", "a catch should end at home")
+	local gap = me.Character:GetPivot().Position - pen:GetAttribute("Origin").Position
+	assert(gap.Magnitude < 90, `not back at the pen: {gap}`)
+	rig.step(1)
+	press(if device == "gamepad" then K.ButtonR2 else K.Z)
+	rig.step(4)
+	assert(Control.context() == "lane" and next(a.wild), "the BOX! button did not reach the lane")
 	press(if device == "gamepad" then K.ButtonB else K.Q)
 	rig.step(0.5)
 	assert(Control.context() == "hub" and not Lane.active, "could not leave the lane")
+	press(if device == "gamepad" then K.ButtonL2 else K.C)
+	rig.step(1)
+	assert(Control.context() == "train", "the TRAIN button did not reach the bag")
+	press(if device == "gamepad" then K.ButtonB else K.Q)
+	rig.step(1)
 end
 assert(rig.motors > 0, "controller never rumbled")
 fail("devices")

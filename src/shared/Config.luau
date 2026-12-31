@@ -4,11 +4,11 @@ local rgb = Color3.fromRGB
 local Config = {}
 
 Config.GameName = "BOX AN ANIMAL"
-Config.MaxPlayers = 8
+Config.MaxPlayers = 4 -- the workflow sets this as the server size too
 
 -- The boxing lane runs from z = 0 toward -Z. The hub sits on the +Z side.
 Config.Lane = { HalfWidth = 55, ZoneLength = 150, WallHeight = 84 }
-Config.Hub = { HalfWidth = 184, Length = 392 }
+Config.Hub = { HalfWidth = 184, Length = 290 }
 Config.PenSize = { Width = 88, Depth = 84 }
 
 Config.Zones = {

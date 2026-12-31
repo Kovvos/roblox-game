@@ -58,7 +58,7 @@ function LeaderboardService.start(map)
 				local gui = map.Leaderboards:FindFirstChild(board.key, true).Board
 				for row = 1, 8 do
 					local entry = list[row]
-					gui[`Row{row}`].Text = if entry and entry.value > 0 then `{row}. {nameOf(entry.id)}   {board.show(entry.value)}` else `{row}.`
+					gui[`Row{row}`].Text = if entry and entry.value > 0 then `{row}. {nameOf(entry.id)}   {board.show(entry.value)}` elseif row == 1 then "1. Could be you!" else ""
 				end
 			end
 			task.wait(90)

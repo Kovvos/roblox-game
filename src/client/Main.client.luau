@@ -172,6 +172,7 @@ TextChatService.OnIncomingMessage = function(message)
 	return props
 end
 
+Hud.act.Train, Hud.act.Box = Train.go, Lane.go
 State.start()
 Music.start()
 World.start(open, Panels.made)

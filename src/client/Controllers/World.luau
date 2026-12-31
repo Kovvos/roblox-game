@@ -284,7 +284,7 @@ local function live(body, mates, now, dt)
 	local clock = (now + body.seed) * math.clamp(2.6 / body.k, 0.4, 1.2)
 	local pop = (now - body.born) / 0.6
 	if pop < 1 then
-		at *= cf(0, math.sin(math.max(0, pop) * math.pi) * 5 * body.k ^ 0.5, 0) * ang(0, pop * math.pi * 2, 0)
+		at *= cf(0, (1 - math.max(0, pop) ^ 2) * (24 + body.tall), 0) * ang(0, pop * math.pi * 2, 0) -- falls in from above
 	end
 	if body.act == "walk" then
 		Rig.walk(body.rig, at, body.phase, clock, if body.trot then 1.6 else 1, body.stride)
@@ -357,12 +357,12 @@ local function pens()
 				local id = owned[2]
 				local magic = MAGIC[string.sub(id, 1, 2)]
 				local body = {
-					rig = rig, at = at, anchor = anchor, gui = gui, tall = item.tall, k = item.k, seed = (string.byte(uid, -1) + string.byte(uid, -2) * 3) * 0.37, born = os.clock(), pen = pen, origin = origin,
+					rig = rig, at = at, anchor = anchor, gui = gui, tall = item.tall, k = item.k, seed = (string.byte(uid, -1) + string.byte(uid, -2) * 3) * 0.37, born = os.clock(), made = os.clock(), pen = pen, origin = origin,
 					x = item.at.X, z = item.at.Z, home = Vector2.new(item.at.X, item.at.Z), stride = 0, yaw = math.pi, phase = 0, since = 0, length = 0, reach = math.min(item.wide, item.long) * 0.4 + 0.5,
 					rare = Animals.ById[id].rarity >= 5 or owned[4] >= 4, glow = if owned[4] > 1 then Config.Mutations[owned[4]].glow else magic[2], motes = aura(rig, id, owned[4], item.tall),
 				}
 				if item.from then
-					body.x, body.z, body.yaw, body.born = item.from.x, item.from.z, item.from.yaw, 0
+					body.x, body.z, body.yaw, body.born, body.made = item.from.x, item.from.z, item.from.yaw, 0, item.from.made
 				end
 				shown[uid] = body
 				table.insert(bodies, body)
@@ -475,6 +475,25 @@ local function dress(who)
 		put()
 	end)
 	put()
+end
+
+-- Drops the animals caught since `since` into the player's own pen. Returns where the first one lands.
+function World.arrive(since: number)
+	local first = nil
+	for _, body in bodies do
+		if body.pen:GetAttribute("Owner") == player.UserId and body.made >= since then
+			body.born, body.made = os.clock() + 0.5, 0
+			first = first or body.at.Position + v(0, body.tall * 0.4, 0)
+			task.delay(1.1, function()
+				if body.rig.model.Parent then
+					puff(body, "NEW!", Color3.fromRGB(120, 255, 90))
+					Fx.ring(body.at * cf(0, 0.4, 0), body.glow, body.tall + 6, 0.8, nil, 1)
+					Sound.chime(4, 1.1)
+				end
+			end)
+		end
+	end
+	return first
 end
 
 local swings = {}

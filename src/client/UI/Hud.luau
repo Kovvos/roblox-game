@@ -9,7 +9,7 @@ local State = require(script.Parent.Parent.Controllers.State)
 local Sound = require(script.Parent.Parent.Controllers.Sound)
 local Input = require(script.Parent.Parent.Controllers.Input)
 local Kit = require(script.Parent.Kit)
-local Hud = {}
+local Hud = { act = {}, goalAct = nil } -- Main fills in act.Train and act.Box
 local make, C, rgb = Kit.make, Kit.Color, Color3.fromRGB
 local player = Players.LocalPlayer
 local K = Enum.KeyCode
@@ -68,11 +68,52 @@ function Hud.build(gui, open)
 	end, 15)
 	details.root.Name, details.root.Position, details.root.Parent = "Odds", UDim2.new(1, -90, 1, 5), luck
 
-	Hud.press(details.root, K.ButtonL2, K.L, open.Odds)
+	Hud.press(details.root, K.ButtonR3, K.L, open.Odds)
+
+	-- The two things you do in this game, always one tap away.
+	local actions = make("Frame", { Name = "Actions", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(440, 84), BackgroundTransparency = 1, Parent = root }, { Kit.list(16, true, Enum.HorizontalAlignment.Center) })
+	local function action(name, words, color, icon, order, pad, key)
+		local function go()
+			Hud.act[name]()
+		end
+		local button = Kit.button(words, color, UDim2.fromOffset(200, 80), go, 34, icon)
+		button.root.Name, button.root.LayoutOrder, button.root.Parent = name, order, actions
+		local glow = make("Frame", { Name = "Glow", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = button.root }, { Kit.corner(8) })
+		Hud.press(button.root, pad, key, go)
+		return make("UIStroke", { Name = "Pulse", ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.White, Thickness = 6, Transparency = 1, Parent = glow })
+	end
+	local pulses = { Train = action("Train", "TRAIN", C.Orange, "power", 1, K.ButtonL2, K.C), Box = action("Box", "BOX!", C.Red, "glove", 2, K.ButtonR2, K.Z) }
+
+	-- One goal at a time. Tapping it does it, or opens the right menu.
+	local goal = Kit.button("", rgb(40, 120, 240), UDim2.fromOffset(470, 50), function()
+		if Hud.goalAct then
+			Hud.goalAct()
+		end
+	end, 20)
+	goal.root.Name, goal.root.AnchorPoint, goal.root.Position, goal.root.Parent = "Goal", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 10), root
+	local function nextGoal(data)
+		local power, money = player:GetAttribute("Power") or 0, player:GetAttribute("Cash") or 0
+		local punches = data.stats.punches
+		local glove, zone = Config.Gloves[data.gloves + 1], Config.Zones[Rules.zones(power) + 1]
+		if punches < 1 then
+			return "Tap BOX! to catch your first animal", "Box"
+		elseif power < 40 then
+			return `Tap TRAIN to get stronger: {Format.number(power)} / 40 power`, "Train"
+		elseif punches < 3 then
+			return `Catch more animals: {punches} / 3`, "Box"
+		elseif money >= Rules.rebirthCost(data.rebirths) then
+			return "You can REBIRTH! Tap here", "Rebirth"
+		elseif glove and money >= glove.cost then
+			return `New gloves ready: {glove.name}. Tap here`, "Gloves"
+		elseif zone then
+			return `Train to unlock {zone.name}: {Format.number(power)} / {Format.number(zone.need)}`, "Train"
+		end
+		return "Catch the rarest animals of all", "Box"
+	end
 
 	-- Money
 	local stats = make("Frame", { Name = "Stats", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -10), Size = UDim2.fromOffset(420, 150), BackgroundTransparency = 1, Parent = root }, { Kit.list(4, false, Enum.HorizontalAlignment.Left), make("UIScale", {}) })
-	local _, crystals = statRow("crystal", rgb(200, 120, 255), 1, stats)
+	local crystalRow, crystals = statRow("crystal", rgb(200, 120, 255), 1, stats)
 	local cashRow, cash = statRow("cash", rgb(90, 255, 40), 2, stats)
 	local _, power = statRow("power", rgb(255, 176, 30), 3, stats)
 	local income = Kit.text("", 20, { Name = "Income", Italic = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 54, 0, 4), Size = UDim2.fromOffset(200, 24), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(150, 255, 110), Parent = cashRow }, 2.5)
@@ -89,7 +130,7 @@ function Hud.build(gui, open)
 	end
 
 	-- Next event
-	local event = make("Frame", { Name = "Event", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(460, 60), BackgroundTransparency = 1, Parent = root })
+	local event = make("Frame", { Name = "Event", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(460, 60), BackgroundTransparency = 1, Parent = root })
 	local eventName = Kit.text("", 24, { Size = UDim2.new(1, 0, 0, 30), Parent = event }, 3)
 	local eventTime = Kit.text("", 17, { Position = UDim2.fromOffset(0, 29), Size = UDim2.new(1, 0, 0, 22), Parent = event }, 2.5)
 
@@ -107,7 +148,7 @@ function Hud.build(gui, open)
 		boosts.Position = if compact then UDim2.new(1, -100, 0, 158) else UDim2.new(1, -14, 1, -190)
 	end)
 
-	toasts = make("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110), Size = UDim2.fromOffset(700, 130), BackgroundTransparency = 1, ZIndex = 20, Parent = gui }, { Kit.list(4) })
+	toasts = make("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -112), Size = UDim2.fromOffset(700, 130), BackgroundTransparency = 1, ZIndex = 20, Parent = gui }, { Kit.list(4) })
 	toasts.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	banner = make("Frame", { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -190), Size = UDim2.fromOffset(620, 136), BackgroundColor3 = C.White, ZIndex = 21, Parent = gui }, { Kit.corner(12), Kit.stroke(5), Kit.gradient(rgb(120, 220, 255), rgb(230, 130, 255), 0) })
 	Kit.studs(banner, 30, 0.85)
@@ -119,6 +160,13 @@ function Hud.build(gui, open)
 
 	State.onChange(function(data)
 		crystals.Text = Format.number(data.crystals)
+		-- New players start with a clean screen. The rest turns up when it's useful.
+		local known = data.stats.punches >= 3 or data.rebirths > 0
+		crystalRow.Visible = data.crystals > 0
+		luck.Visible = known
+		tiles.Index.root.Visible = known
+		tiles.Potions.root.Visible = data.crystals > 0
+		tiles.Rebirth.root.Visible = data.rebirths > 0 or data.gloves >= 4 or data.cash >= Rules.rebirthCost(0) * 0.1
 		tiles.Rewards.badge(if data.giftAt <= State.time() or data.daily.day < State.time() // 86400 then "!" else nil)
 		local nextGlove = Config.Gloves[data.gloves + 1]
 		tiles.Gloves.badge(if nextGlove and data.cash >= nextGlove.cost then "!" else nil)
@@ -147,8 +195,16 @@ function Hud.build(gui, open)
 					eventName.Text, eventName.TextColor3 = "FROST CAVERN OPEN", C.Cyan
 					eventTime.Text = `Walk into the portal  {Format.time((workspace:GetAttribute("RaidEnds") or now) - now)}`
 				else
-					eventName.Text = ""
-					eventTime.Text = `Next event {Format.time((workspace:GetAttribute("NextEvent") or now) - now)}`
+					eventName.Text, eventTime.Text = "", ""
+				end
+				local training = player:GetAttribute("Training") == true
+				local words, what = nextGoal(data)
+				goal.set(words)
+				goal.root.Visible, actions.Visible = not training, not training and not player:GetAttribute("Raiding")
+				event.Position = UDim2.new(0.5, 0, 0, if training then 6 else 64)
+				Hud.goalAct = Hud.act[what] or open[what]
+				for name, pulse in pulses do
+					Kit.tween(pulse, 0.24, { Transparency = if name == what and os.clock() % 1 < 0.5 then 0.1 else 1 })
 				end
 				for key, chip in chips do
 					local ends = (data.boosts[key] or 0) - State.time()

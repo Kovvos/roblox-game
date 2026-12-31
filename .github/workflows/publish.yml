@@ -84,6 +84,14 @@ jobs:
             echo "::error::Roblox refused the upload ($code). Check the key has universe:publish for this game."
             exit 1
           fi
+          # One pen each, so the server holds as many players as there are pens.
+          seats=$(grep -oP 'Config.MaxPlayers = \K[0-9]+' src/shared/Config.luau)
+          size=$(curl -sS -o size.json -w '%{http_code}' -X PATCH "https://apis.roblox.com/cloud/v2/universes/$UNIVERSE_ID/places/$PLACE_ID?updateMask=serverSize" \
+            -H "x-api-key: $API_KEY" -H "Content-Type: application/json" -d "{\"serverSize\": $seats}")
+          echo "Server size answered $size"
+          if [ "$size" -ge 300 ]; then
+            cat size.json; echo "::warning::Could not set the server size to $seats. Set it by hand on create.roblox.com."
+          fi
           operation=$(jq -r '.path // empty' reply.json)
           for _ in $(seq 1 40); do
             curl -sS "https://apis.roblox.com/assets/v1/$operation" -H "x-api-key: $API_KEY" -o status.json

@@ -29,21 +29,17 @@ end
 
 local function sign(plot, session)
 	local d = session and session.data
-	local slots, level = plot.slots.face.Gui, plot.level.face.Gui
+	local slots, level = plot.slots.gui, plot.level.gui
 	if not d then
-		plot.owner.Text, plot.income.Text = "EMPTY PEN", ""
-		for _, gui in { slots, level } do
-			gui.Title.Text, gui.Level.Text, gui.Cost.Text = "", "", ""
-		end
 		return
 	end
 	plot.owner.Text = string.upper(session.player.DisplayName) .. "'S PEN"
 	plot.owner.TextColor3 = if d.passes.vip then Color3.fromRGB(255, 206, 50) else Color3.new(1, 1, 1)
 	plot.income.Text = `{Format.cash(Rules.totalIncome(d, os.time()))}/s`
-	slots.Title.Text = "PEN SPOTS"
-	slots.Level.Text = if d.slots < Config.Pen.Max then `{Rules.slots(d)} > {Rules.slots(d) + 1}` else tostring(Rules.slots(d))
+	slots.Title.Text = "BIGGER PEN"
+	slots.Level.Text = if d.slots < Config.Pen.Max then `{Rules.slots(d)} > {Rules.slots(d) + 1} animals` else `{Rules.slots(d)} animals`
 	slots.Cost.Text = if d.slots < Config.Pen.Max then Format.cash(Rules.slotCost(d.slots)) else "MAX"
-	level.Title.Text = "PUNCHING BAG"
+	level.Title.Text = "BETTER BAG"
 	level.Level.Text = if d.bag < Config.Bag.MaxLevel then `Level {d.bag} > {d.bag + 1}` else `Level {d.bag}`
 	level.Cost.Text = if d.bag < Config.Bag.MaxLevel then Format.cash(Rules.bagCost(d.bag)) else "MAX"
 end
@@ -69,6 +65,7 @@ function PlotService.assign(session): boolean
 		if not plot.session then
 			plot.session = session
 			session.plot = plot
+			plot.folder.Parent = plot.map -- empty pens stay out of sight
 			plot.pen:SetAttribute("Owner", session.player.UserId)
 			session.player:SetAttribute("Plot", plot.index)
 			PlotService.refresh(session)
@@ -84,7 +81,7 @@ function PlotService.release(session)
 		plot.session, session.plot = nil, nil
 		plot.pen:SetAttribute("Owner", nil)
 		plot.pen:SetAttribute("Pen", "[]")
-		sign(plot, nil)
+		plot.folder.Parent = nil
 	end
 end
 

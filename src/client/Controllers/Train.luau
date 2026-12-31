@@ -80,6 +80,16 @@ function Train.swing()
 	arm = 1 - arm
 end
 
+-- The TRAIN button: takes you to your own bag from anywhere.
+function Train.go()
+	local pens = ReplicatedStorage:FindFirstChild("Pens")
+	local pen = pens and pens:FindFirstChild(tostring(player:GetAttribute("Plot")))
+	if pen and player.Character and not Lane.active and not player:GetAttribute("Raiding") then
+		Kit.closeAll()
+		player.Character:PivotTo(pen:GetAttribute("Origin").Rotation + pen:GetAttribute("Train") + Vector3.new(0, 4, 0))
+	end
+end
+
 function Train.leave()
 	if Train.active then
 		Net.fire("Train", false)

@@ -2,6 +2,7 @@
 -- Aiming down the boxing lane: drag to look, slide to move forward, press BOX.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -32,6 +33,7 @@ local yaw, pitch, forward, wantForward = 0, -0.12, 0, 0
 local aiming, playing, waiting, auto, lucky, triple = false, false, 0, false, false, false
 local target, wall, eyeX = nil, nil, 0
 local dragging, sliding = nil, nil
+local entered = 0
 
 local function motion(one, now)
 	local s = one.seed
@@ -95,17 +97,36 @@ local function exit()
 	end
 	Net.fire("Lane", false)
 	freeze(false)
-	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if root then
-		player.Character:PivotTo(cf(root.Position.X, 4, 25) * ang(0, math.pi, 0))
-	end
 	ui.Visible = false
 	Hud.show(true)
 	workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
 	workspace.CurrentCamera.FieldOfView = 70
 	World.busy, Lane.active = false, false
+	Lane.home()
 end
 Lane.exit = exit
+
+-- Stands you in front of your own pen, looking in at your animals.
+function Lane.home()
+	local pens = ReplicatedStorage:FindFirstChild("Pens")
+	local pen = pens and pens:FindFirstChild(tostring(player:GetAttribute("Plot")))
+	if not pen or not player.Character then
+		return
+	end
+	local at = pen:GetAttribute("Origin") * cf(0, 4, -Config.PenSize.Depth / 2 - 26) * ang(0, math.pi, 0)
+	player.Character:PivotTo(at)
+	local look = World.arrive(entered) or (at * cf(0, 6, -40)).Position
+	workspace.CurrentCamera.CFrame = CFrame.lookAt((at * cf(0, 13, 20)).Position, look)
+end
+
+-- The BOX! button: takes you to the start line from anywhere.
+function Lane.go()
+	if Lane.active or not player.Character or player:GetAttribute("Raiding") then
+		return
+	end
+	Kit.closeAll()
+	player.Character:PivotTo(cf(math.random(-14, 14), 4, 8))
+end
 
 local function resume()
 	aiming, playing = true, false
@@ -120,10 +141,32 @@ local function enter()
 	local root = player.Character.HumanoidRootPart
 	eyeX = math.clamp(root.Position.X, -34, 34)
 	yaw, pitch, forward, wantForward = 0, -0.1, 0, 0
+	entered = os.clock()
 	Net.fire("Lane", true)
 	Cinematic.intro()
+	for _ = 1, 4 do -- the server may not have seen us arrive yet
+		if next(wild) or not Lane.active then
+			break
+		end
+		Net.fire("Lane", true)
+		task.wait(0.5)
+	end
 	if Lane.active then
 		drawWall()
+		-- Starts out looking at the nearest animal.
+		local near = nil
+		for _, one in wild do
+			if not near or one.z > near.z then
+				near = one
+			end
+		end
+		if near then
+			forward = math.clamp(-near.z - 46, 0, math.max(0, reach - 34))
+			wantForward = forward
+			local eye = v(eyeX * (1 - math.min(1, forward / 60)), 12, 14 - forward)
+			local rx, ry = CFrame.lookAt(eye, motion(near, os.clock()).Position + v(0, 4, 0)):ToOrientation()
+			yaw, pitch = ry, rx
+		end
 		resume()
 	end
 end
@@ -144,7 +187,7 @@ local function punch()
 end
 
 local function pickTarget(camera)
-	local best, score = nil, camera.ViewportSize.Y * (if Input.mode == "keyboard" then 0.13 else 0.17)
+	local best, score = nil, camera.ViewportSize.Y * (if Input.mode == "keyboard" then 0.14 else 0.22)
 	local mid = camera.ViewportSize / 2
 	for _, one in wild do
 		if one.rig and one.rig.model.Parent then
@@ -241,6 +284,8 @@ local function step(dt)
 			Sound.play("click", 1.8, 0.2)
 		end
 	end
+	hint.Text = if target then "PRESS BOX!" elseif Input.mode == "gamepad" then "AIM AT AN ANIMAL" else "DRAG TO AIM AT AN ANIMAL"
+	hint.TextColor3 = if target then C.Gold else C.White
 	tagLabel.Visible, tagSmall.Visible = target ~= nil, target ~= nil
 	if target then
 		local animal = Animals.ById[target.a]
@@ -294,7 +339,6 @@ function Lane.build(gui)
 	local function toggleLucky()
 		if State.data.lucky < 1 then
 			lucky = false
-			Hud.toast("Get Lucky Punches from daily rewards, crystals or the shop", "info")
 		else
 			lucky = not lucky
 		end
@@ -303,23 +347,19 @@ function Lane.build(gui)
 	local function toggleTriple()
 		if State.data.passes.triple then
 			triple = not triple
-		else
-			Lane.pass("triple")
 		end
 		Lane.refresh()
 	end
 	local function toggleAuto()
 		if State.data.passes.auto then
 			auto = not auto
-		else
-			Lane.pass("auto")
 		end
 		Lane.refresh()
 	end
 	luckyButton = Kit.button("", C.Purple, UDim2.fromOffset(206, 56), toggleLucky, 19, "lucky")
 	tripleButton = Kit.button("", C.Orange, UDim2.fromOffset(176, 56), toggleTriple, 19, "triple")
 	autoButton = Kit.button("", C.Red, UDim2.fromOffset(140, 56), toggleAuto, 19, "auto")
-	local leave = Kit.button("EXIT", C.Slate, UDim2.fromOffset(110, 56), exit, 20)
+	local leave = Kit.button("GO HOME", C.Slate, UDim2.fromOffset(150, 56), exit, 20)
 	for i, button in { luckyButton, tripleButton, autoButton, leave } do
 		button.root.Name = ({ "Lucky", "Triple", "Auto", "Exit" })[i]
 		button.root.LayoutOrder, button.root.Parent = i, row
@@ -392,6 +432,8 @@ function Lane.refresh()
 		lucky = lucky and data.lucky > 0
 		luckyButton.set(`LUCKY x{data.lucky}: {if lucky then "ON" else "OFF"}`, if lucky then C.Green else C.Purple)
 		tripleButton.set(`TRIPLE: {if triple then "ON" else "OFF"}`, if triple then C.Green else C.Orange)
+		-- Extras only show once you have them.
+		luckyButton.root.Visible, tripleButton.root.Visible, autoButton.root.Visible = data.lucky > 0, data.passes.triple == true, data.passes.auto == true
 		autoButton.set(if auto then "STOP" else "AUTO", if auto then C.Green else C.Red)
 	end
 end
@@ -435,10 +477,14 @@ function Lane.start()
 		end
 		one.rig.model:Destroy()
 		if Lane.active then
-			if not result.results[1].placed then
-				Hud.toast("Your pen is full. Open Animals to place your best ones.", "info")
+			if auto then
+				resume()
+			else
+				exit() -- home, to watch it land in the pen
 			end
-			resume()
+			if not result.results[1].placed then
+				Hud.toast("Your pen is full. Open Animals to swap it in.", "info")
+			end
 		end
 	end)
 	State.onChange(Lane.refresh)

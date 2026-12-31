@@ -20,19 +20,20 @@ Everything works on touch, controller, and keyboard and mouse. Controller icons 
 |---|---|---|
 | Shop, Index, Gloves, Rebirth | Y, D-pad left, right, down | B, N, G, R |
 | Animals, Rewards, Potions | RB, D-pad up, LB | F, H, P |
-| Settings, Odds | View, LT | K, L |
+| Settings, Odds | View, R3 | K, L |
 | Aim, move along the lane | Right stick, left stick | Drag, W and S |
 | Box, hit the bag | RT | Space or click the button |
-| Lucky, Triple, Auto, Exit | X, Y, LB, B | 1, 2, 3, Q |
+| Lucky, Triple, Auto, Go home | X, Y, LB, B | 1, 2, 3, Q |
 | Punch Frostmaw | RT | F or click |
 | Upgrade boards | X | E |
+| Go train, go box | LT, RT | C, Z |
 | Menus | A select, B close, right stick scrolls | Mouse, X closes |
 
 Buttons are set where they're used, with `Input.bind` and `Kit.hint`.
 
 ## Publish from GitHub
 
-1. On create.roblox.com, make a new empty experience. Set its server size to 8.
+1. On create.roblox.com, make a new empty experience. Its server size is set for you.
 2. Give your API key access to it: Universe Places (write), Assets (read and write), Game Passes and Developer Products (read and write).
 3. In this repo: Settings, Secrets and variables, Actions. The key goes in the secret `ROBLOX_API_KEY`. Add the variables `BOX_UNIVERSE_ID` and `BOX_PLACE_ID`.
 4. In Actions, open "Check and publish", press Run workflow and pick the branch `box-an-animal`. Every later push to that branch publishes too. Nothing runs until both variables are set. It tests the game, uploads pictures and new models, creates the passes and products, and publishes.
