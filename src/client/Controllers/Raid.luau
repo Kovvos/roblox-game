@@ -107,7 +107,6 @@ function Raid.start()
 			local open = workspace:GetAttribute("RaidOpen")
 			if open and not boss then
 				boss, falling = Rig.new("boss3", { fit = Vector3.new(48, 32, 48) }), nil
-				World.outline(boss.model)
 				boss.model.Parent = workspace
 			elseif not open and boss then
 				task.wait(5)

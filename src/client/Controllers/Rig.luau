@@ -44,7 +44,7 @@ function Rig.new(look, options)
 			low = min(low, rig.offsets[i].Y / scale)
 		end
 	end
-	rig.nod = if rig.joints.H and rig.joints.H.Y > 0 then math.clamp(low / (rig.joints.H.Y / scale) * 0.95, 0.05, 1) else 1
+	rig.nod = if rig.joints.H and rig.joints.H.Y > 0 then math.clamp(low / (rig.joints.H.Y / scale) * 0.88, 0.05, 1) else 1
 	return rig
 end
 

@@ -1,9 +1,9 @@
-"""Melts the sculpts in build/sculpts.json into low-poly animals with studs and black outlines.
+"""Melts the sculpts in build/sculpts.json into low-poly animals with studs and soft shading.
 
 Writes assets/models/ID.glb, src/shared/ModelBounds.luau (where each piece sits) and src/shared/Shapes.luau
 (the same sculpt as plain rounded parts, used until the meshes are uploaded).
 Usage: lune run tools/export.luau all && python3 tools/lowpoly.py [id ...]
-Pieces per moving part: solid (main colour), accent, face (never recoloured), any glowing colour, ink (outline).
+Pieces per moving part: solid (main colour), accent, face (never recoloured), any glowing colour.
 """
 import json, os, re, sys
 import numpy as np, trimesh, fast_simplification
@@ -11,7 +11,7 @@ from skimage import measure
 from PIL import Image, ImageDraw
 from voxelize import sdf, reach
 
-FACE = {'eye', 'pupil', 'shine', 'dark', 'nose', 'tooth', 'cheek', 'iris', 'lid'}
+FACE = {'eye', 'pupil', 'shine', 'dark', 'nose', 'tooth', 'cheek', 'iris', 'lid', 'tongue', 'whisker'}
 CELL, SPAN = 128, 4.0  # one swatch is 128 px and covers 4 units of model
 
 def role(g, glow): return g if glow else 'face' if g in FACE else 'solid' if g == 'body' else 'accent'
@@ -31,6 +31,13 @@ def melt(shapes, blend, h):
 def ball(s, sub):
     m = trimesh.creation.icosphere(sub, .5); c = np.array(s['m']); return trimesh.Trimesh((m.vertices * s['s']) @ c[3:].reshape(3, 3).T + c[:3], m.faces)
 
+def smooth(m):
+    """Soft normals, so the animals look rounded instead of crumpled. Averaged twice to hide the triangles."""
+    n = np.array(m.vertex_normals); e = m.edges_unique
+    for _ in range(2):
+        a = n.copy(); np.add.at(a, e[:, 0], n[e[:, 1]] * .5); np.add.at(a, e[:, 1], n[e[:, 0]] * .5); n = a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
+    return n
+
 def shade(c, k): return tuple(int(np.clip(x * 255 * k + (10 if k < 1 else 0) * (i == 2), 0, 255)) for i, x in enumerate(c))
 
 def sheet(colors):
@@ -38,7 +45,7 @@ def sheet(colors):
     for i, (c, plain) in enumerate(colors):
         x0, y0 = i % 8 * CELL, i // 8 * CELL; d.rectangle((x0, y0, x0 + CELL, y0 + CELL), fill=c)
         if plain: continue
-        li, dk = tuple(min(255, int(v + (255 - v) * .20)) for v in c), tuple(int(v * .76) for v in c); q = CELL // 8
+        li, dk = tuple(min(255, int(v + (255 - v) * .06)) for v in c), tuple(int(v * .94) for v in c); q = CELL // 8
         for a in range(8):
             for b in range(8):
                 x, y = x0 + a * q + 4, y0 + b * q + 4; d.line((x, y + 8, x, y, x + 8, y), fill=li, width=2); d.line((x + 8, y, x + 8, y + 8, x, y + 8), fill=dk, width=2)
@@ -48,7 +55,7 @@ def build(item):
     allr = [reach(s) for s in item['shapes']]; big = (np.max([r[1] for r in allr], 0) - np.min([r[0] for r in allr], 0)).max(); boss = item['kind'] == 'boss'
     parts = {}
     for s in item['shapes']: parts.setdefault((s['t'], s['g']), []).append(s)
-    colors, pieces, hulls = [], {}, {}
+    colors, pieces = [], {}
     def swatch(c, plain):
         if (c, plain) not in colors: colors.append((c, plain))
         return colors.index((c, plain))
@@ -59,23 +66,15 @@ def build(item):
             size = (np.max([reach(s)[1] for s in shapes], 0) - np.min([reach(s)[0] for s in shapes], 0)).max(); thin = min(min(s['s'][:2]) for s in shapes)
             h = max(min(size / 40, max(thin, .04) / 2.2), size / 110); m = melt(shapes, (.22 if g == 'body' else .10) * min(1, big / 5), h)
             if m is None or len(m.faces) < 8: m = trimesh.util.concatenate([ball(s, 1) for s in shapes if s['k'] == 'ball'] or [trimesh.creation.icosphere(1, .05)])
-            m.merge_vertices(); goal = int(np.clip(m.area * (26 if g == 'body' else 34) * (6 / big) ** 1.2, 60, 1500 if boss else 900))
+            m.merge_vertices(); goal = int(np.clip(m.area * (44 if g == 'body' else 46) * (6 / big) ** 1.2, 80, 2400 if boss else 1500))
             if len(m.faces) > goal: v, f = fast_simplification.simplify(m.vertices.astype(np.float32), m.faces.astype(np.int32), target_count=goal, agg=4); m = trimesh.Trimesh(v, f, process=True)
         base = look['c']
-        if not (g in ('shine', 'pupil', 'dark')): hulls.setdefault(t, []).append(m) if g != 'eye' or True else None
         V, F, N = m.vertices, m.faces, m.face_normals
-        plain = r == 'face'; tone = np.where(N[:, 1] < -.45, 0, np.where(N[:, 1] > .72, 2, 1)); ids = [swatch(shade(base, k), plain) for k in ((.80, 1, 1.0) if plain else (.74, 1, 1.09))]
-        pieces.setdefault((t, r), []).append((V[F], N, np.array(ids)[tone], look['glow'], base))
-    # Outline: every part again, a little fatter and inside out, so only the rim shows.
-    thick = .036 * (big / 5) ** .8
-    for t, ms in hulls.items():
-        tri = []
-        for m in ms:
-            w = trimesh.Trimesh(m.vertices, m.faces, process=True); w.merge_vertices(); tri.append((w.vertices + w.vertex_normals * thick)[w.faces[:, ::-1]])
-        tri = np.concatenate(tri); pieces[(t, 'ink')] = [(tri, None, None, True, (.03, .025, .05))]
+        plain = r == 'face'; tone = np.where(N[:, 1] < -.45, 0, np.where(N[:, 1] > .72, 2, 1)); ids = [swatch(shade(base, k), plain) for k in ((1, 1, 1) if plain else (.86, 1, 1.05))]
+        pieces.setdefault((t, r), []).append((V[F], N, np.array(ids)[tone], look['glow'], base, smooth(m)[F]))
     img = sheet(colors); rows = img.height // CELL; scene, bounds, tris = trimesh.Scene(), {}, 0
     for (t, r), chunks in pieces.items():
-        T = np.concatenate([c[0] for c in chunks]); name = f"{t or 'M'}_{r}"; V = T.reshape(-1, 3); F = np.arange(len(V)).reshape(-1, 3); m = trimesh.Trimesh(V, F, process=False)
+        T = np.concatenate([c[0] for c in chunks]); name = f"{t or 'M'}_{r}"; V = T.reshape(-1, 3); F = np.arange(len(V)).reshape(-1, 3); m = trimesh.Trimesh(V, F, vertex_normals=np.concatenate([c[5] for c in chunks]).reshape(-1, 3), process=False)
         if r in ('solid', 'accent', 'face'):
             N = np.concatenate([c[1] for c in chunks]); I = np.concatenate([c[2] for c in chunks]); ax = np.abs(N).argmax(1); uv = np.empty((len(T), 3, 2))
             for a, (p, q) in enumerate(((2, 1), (0, 2), (0, 1))): k = ax == a; uv[k] = T[k][:, :, [p, q]]
@@ -83,7 +82,7 @@ def build(item):
             uv = np.stack([(I[:, None] % 8 + uv[..., 0]) / 8, 1 - (I[:, None] // 8 + 1 - uv[..., 1]) / rows], -1)
             look = dict(name='palette', baseColorTexture=img, baseColorFactor=[1.0] * 4); vis = uv.reshape(-1, 2)
         else: vis, look = None, dict(name=name, baseColorFactor=[*chunks[0][4], 1.0])
-        m.visual = trimesh.visual.TextureVisuals(uv=vis, material=trimesh.visual.material.PBRMaterial(roughnessFactor=.75, metallicFactor=0, **look)); _ = m.vertex_normals
+        m.visual = trimesh.visual.TextureVisuals(uv=vis, material=trimesh.visual.material.PBRMaterial(roughnessFactor=.75, metallicFactor=0, **look))
         scene.add_geometry(m, node_name=name, geom_name=name); bounds[name] = [*((V.min(0) + V.max(0)) / 2), *(V.max(0) - V.min(0))]; tris += len(F)
     return scene, bounds, tris
 

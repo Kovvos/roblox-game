@@ -2,7 +2,7 @@
 
 A Roblox game: train at your punching bag, step up to the line, and launch a rocket glove at wild animals. Each one gets punched into a gift box that grows while your luck rolls, then joins your pen and earns cash.
 
-- 55 mythical animals in 6 zones, 6 sizes, 6 mutations. Each zone has its own magic, and rarer animals carry more: runes, armour, crowns, light rings, circling shards
+- 55 mythical animals in 6 zones, 6 sizes, 6 mutations, with about 20 kinds of face. Each zone has its own magic, and rarer animals carry more: runes, armour, crowns, light rings, circling shards
 - Living pens: animals stroll, sit, nap, sniff, shake, leap, fly, roar, stomp and greet their owner
 - 12 gloves, punching bag levels, pen spots, rebirths, index, daily rewards, codes
 - Winter shop: 8 game passes, 14 products, Snowglobe Crates with odds shown

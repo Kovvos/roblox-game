@@ -78,12 +78,10 @@ local function arrange(list, shrink)
 end
 World.arrange = arrange
 
-function World.outline(model, color: Color3?)
-	if not color and model:GetAttribute("Inked") then
-		return Instance.new("Folder") -- its outline is part of the mesh
-	end
+-- Only for showing what you are aiming at. Animals have no outline otherwise.
+function World.outline(model, color: Color3)
 	local h = Instance.new("Highlight")
-	h.FillTransparency, h.OutlineColor, h.DepthMode = 1, color or Color3.new(0, 0, 0), Enum.HighlightDepthMode.Occluded
+	h.FillTransparency, h.OutlineColor, h.DepthMode = 1, color, Enum.HighlightDepthMode.Occluded
 	h.Parent = model
 	return h
 end
@@ -374,7 +372,7 @@ local function pens()
 	for _, pen in folder:GetChildren() do
 		task.spawn(watch, pen)
 	end
-	-- Only the nearest animals move or get an outline, so big servers stay smooth on phones.
+	-- Only the nearest animals move, so big servers stay smooth on phones.
 	local lively = {}
 	task.spawn(function()
 		while true do
@@ -392,12 +390,6 @@ local function pens()
 				end
 				if body.motes then
 					body.motes.Enabled = near and not State.setting("fast")
-				end
-				if near and not body.line then
-					body.line = World.outline(body.rig.model)
-				elseif not near and body.line then
-					body.line:Destroy()
-					body.line = nil
 				end
 			end
 			task.wait(0.6)

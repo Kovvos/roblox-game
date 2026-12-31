@@ -10,7 +10,7 @@ export type Options = { scale: number?, welded: boolean?, mutation: number?, fit
 type Box = { name: string, size: Vector3, at: Vector3 }
 
 local ModelLibrary = {}
-local FACE = { eye = true, pupil = true, shine = true, dark = true, nose = true, tooth = true, cheek = true, iris = true, lid = true }
+local FACE = { eye = true, pupil = true, shine = true, dark = true, nose = true, tooth = true, cheek = true, iris = true, lid = true, tongue = true, whisker = true }
 local RAINBOW = { M = 0, H = 0.12, FL = 0.55, FR = 0.62, BL = 0.72, BR = 0.8, T = 0.35, WL = 0.45, WR = 0.45 }
 local boxes: { [string]: { Box } } = {}
 local extents: { [string]: { Vector3 } } = {}
@@ -111,7 +111,7 @@ function ModelLibrary.build(id: string, options: Options?): Model
 	local mutation = if o.mutation and o.mutation > 1 then Config.Mutations[o.mutation] else nil
 	-- A mutation recolours the body. Faces keep their own colours, and runes and gems keep most of theirs so they stand out.
 	local function repaint(part: BasePart, role: string, glow: boolean, tag: string)
-		if not mutation or role == "face" or role == "ink" then
+		if not mutation or role == "face" then
 			return
 		end
 		part.Color = if glow then (ModelLibrary.look(id, role)):Lerp(mutation.glow, 0.3) elseif role == "accent" then mutation.color:Lerp(mutation.glow, 0.42) else mutation.color
@@ -130,7 +130,7 @@ function ModelLibrary.build(id: string, options: Options?): Model
 			part.CFrame = CFrame.new(source.Position * scale) * source.CFrame.Rotation
 			keep(part, source.Name)
 			local tag, role = ModelLibrary.split(source.Name)
-			if mutation and role ~= "face" and role ~= "ink" then
+			if mutation and role ~= "face" then
 				part.TextureID = ""
 				repaint(part, role, role ~= "solid" and role ~= "accent", tag)
 			end
@@ -187,8 +187,6 @@ function ModelLibrary.build(id: string, options: Options?): Model
 			keep(part, box.name)
 		end
 	end
-	-- Uploaded meshes have their outline built in.
-	model:SetAttribute("Inked", template ~= nil and Shapes[id] ~= nil)
 	model:SetAttribute("Scale", scale)
 	model:SetAttribute("Look", id)
 	model:SetAttribute("Mutation", if mutation then o.mutation else nil)

@@ -295,7 +295,6 @@ local function makeBox(color, ribbon)
 		add("Ribbon", v(1.3, 1.1, 1.3), v(s * 3.1, 9.8, 0), ribbon, true)
 	end
 	model.PrimaryPart.PivotOffset = model.PrimaryPart.CFrame:Inverse()
-	World.outline(model)
 	model.Parent = workspace
 	return model
 end
@@ -360,7 +359,6 @@ function Cinematic.play(result, target, quick: boolean?)
 
 	-- 2. The rocket glove flies down the lane while the reels spin.
 	local glove = Gloves.build(State.data.glove, 2.1)
-	World.outline(glove)
 	glove.Parent = workspace
 	table.insert(trash, glove)
 	local spin = reels(result)
@@ -534,7 +532,6 @@ function Cinematic.play(result, target, quick: boolean?)
 	Fx.confetti(center + v(0, 3, 0), 26 + tier * 9)
 	Fx.burst(center, { rare.color, C.White, C.Gold }, 20 + tier * 4, 34, 1.4)
 	local star = Rig.new(best.a, { scale = Rules.scale(best.a, best.s, 58, (ModelLibrary.bounds(best.a))), mutation = best.m })
-	World.outline(star.model)
 	star.model.Parent = workspace
 	local _, extent = star.model:GetBoundingBox()
 	local tall = math.max(extent.Y, extent.X * 0.75, extent.Z * 0.55)
