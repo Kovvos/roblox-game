@@ -41,7 +41,7 @@ function LeaderboardService.start(map)
 				end)
 				if not RunService:IsStudio() then
 					local ok, result = pcall(function()
-						local store = DataStoreService:GetOrderedDataStore(`Top_{board.key}_v1`)
+						local store = DataStoreService:GetOrderedDataStore(`BoxTop_{board.key}_v1`)
 						for _, entry in list do
 							if entry.value > 0 and entry.id > 0 then
 								store:SetAsync(tostring(entry.id), entry.value)
