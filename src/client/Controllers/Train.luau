@@ -1,6 +1,5 @@
 --!nonstrict
--- Punching your own bag: step into the ring, tap to swing, watch the power bar fill.
-local GuiService = game:GetService("GuiService")
+-- Punching your own bag: walk into the ring to start, tap your glove to hit faster, walk out to stop.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,7 +9,6 @@ local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Net = require(Shared.Net)
 local Rules = require(Shared.Rules)
-local StoreIds = require(Shared.StoreIds)
 local Hud = require(script.Parent.Parent.UI.Hud)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local Fx = require(script.Parent.Fx)
@@ -22,42 +20,23 @@ local World = require(script.Parent.World)
 local Train = { active = false }
 local make, C, rgb = Kit.make, Kit.Color, Color3.fromRGB
 local player = Players.LocalPlayer
-local ui, fill, label, nextLabel, gain
+local ui, fill, nextLabel, gain
 local arm, punchAt = 0, -10
 
 function Train.build(gui)
 	ui = make("Frame", { Name = "Train", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
-	local top = make("Frame", { Name = "Top", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(460, 100), BackgroundTransparency = 1, Parent = ui })
-	label = Kit.text("", 31, { Italic = true, TextColor3 = rgb(255, 176, 30), Parent = top }, 4)
-	nextLabel = Kit.text("", 19, { Italic = true, Position = UDim2.fromOffset(0, 38), Parent = top }, 3)
+	-- No buttons: walk in to start, walk out to stop. Just a slim bar towards the next zone, over your glove.
+	local base = make("Frame", { Name = "Progress", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -186), Size = UDim2.fromOffset(340, 46), BackgroundTransparency = 1, Parent = ui })
+	Kit.onLayout(function(compact)
+		base.Position = UDim2.new(0.5, 0, 1, if compact then -148 else -186)
+	end)
+	nextLabel = Kit.text("", 18, { Italic = true, Size = UDim2.new(1, 0, 0, 22), Parent = base }, 3)
 	local bar
-	bar, fill = Kit.bar(UDim2.new(1, 0, 0, 26), C.Red)
-	bar.Position, bar.Parent = UDim2.fromOffset(0, 66), top
-	gain = Kit.text("", 17, { Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = bar })
-	local stop = Kit.button("STOP", C.Red, UDim2.fromOffset(112, 46), function()
-		Train.leave()
-	end, 20)
-	stop.root.Name, stop.root.AnchorPoint, stop.root.Position, stop.root.Parent = "Stop", Vector2.new(0, 0), UDim2.fromOffset(0, 102), top
-	local double = Kit.button("x2 POWER", C.Orange, UDim2.fromOffset(170, 46), function()
-		Lane.pass("power2")
-	end, 21, "power")
-	double.root.Name, double.root.AnchorPoint, double.root.Position, double.root.Parent = "Double", Vector2.new(1, 0), UDim2.new(1, 0, 0, 102), top
-	local K = Enum.KeyCode
-	Input.bind("train", K.ButtonR2, K.Space, function()
+	bar, fill = Kit.bar(UDim2.new(1, 0, 0, 20), C.Red)
+	bar.Position, bar.Parent = UDim2.fromOffset(0, 25), base
+	gain = Kit.text("", 14, { Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = bar })
+	Input.bind("train", Enum.KeyCode.ButtonR2, Enum.KeyCode.Z, function()
 		Train.swing()
-	end)
-	Input.bind("train", K.ButtonB, K.Q, function()
-		Train.leave()
-	end)
-	Input.bind("train", K.ButtonY, K.T, function()
-		if double.root.Visible then
-			Lane.pass("power2")
-		end
-	end)
-	Kit.hint(stop.root, "train", K.ButtonB)
-	Kit.hint(double.root, "train", K.ButtonY)
-	State.onChange(function(data)
-		double.root.Visible = not data.passes.power2
 	end)
 end
 
@@ -76,24 +55,13 @@ function Train.swing()
 	end
 end
 
--- The TRAIN button: takes you to your own bag from anywhere.
+-- Takes you to your own bag from anywhere.
 function Train.go()
 	local pens = ReplicatedStorage:FindFirstChild("Pens")
 	local pen = pens and pens:FindFirstChild(tostring(player:GetAttribute("Plot")))
 	if pen and player.Character and not Lane.active and not player:GetAttribute("Raiding") then
 		Kit.closeAll()
 		player.Character:PivotTo(pen:GetAttribute("Origin").Rotation + pen:GetAttribute("Train") + Vector3.new(0, 4, 0))
-	end
-end
-
-function Train.leave()
-	if Train.active then
-		Net.fire("Train", false)
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		local pen = ReplicatedStorage.Pens:FindFirstChild(tostring(player:GetAttribute("Plot")))
-		if root and pen then
-			player.Character:PivotTo(pen:GetAttribute("Origin").Rotation + pen:GetAttribute("Train") + pen:GetAttribute("Origin").LookVector * 12 + Vector3.new(0, 4, 0))
-		end
 	end
 end
 
@@ -142,7 +110,7 @@ function Train.start()
 		end
 	end)
 	task.spawn(function()
-		local armed = true
+		local asked = 0
 		while true do
 			task.wait(0.1)
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -151,31 +119,32 @@ function Train.start()
 			if not root or not pen or not State.data then
 				continue
 			end
+			-- Standing in the ring is training. Walking out of it stops.
 			local spot = pen:GetAttribute("Train")
 			local gap = (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(spot.X, 0, spot.Z)).Magnitude
-			if gap < 6.6 and armed and not Lane.active and not Kit.anyOpen() then
-				armed = false
-				Net.fire("Train", true)
-				local face = (pen:GetAttribute("Origin").Rotation * CFrame.Angles(0, math.pi, 0)) + spot + Vector3.new(0, 3.6, 0)
-				player.Character:PivotTo(face)
-				workspace.CurrentCamera.CFrame = CFrame.lookAt((face * CFrame.new(9, 7, 17)).Position, face.Position)
-			elseif gap > 9 then
-				armed = true
-			end
 			local on = player:GetAttribute("Training") == true
+			local inside = gap < (if on then 9 else 7) and not Lane.active
+			if inside ~= on and os.clock() - asked > 0.5 then
+				asked = os.clock()
+				Net.fire("Train", inside)
+			end
 			if on ~= Train.active then
 				Train.active, ui.Visible = on, on
+			end
+			if on then -- standing still, you turn to face the bag
 				local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
-				if humanoid then
-					humanoid.WalkSpeed, humanoid.JumpHeight = if on then 0 else 32, if on then 0 else 8.5
+				if humanoid and humanoid.MoveDirection.Magnitude < 0.1 then
+					local ahead = -pen:GetAttribute("Origin").LookVector
+					local look = root.CFrame.LookVector
+					if look:Dot(ahead) < 0.98 then
+						Kit.tween(root, 0.18, { CFrame = CFrame.lookAt(root.Position, root.Position + ahead) })
+					end
 				end
-				GuiService.TouchControlsEnabled = not on
 			end
 			if on then
 				local power = player:GetAttribute("Power") or 0
 				local zone = Rules.zones(power)
 				local goal = Config.Zones[zone + 1]
-				label.Text = `POWER: {Format.number(power)}`
 				nextLabel.Text = if goal then `NEXT: {goal.name}` else "NEXT: THE FAR WALL"
 				local need = if goal then goal.need else Config.FullPower
 				gain.Text = `{Format.number(power)} / {Format.number(need)}`

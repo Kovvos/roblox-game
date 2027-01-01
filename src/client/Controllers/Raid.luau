@@ -72,7 +72,7 @@ end
 
 function Raid.build(gui)
 	ui = make("Frame", { Name = "Raid", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
-	local top = make("Frame", { Name = "Top", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(620, 90), BackgroundTransparency = 1, Parent = ui })
+	local top = make("Frame", { Name = "Top", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -60, 1, -30), Size = UDim2.fromOffset(460, 104), BackgroundTransparency = 1, Parent = ui })
 	Kit.text("FROSTMAW", 36, { TextColor3 = C.Cyan, Parent = top }, 5)
 	local bar
 	bar, fill = Kit.bar(UDim2.new(1, 0, 0, 34), C.Blue)

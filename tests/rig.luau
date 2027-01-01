@@ -774,6 +774,7 @@ function M:LoadCharacterAsync()
 	local hand = Object.new("Part", c)
 	hand.Name, hand.CFrame = "RightHand", CF.new(1.5, 3, 156)
 	local humanoid = Object.new("Humanoid")
+	humanoid.MoveDirection = roblox.Vector3.zero
 	humanoid.Health = 100
 	humanoid.HipHeight = 2
 	humanoid.RigType = roblox.Enum.HumanoidRigType.R15

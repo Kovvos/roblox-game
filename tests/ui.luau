@@ -216,6 +216,18 @@ assert(not canvas.Visible, "menus showing during the opening")
 shot("title", true)
 settle("welcome")
 shot("hud", true)
+do -- money for new gloves and a rebirth: the tiles light up and the cards slide out
+	local cash = a.data.cash
+	a.data.cash, a.dirty = 9e9, true
+	rig.step(1.5)
+	assert(canvas.Hud:FindFirstChild("Offer1") and canvas.Hud:FindFirstChild("Offer2"), "no good news")
+	assert(canvas.Hud.Left.Gloves.Ribbon.Visible and canvas.Hud.Left.Rebirth.Ribbon.Visible, "tiles did not light up")
+	shot("alerts", true)
+	rig.step(7)
+	assert(not canvas.Hud:FindFirstChild("Offer1"), "the card never left")
+	a.data.cash, a.dirty = cash, true
+	rig.step(0.5)
+end
 do -- what somebody sees the first time they join
 	local d = a.data
 	local keep = { cash = d.cash, power = d.power, crystals = d.crystals, gloves = d.gloves, lucky = d.lucky, passes = d.passes, stats = d.stats, boosts = d.boosts }
@@ -253,7 +265,24 @@ do -- hits the bag does by itself must not count as taps; tapping the glove must
 	assert(a.taps == 1, "tapping the glove did not count")
 end
 shot("train", true)
-rig.moveTo(me, roblox.Vector3.new(0, 4, 40))
+do -- you can walk, and there is nothing to press but your glove
+	assert(me.Character.Humanoid.WalkSpeed == 32, "stuck in the ring")
+	local function shown(o)
+		while o ~= canvas do
+			if o:IsA("GuiObject") and not o.Visible then
+				return false
+			end
+			o = o.Parent
+		end
+		return true
+	end
+	for _, o in canvas:GetDescendants() do
+		if o:IsA("TextButton") and shown(o) and not table.find({ "Glove", "Luck", "Gear" }, o.Name) then
+			error("a button is showing while training: " .. o:GetFullName())
+		end
+	end
+end
+rig.moveTo(me, pen:GetAttribute("Train") + roblox.Vector3.new(0, 3, -14)) -- a few steps out is enough
 rig.step(1)
 assert(not me:GetAttribute("Training"), "training did not stop")
 -- Box
@@ -447,9 +476,9 @@ for _, device in { "gamepad", "keyboard" } do
 	rig.step(1)
 	assert(Control.context() == "train", Control.context())
 	local power = a.data.power
-	press(if device == "gamepad" then K.ButtonR2 else K.Space)
+	press(if device == "gamepad" then K.ButtonR2 else K.Z)
 	assert(a.data.power > power, "no hit")
-	press(if device == "gamepad" then K.ButtonB else K.Q)
+	rig.moveTo(me, pen:GetAttribute("Train") + roblox.Vector3.new(0, 3, -14)) -- just walk out
 	rig.step(1)
 	assert(not me:GetAttribute("Training"), "could not stop training")
 	-- Box

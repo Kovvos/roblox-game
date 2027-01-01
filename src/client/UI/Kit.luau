@@ -206,17 +206,44 @@ function Kit.button(words, color, size, onClick, textSize, icon)
 	}
 end
 
+Kit.lit = {}
+game:GetService("RunService").RenderStepped:Connect(function()
+	local now = os.clock()
+	for i, one in Kit.lit do
+		if one.on then
+			local t = (now + i * 0.23) % 1.6
+			local hop = if t < 0.5 then math.sin(t / 0.5 * math.pi) else 0
+			one.picture.Position = one.home - UDim2.fromScale(0, hop * 0.14)
+			one.picture.Rotation = if t < 0.9 then math.sin(t * 24) * 9 * (1 - t / 0.9) else 0
+			one.stroke.Transparency = 0.25 + math.sin(now * 5) * 0.25
+			one.streak.Position = UDim2.fromScale(-0.5 + t * 1.5, 0.5)
+			one.ribbon.Rotation = -5 + math.sin(now * 3) * 2
+		end
+	end
+end)
+
 -- Square icon button with its name along the bottom, like Shop and Index.
 function Kit.tile(icon, words, color, size, onClick)
 	local button = Kit.button("", color, UDim2.fromOffset(size, size), onClick, 14)
 	button.root.Name = words
 	Kit.icon(icon, { Position = UDim2.fromScale(0.12, 0.04), Size = UDim2.fromScale(0.76, 0.76), Parent = button.root })
 	Kit.text(words, size * 0.21, { Name = "Words", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.new(1.5, 0, 0, size * 0.3) }, 2.5).Parent = button.root
-	local badge = make("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = C.Red, Visible = false, ZIndex = 3, Parent = button.root }, { Kit.corner(13), Kit.stroke(2.5) })
-	local count = Kit.text("!", 16, { Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = badge }, 2)
-	button.badge = function(value)
-		badge.Visible = value ~= nil
-		count.Text = tostring(value or "")
+	-- Something is waiting here: the tile lights up gold, its picture bounces, a shine runs across, and a ribbon says why.
+	local picture = button.root:FindFirstChild("Icon_" .. icon)
+	local glow = make("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 8, 1, 8), BackgroundTransparency = 1, Visible = false, Parent = button.root }, { Kit.corner(9), Kit.stroke(5, rgb(255, 214, 50)) })
+	local clip = make("Frame", { Name = "Shine", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, Visible = false, ZIndex = 2, Parent = button.root })
+	local streak = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(-0.5, 0.5), Size = UDim2.new(0, size * 0.22, 2, 0), Rotation = 22, BackgroundColor3 = C.White, BackgroundTransparency = 0.45, ZIndex = 2, Parent = clip })
+	local ribbon = make("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.86, 0, 0, size * 0.27), Rotation = -5, BackgroundColor3 = C.White, Visible = false, ZIndex = 5, Parent = button.root }, { Kit.corner(6), Kit.stroke(2.5), Kit.gradient(rgb(255, 236, 90), rgb(255, 150, 20)) })
+	local word = Kit.text("", size * 0.19, { Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = ribbon }, 2)
+	local lit = { on = false, picture = picture, home = picture.Position, stroke = glow:FindFirstChildOfClass("UIStroke"), streak = streak, ribbon = ribbon }
+	table.insert(Kit.lit, lit)
+	button.ready = function(value)
+		lit.on = value ~= nil
+		glow.Visible, clip.Visible, ribbon.Visible = lit.on, lit.on, lit.on
+		word.Text = value or ""
+		if not lit.on then
+			picture.Position, picture.Rotation = lit.home, 0
+		end
 	end
 	return button
 end

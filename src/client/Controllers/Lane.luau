@@ -135,7 +135,7 @@ function Lane.home()
 	workspace.CurrentCamera.CFrame = CFrame.lookAt((at * cf(0, 13, 20)).Position, look)
 end
 
--- The BOX! button: takes you to the start line from anywhere.
+-- Takes you to the start line from anywhere.
 function Lane.go()
 	if Lane.active or not player.Character or player:GetAttribute("Raiding") then
 		return
@@ -310,7 +310,7 @@ local function step(dt)
 			Sound.play("click", 1.8, 0.2)
 		end
 	end
-	hint.Text = if target then "PRESS BOX!" elseif Input.mode == "gamepad" then "AIM AT AN ANIMAL" else "DRAG TO AIM AT AN ANIMAL"
+	hint.Text = if target then "PUNCH!" elseif Input.mode == "gamepad" then "AIM AT AN ANIMAL" else "DRAG TO AIM AT AN ANIMAL"
 	hint.TextColor3 = if target then C.Gold else C.White
 	tagLabel.Visible, tagSmall.Visible = target ~= nil, target ~= nil
 	if target then
@@ -330,7 +330,7 @@ end
 
 function Lane.build(gui)
 	ui = make("Frame", { Name = "Aim", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 10, Parent = gui })
-	hint = Kit.text("AIM AT AN ANIMAL", 38, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 60), Size = UDim2.fromOffset(700, 48), Parent = ui }, 5)
+	hint = Kit.text("AIM AT AN ANIMAL", 28, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -40, 1, -90), Size = UDim2.fromOffset(520, 36), Parent = ui }, 4)
 	crosshair = make("Frame", { Name = "Crosshair", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(64, 64), BackgroundTransparency = 1, Parent = ui })
 	for i = 0, 3 do
 		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(({ 0.5, 0.5, 0.12, 0.88 })[i + 1], ({ 0.12, 0.88, 0.5, 0.5 })[i + 1]), Size = if i < 2 then UDim2.fromOffset(5, 22) else UDim2.fromOffset(22, 5), BackgroundColor3 = C.White, Parent = crosshair }, { Kit.stroke(2) })
@@ -392,7 +392,7 @@ function Lane.build(gui)
 		big.Position = if compact then UDim2.new(1, -16, 1, -14) else UDim2.new(1, -26, 1, -26)
 		row.Position = if compact then UDim2.new(0.5, -96, 1, -12) else UDim2.new(0.5, -40, 1, -20)
 		slider.Size = if compact then UDim2.fromOffset(74, 220) else UDim2.fromOffset(74, 300)
-		hint.Position = UDim2.new(0.5, 0, 0, if compact then 18 else 60)
+		hint.Position = if compact then UDim2.new(0.5, -96, 1, -76) else UDim2.new(0.5, -40, 1, -90)
 	end)
 
 	slider.InputBegan:Connect(function(input)

@@ -11,8 +11,8 @@ local State = require(script.Parent.Parent.Controllers.State)
 local Sound = require(script.Parent.Parent.Controllers.Sound)
 local Input = require(script.Parent.Parent.Controllers.Input)
 local Kit = require(script.Parent.Kit)
--- Main fills in act (what the glove and the goal bar do) and quiet (true while a scene is playing).
-local Hud = { act = {}, goalAct = nil, goal = nil, quiet = function()
+-- Main fills in act (what the glove does) and quiet (true while a scene is playing).
+local Hud = { act = {}, goal = nil, quiet = function()
 	return false
 end }
 -- Messages that arrive during a scene wait until it is over.
@@ -124,25 +124,6 @@ function Hud.build(gui, open)
 		Hud.press(tile.root, item[4], item[5], open[item[2]])
 		tiles[item[2]] = tile
 	end
-	local gear = Kit.button("", C.Slate, UDim2.fromOffset(48, 48), function()
-		open.Settings()
-	end)
-	gear.root.Name, gear.root.AnchorPoint, gear.root.Position, gear.root.Parent = "Gear", Vector2.new(1, 0), UDim2.new(1, -14, 0, 10), root
-	Kit.icon("settings", { Position = UDim2.fromScale(0.12, 0.12), Size = UDim2.fromScale(0.76, 0.76), Parent = gear.root })
-
-	Hud.press(gear.root, K.ButtonSelect, K.K, open.Settings)
-
-	-- Luck pill
-	local luck = Kit.card(UDim2.fromOffset(190, 46), rgb(150, 70, 255), rgb(84, 20, 190), { Name = "Luck", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -76, 0, 12), Parent = root })
-	Kit.icon("luck", { Position = UDim2.fromOffset(-16, -8), Size = UDim2.fromOffset(60, 60), Rotation = -12, ZIndex = 2, Parent = luck })
-	local luckText = Kit.text("x1 LUCK", 21, { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -46, 1, 0), Parent = luck })
-	local details = Kit.button("ODDS", C.Blue, UDim2.fromOffset(84, 28), function()
-		open.Odds()
-	end, 15)
-	details.root.Name, details.root.Position, details.root.Parent = "Odds", UDim2.new(1, -90, 1, 5), luck
-
-	Hud.press(details.root, K.ButtonR3, K.L, open.Odds)
-
 	local function strike()
 		if Hud.act.Swing then
 			Hud.act.Swing()
@@ -152,17 +133,11 @@ function Hud.build(gui, open)
 	Hud.press(fist, K.ButtonR2, K.Z, strike)
 	Kit.hint(fist, "train", K.ButtonR2, { Position = UDim2.fromScale(0.06, 0.2), Size = 48 })
 
-	-- One goal at a time. Tapping it does it, or opens the right menu.
-	local goal = Kit.button("", rgb(40, 120, 240), UDim2.fromOffset(470, 50), function()
-		if Hud.goalAct then
-			Hud.goalAct()
-		end
-	end, 20)
-	goal.root.Name, goal.root.AnchorPoint, goal.root.Position, goal.root.Parent = "Goal", Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 10), root
+	-- One short line above your glove, only when there is something to explain. The arrows on the ground do the rest.
+	local goal = Kit.text("", 21, { Name = "Goal", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -184), Size = UDim2.fromOffset(700, 30), Parent = root }, 3.5)
 	local function nextGoal(data)
-		local power, money = player:GetAttribute("Power") or 0, player:GetAttribute("Cash") or 0
+		local power = player:GetAttribute("Power") or 0
 		local punches = data.stats.punches
-		local glove, zone = Config.Gloves[data.gloves + 1], Config.Zones[Rules.zones(power) + 1]
 		if workspace:GetAttribute("Closed") then
 			return `Night: x2 training! Opens in {math.max(0, math.ceil((workspace:GetAttribute("OpensAt") or 0) - workspace:GetServerTimeNow()))}s`, "Train"
 		elseif punches < 1 then
@@ -171,21 +146,32 @@ function Hud.build(gui, open)
 			return `Step up to your punching bag: {Format.number(power)} / 40 power`, "Train"
 		elseif punches < 3 then
 			return `Catch more animals: {punches} / 3`, "Box"
-		elseif money >= Rules.rebirthCost(data.rebirths) then
-			return "You can REBIRTH! Tap here", "Rebirth"
-		elseif glove and money >= glove.cost then
-			return `New gloves ready: {glove.name}. Tap here`, "Gloves"
-		elseif zone then
-			return `Train to unlock {zone.name}: {Format.number(power)} / {Format.number(zone.need)}`, "Train"
+		elseif Config.Zones[Rules.zones(power) + 1] then
+			return "", "Train"
 		end
-		return "Catch the rarest animals of all", "Box"
+		return "", "Box"
 	end
 
 	-- Money
 	local stats = make("Frame", { Name = "Stats", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -10), Size = UDim2.fromOffset(420, 150), BackgroundTransparency = 1, Parent = root }, { Kit.list(4, false, Enum.HorizontalAlignment.Left), make("UIScale", {}) })
+	stats.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	local crystalRow, crystals = statRow("crystal", rgb(200, 120, 255), 1, stats)
 	local cashRow, cash = statRow("cash", rgb(90, 255, 40), 2, stats)
-	local _, power = statRow("power", rgb(255, 176, 30), 3, stats)
+	local powerRow, power = statRow("power", rgb(255, 176, 30), 3, stats)
+	-- Luck and settings sit beside your power.
+	local luck = make("TextButton", { Name = "Luck", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(196, 2), Size = UDim2.fromOffset(150, 42), BackgroundTransparency = 1, Parent = powerRow })
+	Kit.icon("luck", { Size = UDim2.fromOffset(40, 40), Parent = luck })
+	local luckText = Kit.text("x1", 26, { Italic = true, Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -44, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(120, 255, 90), Parent = luck }, 3.5)
+	luck.Activated:Connect(function()
+		open.Odds()
+	end)
+	Hud.press(luck, K.ButtonR3, K.L, open.Odds)
+	local gear = make("TextButton", { Name = "Gear", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(346, 1), Size = UDim2.fromOffset(44, 44), BackgroundTransparency = 1, Parent = powerRow })
+	Kit.icon("settings", { Size = UDim2.fromScale(1, 1), Parent = gear })
+	gear.Activated:Connect(function()
+		open.Settings()
+	end)
+	Hud.press(gear, K.ButtonSelect, K.K, open.Settings)
 	local income = Kit.text("", 20, { Name = "Income", Italic = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 54, 0, 4), Size = UDim2.fromOffset(200, 24), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(150, 255, 110), Parent = cashRow }, 2.5)
 	income.AnchorPoint, income.Position = Vector2.new(0, 0.5), UDim2.fromOffset(196, 26)
 
@@ -199,10 +185,10 @@ function Hud.build(gui, open)
 		chips[key] = { chip, Kit.text("", 14, { Position = UDim2.fromOffset(-10, 40), Size = UDim2.new(1, 20, 0, 18), Parent = chip }) }
 	end
 
-	-- Next event
-	local event = make("Frame", { Name = "Event", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 64), Size = UDim2.fromOffset(460, 60), BackgroundTransparency = 1, Parent = root })
-	local eventName = Kit.text("", 24, { Size = UDim2.new(1, 0, 0, 30), Parent = event }, 3)
-	local eventTime = Kit.text("", 17, { Position = UDim2.fromOffset(0, 29), Size = UDim2.new(1, 0, 0, 22), Parent = event }, 2.5)
+	-- What is going on right now, as a line over your money
+	local event = make("Frame", { Name = "Event", LayoutOrder = 0, Size = UDim2.fromOffset(420, 44), BackgroundTransparency = 1, Visible = false, Parent = stats })
+	local eventName = Kit.text("", 21, { Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Left, Parent = event }, 3)
+	local eventTime = Kit.text("", 15, { Position = UDim2.fromOffset(0, 23), Size = UDim2.new(1, 0, 0, 19), TextXAlignment = Enum.TextXAlignment.Left, Parent = event }, 2.5)
 
 	-- Phones: smaller side column that stays clear of the jump button.
 	Kit.onLayout(function(compact)
@@ -215,12 +201,14 @@ function Hud.build(gui, open)
 		end
 		left.Position = if compact then UDim2.new(0, 14, 0, 114) else UDim2.new(0, 14, 0.44, 0)
 		stats.UIScale.Scale = if compact then 0.82 else 1
+		fist.Size = if compact then UDim2.fromOffset(148, 137) else UDim2.fromOffset(190, 176)
+		goal.Position = UDim2.new(0.5, 0, 1, if compact then -146 else -184)
 		boosts.Position = if compact then UDim2.new(1, -100, 0, 158) else UDim2.new(1, -14, 1, -190)
 	end)
 
-	toasts = make("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -194), Size = UDim2.fromOffset(700, 130), BackgroundTransparency = 1, ZIndex = 20, Parent = gui }, { Kit.list(4) })
+	toasts = make("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -218), Size = UDim2.fromOffset(700, 130), BackgroundTransparency = 1, ZIndex = 20, Parent = gui }, { Kit.list(4) })
 	toasts.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
-	banner = make("Frame", { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -190), Size = UDim2.fromOffset(620, 136), BackgroundColor3 = C.White, ZIndex = 21, Parent = gui }, { Kit.corner(12), Kit.stroke(5), Kit.gradient(rgb(120, 220, 255), rgb(230, 130, 255), 0) })
+	banner = make("Frame", { Name = "Banner", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 20, 1, 260), Size = UDim2.fromOffset(620, 136), BackgroundColor3 = C.White, ZIndex = 21, Parent = gui }, { Kit.corner(12), Kit.stroke(5), Kit.gradient(rgb(120, 220, 255), rgb(230, 130, 255), 0), make("UIScale", { Scale = 0.72 }) })
 	Kit.studs(banner, 30, 0.85)
 	Kit.icon("luck", { Name = "Clover", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(140, 140), Rotation = -14, ZIndex = 22, Parent = banner })
 	for i, item in { { "Top", 25, 8 }, { "Middle", 24, 42 }, { "Bottom", 38, 78 } } do
@@ -228,6 +216,51 @@ function Hud.build(gui, open)
 	end
 	Kit.text("", 24, { Name = "Tag", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 24, 0, 2), Size = UDim2.fromOffset(330, 30), Rotation = 7, ZIndex = 23, Parent = banner }, 3)
 
+	-- Good news slides out beside the menu once, shows what you can get, and tucks itself away again.
+	local offered = {}
+	local function offer(slot, draw, title, words, color, act)
+		task.spawn(function()
+			while Hud.quiet() or not left.Visible do
+				task.wait(0.3)
+			end
+			local old = root:FindFirstChild("Offer" .. slot)
+			if old then
+				old:Destroy()
+			end
+			local y = if Kit.compact then 0.27 else 0.44
+			local rest, away = UDim2.new(0, 214, y, if slot == 1 then 46 else -50), UDim2.new(0, -420, y, if slot == 1 then 46 else -50)
+			local card = make("TextButton", { Name = "Offer" .. slot, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0, 0.5), Position = away, Size = UDim2.fromOffset(math.max(270, 124 + #title * 14), 76), BackgroundColor3 = C.White, ZIndex = 10, Parent = root }, { Kit.corner(14), Kit.stroke(4), Kit.gradient(color:Lerp(C.White, 0.3), color:Lerp(rgb(20, 10, 60), 0.5), 0) })
+			local _, spin = Kit.rays(card, C.White, 6, { ZIndex = 10 })
+			spin.Position = UDim2.fromOffset(44, 38)
+			local picture = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(44, 32), Size = UDim2.fromOffset(104, 104), BackgroundTransparency = 1, ZIndex = 12, Parent = card })
+			draw(picture)
+			Kit.text(title, 20, { Position = UDim2.fromOffset(98, 12), Size = UDim2.new(1, -106, 0, 28), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 12, Parent = card }, 3.5)
+			Kit.text(words, 16, { Position = UDim2.fromOffset(98, 41), Size = UDim2.new(1, -106, 0, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(255, 240, 130), ZIndex = 12, Parent = card }, 2.5)
+			local gone = false
+			local function leave()
+				if not gone then
+					gone = true
+					Kit.tween(card, 0.35, { Position = away }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+					task.delay(0.4, card.Destroy, card)
+				end
+			end
+			card.Activated:Connect(function()
+				leave()
+				act()
+			end)
+			Kit.tween(card, 0.5, { Position = rest }, Enum.EasingStyle.Back)
+			Sound.play("shine", 1.1, 0.5)
+			local began = os.clock()
+			while os.clock() - began < 6 and not gone and card.Parent do
+				local now = os.clock() - began
+				spin.Rotation = now * 24
+				picture.Rotation = math.sin(now * 4) * 8
+				picture.Position = UDim2.fromOffset(44, 32 - math.abs(math.sin(now * 3.2)) * 7)
+				task.wait()
+			end
+			leave()
+		end)
+	end
 	State.onChange(function(data)
 		crystals.Text = Format.number(data.crystals)
 		-- New players start with a clean screen. The rest turns up when it's useful.
@@ -237,10 +270,28 @@ function Hud.build(gui, open)
 		tiles.Index.root.Visible = known
 		tiles.Potions.root.Visible = data.crystals > 0
 		tiles.Rebirth.root.Visible = data.rebirths > 0 or data.gloves >= 4 or data.cash >= Rules.rebirthCost(0) * 0.1
-		tiles.Rewards.badge(if data.giftAt <= State.time() or data.daily.day < State.time() // 86400 then "!" else nil)
+		tiles.Rewards.ready(if data.giftAt <= State.time() or data.daily.day < State.time() // 86400 then "FREE" else nil)
 		local nextGlove = Config.Gloves[data.gloves + 1]
-		tiles.Gloves.badge(if nextGlove and data.cash >= nextGlove.cost then "!" else nil)
-		tiles.Rebirth.badge(if data.cash >= Rules.rebirthCost(data.rebirths) then "!" else nil)
+		local canGlove, canRebirth = nextGlove ~= nil and data.cash >= nextGlove.cost, data.cash >= Rules.rebirthCost(data.rebirths)
+		tiles.Gloves.ready(if canGlove then "NEW" else nil)
+		tiles.Rebirth.ready(if canRebirth then "READY" else nil)
+		if canGlove and offered.glove ~= data.gloves then
+			offered.glove = data.gloves
+			offer(1, function(parent)
+				local art = Art["glove" .. data.gloves + 1]
+				if art then
+					make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = art, ScaleType = Enum.ScaleType.Fit, ZIndex = 12, Parent = parent })
+				else
+					Kit.viewport(Gloves.build(data.gloves + 1), { ZIndex = 12, Parent = parent }, 212, 12)
+				end
+			end, string.upper(nextGlove.name), "You can afford these!", nextGlove.trim, open.Gloves)
+		end
+		if canRebirth and offered.rebirth ~= data.rebirths then
+			offered.rebirth = data.rebirths
+			offer(2, function(parent)
+				Kit.icon("rebirth", { Size = UDim2.fromScale(1, 1), ZIndex = 12, Parent = parent })
+			end, "REBIRTH", `+{Config.Rebirth.Income * 100}% cash forever`, rgb(255, 200, 40), open.Rebirth)
+		end
 	end)
 	task.spawn(function()
 		while true do
@@ -257,7 +308,7 @@ function Hud.build(gui, open)
 					end
 				end
 				local shared = if (workspace:GetAttribute("ServerLuckEnds") or 0) > now then 2 else 1
-				luckText.Text = `x{Format.commas(Rules.luck(data, State.time(), (if current then current.luck else 1) * shared))} LUCK`
+				luckText.Text = `x{Format.commas(Rules.luck(data, State.time(), (if current then current.luck else 1) * shared))}`
 				if current then
 					eventName.Text, eventName.TextColor3 = current.name, current.color
 					eventTime.Text = `{current.text}  {Format.time((workspace:GetAttribute("EventEnds") or now) - now)}`
@@ -267,12 +318,13 @@ function Hud.build(gui, open)
 				else
 					eventName.Text, eventTime.Text = "", ""
 				end
+				event.Visible = eventName.Text ~= ""
 				local training = player:GetAttribute("Training") == true
 				local words, what = nextGoal(data)
-				goal.set(words)
-				goal.root.Visible, fist.Visible = not training, not player:GetAttribute("Raiding")
-				event.Position = UDim2.new(0.5, 0, 0, if training then 6 else 64)
-				Hud.goal, Hud.goalAct = what, Hud.act[what] or open[what]
+				goal.Text = words
+				goal.Visible, fist.Visible = not training, not player:GetAttribute("Raiding")
+				left.Visible, right.Visible = not training, not training -- at the bag it is just you and your glove
+				Hud.goal = what
 				for key, chip in chips do
 					local ends = (data.boosts[key] or 0) - State.time()
 					if key == "luck" and shared == 2 then
@@ -319,7 +371,7 @@ function Hud.toast(words: string, tone: string?)
 end
 
 local serial = 0
--- The big card that drops from the top for rare catches and server events.
+-- The card that slides up over your glove for rare catches and server events.
 function Hud.banner(top: string, middle: string, bottom: string, color: Color3?, tag: string?)
 	if held(Hud.banner, top, middle, bottom, color, tag) then
 		return
@@ -328,18 +380,18 @@ function Hud.banner(top: string, middle: string, bottom: string, color: Color3?,
 	local mine = serial
 	banner.Top.Text, banner.Middle.Text, banner.Bottom.Text, banner.Tag.Text = top, middle, bottom, tag or ""
 	banner.Middle.TextColor3, banner.Tag.TextColor3 = color or C.White, color or C.White
-	Kit.tween(banner, 0.45, { Position = UDim2.new(0.5, 30, 0, 58) }, Enum.EasingStyle.Back)
+	Kit.tween(banner, 0.45, { Position = UDim2.new(0.5, 20, 1, -190) }, Enum.EasingStyle.Back)
 	Sound.chime(4, 1)
 	task.spawn(function()
 		local started = os.clock()
-		while os.clock() - started < 6 and serial == mine do
+		while os.clock() - started < 4.5 and serial == mine do
 			local h = (os.clock() - started) * 0.12
 			banner.UIGradient.Color = ColorSequence.new(Color3.fromHSV((0.5 + h) % 1, 0.45, 1), Color3.fromHSV((0.8 + h) % 1, 0.45, 1))
 			banner.Clover.Rotation = -14 + math.sin(os.clock() * 4) * 6
 			task.wait(0.03)
 		end
 		if serial == mine then
-			Kit.tween(banner, 0.35, { Position = UDim2.new(0.5, 30, 0, -190) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			Kit.tween(banner, 0.35, { Position = UDim2.new(0.5, 20, 1, 260) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
 		end
 	end)
 end
