@@ -918,6 +918,8 @@ local function shell(scale)
 	}
 end
 
+local SHELL = { rgb(118, 202, 255), rgb(190, 232, 255), C.White, rgb(70, 160, 240) }
+local TURF = { rgb(96, 190, 62), rgb(74, 160, 50), rgb(140, 98, 62) }
 function Cinematic.hatch(list)
 	Kit.closeAll()
 	scene(function()
@@ -926,6 +928,7 @@ function Cinematic.hatch(list)
 		local pen = pens and pens:FindFirstChild(tostring(player:GetAttribute("Plot")))
 		local spot = (if pen then pen:GetAttribute("Origin") else cf(0, 0, 60)) * cf(0, 0, -Config.PenSize.Depth / 2 - 30)
 		local ground = spot.Position
+		local floor = ground.Y
 		local function from(x, y, z)
 			return (spot * cf(x, y, -z)).Position
 		end
@@ -936,114 +939,175 @@ function Cinematic.hatch(list)
 			local k = 3.6
 			local egg = shell(k)
 			local high = k * 2.64
+			local middle = ground + v(0, high * 0.5, 0)
 			skipped = false
 			ask("SKIP")
+			local count
 			if #list > 1 then
-				words(`EGG {i} OF {#list}`, 30, 0.09, C.White)
+				count = words(`EGG {i} OF {#list}`, 30, 0.09, C.White)
 			end
-			-- It drops out of the sky and bounces.
-			during(0.42, function(t)
-				egg.set(spot * cf(0, (1 - t * t) * 46, 0) * ang(t * 5, 0, 0), 0)
-				look(from(5, 4, 27), ground + v(0, high * 0.5 + 12 * (1 - t), 0), 62)
+			-- It falls out of the sky like a comet, throwing sparks, and digs in.
+			local trail = 0
+			during(0.55, function(t, now)
+				local at = spot * cf(0, (1 - t * t) * 90, 0) * ang(t * 9, 0, t * 2)
+				egg.set(at, 0)
+				if now > trail then
+					trail = now + 0.04
+					Fx.burst(at.Position + v(0, high, 0), { C.White, rgb(130, 220, 255), rgb(60, 150, 255) }, 3, 9, 2)
+				end
+				look(from(6, 3 + 5 * (1 - t), 29), ground + v(0, high * 0.5 + 62 * (1 - t * t), 0), 68 - t * 6)
 			end)
-			Sound.play("thud", 0.9, 0.9)
-			Fx.ring(cf(ground + v(0, 0.4, 0)), C.White, 15, 0.5)
-			Fx.burst(ground + v(0, 1, 0), { C.White, rgb(190, 230, 255) }, 12, 18, 1)
-			Fx.shake(0.7, 0.25)
-			during(if quick then 0.2 else 0.45, function(t)
-				egg.set(spot * cf(0, math.abs(math.sin(t * math.pi * 2)) * 2.4 * (1 - t), 0) * ang(0, 0, math.sin(t * 9) * 0.14 * (1 - t)), 0)
-				look(from(5, 4, 27), ground + v(0, high * 0.5, 0), 62)
+			Sound.play("thud", 0.75, 1)
+			Fx.ring(cf(ground + v(0, 0.4, 0)), C.White, 22, 0.55, nil, 2.4)
+			Fx.cracks(ground, 11)
+			Fx.bricks(ground + v(0, 1, 0), TURF, 16, 26, 1.5, floor)
+			Fx.shake(1.3, 0.35)
+			during(if quick then 0.22 else 0.5, function(t)
+				egg.set(spot * cf(0, math.abs(math.sin(t * math.pi * 2)) * 3.2 * (1 - t), 0) * ang(0, 0, math.sin(t * 9) * 0.2 * (1 - t)), 0)
+				look(from(6 - t, 3, 29 - t * 3), middle, 62)
 			end)
-			-- Three knocks from inside. Every one opens the cracks wider.
+			-- Every knock from inside opens the cracks, lifts the fire and moves the colour one step nearer to the truth.
+			local fire = Fx.fire(ground + v(0, 0.1, 0), 7.5, Config.Rarities[1].color, 0)
 			local gap, rays = 0, nil
-			for knock = 1, if quick then 2 else 3 do
+			local knocks = if quick then 2 else 4
+			for knock = 1, knocks do
 				if skipped then
 					break
 				end
-				local size = knock / 3
-				during(if quick then 0.16 else 0.5 - knock * 0.08, function(t, now) -- holding its breath
-					egg.set(spot * ang(0, 0, math.sin(now * 5) * 0.03), gap)
-					look(from(5 - knock, 4, 27 - knock * 3 - t * 1.5), ground + v(0, high * 0.5, 0), 62 - knock * 4)
+				local size = knock / knocks
+				local side = if knock % 2 == 0 then 1 else -1
+				local hue = Config.Rarities[math.max(1, math.ceil(animal.rarity * size))].color
+				during(if quick then 0.14 else 0.48 - knock * 0.09, function(t, now) -- holding its breath: it squeezes together
+					egg.set(spot * ang(0, 0, math.sin(now * 40) * 0.012 * size), gap * (1 - t * 0.7))
+					look(from(side * (6 - knock), 8 + knock * 0.7, 26 - knock * 2 - t * 2), middle, 62 - knock * 3)
 				end)
-				Sound.play("crack", 0.8 + knock * 0.14, 0.9)
-				Sound.punch(0.3 + size * 0.5)
-				Fx.shake(0.5 + size, 0.3)
-				local hue = C.White:Lerp(rare.color, size)
-				egg.light.Color, egg.lamp.Color, egg.lamp.Brightness = hue, hue, size * 4
-				Fx.burst(ground + v(0, high * 0.6, 0), { hue, C.White }, 6 + knock * 5, 16 + knock * 6, 0.7)
-				if knock >= 2 and not rays then
-					rays = Fx.rays(ground + v(0, high * 0.5, 0), hue, 20, 12)
+				Sound.play("crack", 0.72 + size * 0.5, 1)
+				Sound.punch(0.35 + size * 0.5)
+				Fx.shake(0.5 + size * 1.2, 0.3)
+				egg.light.Color, egg.lamp.Color, egg.lamp.Brightness = hue, hue, size * 6
+				fire.tint(hue)
+				fire.tall = 1.2 + size * 3.6
+				Fx.ring(cf(ground + v(0, 0.4, 0)), hue, 12 + size * 12, 0.45, nil, 1 + size)
+				Fx.burst(middle, { hue, C.White }, 5 + math.floor(size * 12), 18 + size * 20, 0.9)
+				Fx.bricks(middle, SHELL, 2 + math.floor(size * 7), 24, 0.9, floor)
+				if size >= 0.5 then
+					if rays then
+						rays()
+					end
+					rays = Fx.rays(middle, hue, 14 + size * 14, 12)
 				end
-				local before, after = gap, 0.02 + knock * 0.035
-				during(if quick then 0.26 else 0.5, function(t, now)
-					gap = before + (after - before) * math.min(1, t * 5)
-					egg.set(spot * ang(math.sin(now * 47) * 0.07 * (1 - t) * (1 + knock), now * 0.4, math.sin(now * 38) * 0.14 * (1 - t) * (1 + size)), gap + math.sin(now * 30) * 0.006)
-					look(from(5 - knock, 4, 25.5 - knock * 3), ground + v(0, high * 0.5, 0), 58 - knock * 3)
+				local before, after = gap, 0.02 + size * 0.12
+				during(if quick then 0.24 else 0.46, function(t, now)
+					gap = before + (after - before) * math.min(1, t * 6)
+					egg.set(spot * cf(0, math.sin(math.min(1, t * 1.6) * math.pi) * size * 2.6, 0) * ang(math.sin(now * 47) * 0.08 * (1 - t) * (1 + size * 2), now * 0.5, math.sin(now * 38) * 0.16 * (1 - t) * (1 + size)), gap + math.sin(now * 30) * 0.008)
+					look(from(side * (6 - knock), 8 + knock * 0.7, 24 - knock * 2), middle + v(0, size, 0), 54 - knock * 2)
 				end)
 			end
-			-- It lifts off, spins, and can't hold any longer.
-			Sound.play("riser", 1.1, 0.5)
-			during(if quick then 0.35 else 0.85, function(t, now)
-				egg.set(spot * cf(math.sin(now * 70) * 0.12 * t, smooth(t) * 5, 0) * ang(0, now * now * 16, 0), gap + t * t * 0.16)
-				egg.lamp.Brightness = 4 + t * 8
-				look(from(2, 4 + t * 3, 17 + t * 5), ground + v(0, high * 0.5 + smooth(t) * 5, 0), 50 + t * 14)
+			-- It tears itself out of the ground, spinning up inside the fire, with broken bits circling it.
+			Sound.play("riser", 1, 0.6)
+			fire.tint(rare.color)
+			local bits = {}
+			for n = 1, if Kit.compact then 8 else 14 do
+				bits[n] = Fx.part(v(1.3, 0.6, 0.9), spot, SHELL[n % #SHELL + 1], { Material = Enum.Material.Plastic, MaterialVariant = "Studs" })
+			end
+			during(if quick then 0.45 else 1.15, function(t, now)
+				local lift = smooth(t) * 7
+				fire.tall, fire.radius = 4.8 + t * 4, 7.5 - t * 1.2
+				egg.set(spot * cf(math.sin(now * 70) * 0.2 * t, lift, math.sin(now * 61) * 0.2 * t) * ang(0, t * t * 26, 0), gap + t * t * 0.3)
+				egg.lamp.Brightness = 6 + t * 10
+				for n, bit in bits do
+					local a = n * 2.4 + t * t * 14
+					local r = 11 - t * 6.5
+					bit.CFrame = spot * cf(math.cos(a) * r, 1 + lift + (n % 5) * 1.9 * (1 - t * 0.4), math.sin(a) * r) * ang(a, a * 1.3, 0)
+				end
+				look(from(3 * (1 - t), 10 - t * 5, 20 + t * 9), middle + v(0, lift, 0), 48 + t * 20)
 			end)
+			for _, bit in bits do
+				bit:Destroy()
+			end
 			if rays then
 				rays()
 			end
 			skipped = false
 			egg.light:Destroy()
+			local burst = middle + v(0, 7, 0)
+			local began, sparkle = os.clock(), 0
 			whiteout(0.95)
+			fire.tall = 0
 			Sound.play("hatch", 1, 1)
-			task.delay(0.5, Sound.play, "roar", 1.45 - animal.rarity * 0.07, 0.5)
-			local burst = ground + v(0, high * 0.5 + 5, 0)
-			Fx.flash(burst, rare.color, 34, 0.4)
-			Fx.ring(cf(ground + v(0, 0.4, 0)), rare.color, 44, 0.9, nil, 4)
-			Fx.ring(cf(burst), C.White, 24, 0.5, spot.Rotation * ang(math.pi / 2, 0, 0), 2)
-			Fx.burst(burst, { rare.color, C.White, C.Gold }, 30, 40, 1.4)
-			Fx.confetti(burst, 30 + animal.rarity * 6)
-			Fx.shake(1.6, 0.5)
+			Fx.pillar(ground, rare.color, 15, 1.1)
+			Fx.flash(burst, rare.color, 40, 0.4)
+			Fx.ring(cf(ground + v(0, 0.4, 0)), rare.color, 50, 0.9, nil, 4)
+			Fx.ring(cf(burst), C.White, 28, 0.5, spot.Rotation * ang(math.pi / 2, 0, 0), 2)
+			Fx.bricks(burst, { SHELL[1], SHELL[2], SHELL[4], rare.color, rare.color }, 46, 40, 1.7, floor)
+			Fx.burst(burst, { rare.color, C.White, C.Gold }, 20, 44, 1.5)
+			Fx.shake(2, 0.55)
 			if animal.rarity >= 6 then
 				Sky.force("galaxy")
 			end
-			-- And there it is.
+			-- And there it is: it drops out of the light and lands hard.
 			local star = Rig.new(item.a, { scale = math.min(Rules.scale(item.a, 1, 30, (ModelLibrary.bounds(item.a))), 6) })
 			star.model.Parent = workspace
 			local _, extent = star.model:GetBoundingBox()
 			local tall = math.max(extent.Y, extent.X * 0.7, 7)
-			local stop = Fx.rays(ground + v(0, tall * 0.5, 0), rare.color, tall * 2.4 + 12, 14)
-			local _, popA = words(string.upper(animal.name), if #animal.name > 16 then 60 else 76, 0.75, rare.color)
-			local _, popB = words(`{rare.name}   +{Format.cash(item.income)}/s`, 32, 0.84, C.White)
-			popA(2.6, 0.3)
-			popB(1.6)
+			local LAND = 0.5
+			local stop, landed = nil, false
 			ask("CONTINUE")
-			local began, sparkle = os.clock(), 0
-			while not (skipped and os.clock() - began > 0.4) and os.clock() - began < 9 do
+			while not (skipped and os.clock() - began > 0.9) and os.clock() - began < 9.5 do
 				if skipped then
 					skipped = false
 				end
 				local now = os.clock() - began
 				if now < 1.6 then
-					egg.fling(spot * cf(0, 5, 0), now)
+					egg.fling(spot * cf(0, 7, 0), now)
 				elseif egg.model.Parent then
 					egg.model:Destroy()
 				end
-				local drop = math.max(0, 1 - now * 2.6)
-				local seat = spot * cf(0, drop * drop * 7, 0) * ang(0, math.sin(now * 0.8) * 0.35 + drop * 6, 0)
-				if now > 0.5 and now < 2.9 then
-					Rig.act(star, seat, if animal.rarity >= 4 then "roar" else "jump", now - 0.5, 2.4, now)
+				local drop = math.max(0, 1 - now / LAND)
+				local seat = spot * cf(0, (1 - (1 - drop) ^ 2) * 24, 0) * ang(0, math.sin(now * 0.8) * 0.35 + drop * 5, 0)
+				if now >= LAND and not landed then
+					landed = true
+					if count then
+						count:Destroy()
+					end
+					Sound.play("thud", 0.6, 1)
+					task.delay(0.25, Sound.play, "roar", 1.45 - animal.rarity * 0.07, 0.6)
+					Fx.shake(1.2 + animal.rarity * 0.12, 0.4)
+					Fx.cracks(ground, math.min(tall, 11))
+					Fx.ring(cf(ground + v(0, 0.4, 0)), rare.color, tall * 2.2, 0.7, nil, 3)
+					Fx.ring(cf(ground + v(0, 0.6, 0)), C.White, tall * 1.5, 0.5, nil, 1.6)
+					Fx.bricks(ground + v(0, 1, 0), TURF, 14, 24, 1.3, floor)
+					Fx.confetti(burst, 24 + animal.rarity * 6)
+					fire.radius, fire.tall = tall * 0.55 + 2, tall * 0.3
+					stop = Fx.rays(ground + v(0, tall * 0.5, 0), rare.color, tall * 2.4 + 12, 14)
+					local _, popA = words(string.upper(animal.name), if #animal.name > 16 then 62 else 84, 0.74, rare.color)
+					local _, popB = words(string.upper(rare.name), 32, 0.13, rare.color)
+					local cash, popC = words(`+{Format.cash(item.income)}/s`, 46, 0.85, C.White)
+					Kit.rainbowText(cash)
+					popA(3, 0.3)
+					popB(2)
+					popC(1.6)
+				end
+				if landed then -- one last leap of fire, then it dies down
+					fire.tall = tall * 0.3 * math.max(0, 1 - (now - LAND) * 0.8)
+				end
+				if now > LAND + 0.2 and now < LAND + 2.6 then
+					Rig.act(star, seat, if animal.rarity >= 4 then "roar" else "jump", now - LAND - 0.2, 2.4, now)
 				else
 					Rig.pose(star, seat, "idle", now)
 				end
-				local far = tall * 1.35 + 10
-				look(from(math.sin(now * 0.4) * far * 0.3, tall * 0.3 + 2, far + drop * 8), ground + v(0, tall * 0.42, 0), 60)
+				local far = tall * 1.2 + 9
+				look(from(math.sin(now * 0.4) * far * 0.3, tall * 0.4 + 2, far + drop * 10), ground + v(0, tall * 0.42 + drop * 7, 0), 60)
 				if now > sparkle then
 					sparkle = now + 0.25
 					Fx.glint((spot * cf(math.random(-9, 9), math.random(2, 14), math.random(-3, 5))).Position, 2.4, C.White, 0.6)
 				end
 				RunService.RenderStepped:Wait()
 			end
-			stop()
+			if stop then
+				stop()
+			end
+			fire.stop()
 			star.model:Destroy()
 			if egg.model.Parent then
 				egg.model:Destroy()

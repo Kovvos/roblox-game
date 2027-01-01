@@ -2,8 +2,8 @@
 
 A Roblox game: train at your punching bag, step up to the line, and launch a rocket glove at wild animals. Each one gets punched into a gift box that grows while your luck rolls, then joins your pen and earns cash.
 
-- 55 mythical animals in 6 zones, 6 sizes, 6 mutations, with about 20 kinds of face. Each zone has its own magic, and rarer animals carry more: runes, armour, crowns, light rings, circling shards
-- Cinematics: a short title scene the moment you join, every punch, egg hatching, new zones, new gloves, rebirth and the boss entrance. All can be skipped
+- 55 mythical animals in 6 zones, 6 sizes, 6 mutations, with about 20 kinds of face. Each zone has its own magic, and rarer animals carry more: gold bands, glowing marks and, for the best ones, a ring of pixel fire
+- Cinematics: a short title scene the moment you join, every punch, egg hatching (the fire and colour build with each knock), new zones, new gloves, rebirth and the boss entrance. All can be skipped
 - Living pens: animals stand proudly at the fence, breathe and look about, then roar, stomp, beat their wings or hop. Little ones wander a few steps
 - Original sound effects and four music tracks, made by `tools/sounds.py`
 - A short night now and then: the punch zone shuts, training counts double, then a bell reopens it (`Config.Night`)
@@ -52,7 +52,7 @@ Store buttons say SOON until their item exists on Roblox.
 | `src/server/Services` | Saving, boxing, training, raids, shop, map. The server decides every catch. |
 | `src/client/Controllers` | Aiming, cinematics, effects, sky, pens |
 | `src/client/UI` | The UI kit, HUD and menus |
-| `tools` | `icons.py` draws icons, `studs.py` the stud texture, `lowpoly.py` builds the animals from bevelled blocks, `petart.py` makes their pictures, `logo.py` paints the title, `sky.py` paints the skies, `sounds.py` composes the audio, plus uploads and store setup |
+| `tools` | `icons.py` draws icons, `studs.py` the stud texture, `lowpoly.py` stacks the animals out of small bricks, `petart.py` makes their pictures, `logo.py` paints the title, `sky.py` paints the skies, `sounds.py` composes the audio, plus uploads and store setup |
 | `tests` | `lune run tests/game.luau` (server and cheats), `lune run tests/pens.luau` (every animal act and a full pen), `lune run tests/ui.luau 844 332 touch` (client on any screen size, played with a controller and a keyboard) |
 
 Codes: `WINTER`, `KNOCKOUT`. Saving uses ProfileStore (Apache 2.0, in `vendor`).

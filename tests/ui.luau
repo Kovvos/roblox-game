@@ -388,7 +388,7 @@ film("glove", { "glove", 9 }, { 1.6 })
 settle("glove")
 film("rebirth", { "rebirth", 2 }, { 1.7, 1.3 })
 settle("rebirth")
-film("hatch", { "crate", { { a = "z7r5", s = 1, m = 1, income = 5000, isNew = true }, { a = "z7r1", s = 1, m = 1, income = 50, isNew = true } } }, { 2.9, 0.9, 0.35, 2.2 })
+film("hatch", { "crate", { { a = "z7r5", s = 1, m = 1, income = 5000, isNew = true }, { a = "z7r1", s = 1, m = 1, income = 50, isNew = true } } }, { 0.42, 2.95, 1.45, 0.4, 0.5, 2 })
 settle("hatch")
 -- Every message once, so a typo in a rare one can't hide.
 for _, e in {

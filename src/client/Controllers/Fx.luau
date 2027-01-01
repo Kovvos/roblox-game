@@ -110,6 +110,9 @@ RunService.RenderStepped:Connect(function(dt)
 			table.remove(flying, i)
 		else
 			f.v -= v(0, f.g * dt, 0)
+			if f.floor and f.p.Position.Y < f.floor and f.v.Y < 0 then -- bounce and slow down
+				f.v, f.s = v(f.v.X * 0.55, -f.v.Y * 0.42, f.v.Z * 0.55), f.s * 0.5
+			end
 			f.p.CFrame = (f.p.CFrame.Rotation * ang(f.s.X * dt, f.s.Y * dt, f.s.Z * dt)) + f.p.Position + f.v * dt
 			f.p.Size = f.size * (1 - t ^ 3)
 		end
@@ -129,6 +132,82 @@ function Fx.burst(at, color, count, speed, size, neon)
 		fling(p, v(random:NextNumber(-1, 1), random:NextNumber(0.3, 1.5), random:NextNumber(-1, 1)) * speed, v(random:NextNumber(-9, 9), random:NextNumber(-9, 9), 0), random:NextNumber(0.5, 1.1))
 	end
 end
+-- Studded bricks that explode out of something, bounce on the ground and roll to a stop.
+function Fx.bricks(at, colors, count, speed, size, floor)
+	for _ = 1, few(count) do
+		if #flying > 200 then
+			return
+		end
+		local s = size * random:NextNumber(0.55, 1.1)
+		local a, up = random:NextNumber(0, math.pi * 2), random:NextNumber(0.25, 1.5)
+		local out = v(math.cos(a), 0, math.sin(a)) * random:NextNumber(0.35, 1.1)
+		local p = Fx.part(v(s * 1.6, s * 0.7, s), cf(at + out * size) * ang(a, up * 4, 0), colors[random:NextInteger(1, #colors)], { Material = Enum.Material.Plastic, MaterialVariant = "Studs" })
+		fling(p, (out + v(0, up, 0)) * speed, v(random:NextNumber(-12, 12), random:NextNumber(-12, 12), random:NextNumber(-12, 12)), random:NextNumber(1.5, 2.6), 82)
+		flying[#flying].floor = floor and floor + s * 0.35
+	end
+end
+
+-- A ring of pixel fire: pointed flames made of thin glowing columns that jump to a new height ten times a second.
+-- Returns a handle: set `tall` (studs) and `radius` at any time, `tint` to recolour, `stop` to put it out.
+-- Each column of a flame: how far from its middle, how tall, which shade.
+local FLAME = { { -2, 0.36, 1 }, { -1, 0.72, 1 }, { 0, 1, 1 }, { 1, 0.62, 1 }, { 2, 0.3, 1 }, { -1, 0.36, 2 }, { 0, 0.66, 2 }, { 1, 0.3, 2 }, { 0, 0.32, 3 } }
+function Fx.fire(at, radius, color, tall)
+	local fire = { tall = tall or 0, radius = radius }
+	local n = if State.setting("reduced") or State.setting("fast") then 5 elseif Kit.compact then 8 else 11
+	local parts, alive, shades = {}, true, {}
+	function fire.tint(hue)
+		local h, s, b = hue:ToHSV()
+		shades[1] = Color3.fromHSV((h + 0.09) % 1, math.clamp(s * 1.4, 0, 1), b * 0.62)
+		shades[2] = Color3.fromHSV(h, math.clamp(s * 1.05, 0, 1), b)
+		shades[3] = hue:Lerp(Color3.new(1, 1, 1), 0.6)
+	end
+	fire.tint(color)
+	for i = 1, n * #FLAME do
+		parts[i] = Fx.part(v(1, 1, 1), cf(at), color, { Transparency = 1 })
+	end
+	task.spawn(function()
+		local nextAt = 0
+		while alive do
+			local now = os.clock()
+			if now >= nextAt then
+				nextAt = now + 0.1
+				local w = 2 * math.pi * fire.radius / n * 0.135
+				for i = 1, n do
+					local frame = cf(at) * ang(0, (i + math.noise(i * 3.1, now) * 0.3) / n * math.pi * 2, 0) * cf(0, 0, fire.radius) * ang(0.16, 0, 0)
+					local high = fire.tall * random:NextNumber(0.55, 1.15)
+					local sway = random:NextInteger(-1, 1) * 0.35
+					for k, column in FLAME do
+						local p = parts[(i - 1) * #FLAME + k]
+						local h = math.max(1, math.floor(high * column[2] * random:NextNumber(0.85, 1.15) / w + 0.5)) * w
+						p.Transparency = if fire.tall < 0.2 then 1 else 0
+						p.Color = shades[column[3]]
+						p.Size = v(w, h, w * (0.7 + column[3] * 0.35))
+						p.CFrame = frame * cf((column[1] + sway * column[2]) * w, h / 2, 0)
+					end
+				end
+			end
+			RunService.RenderStepped:Wait()
+		end
+		for _, p in parts do
+			p:Destroy()
+		end
+	end)
+	function fire.stop()
+		alive = false
+	end
+	return fire
+end
+
+-- A column of light that shoots up and thins out.
+function Fx.pillar(at, color, width, seconds)
+	for i, hue in { color, color:Lerp(Color3.new(1, 1, 1), 0.7) } do
+		local w = width * (if i == 1 then 1 else 0.55)
+		local p = Fx.part(v(260, w, w), cf(at + v(0, 128, 0)) * ang(0, 0, math.pi / 2), hue, { Shape = Enum.PartType.Cylinder, Transparency = if i == 1 then 0.45 else 0.1 })
+		Kit.tween(p, seconds, { Size = v(260, 0.05, 0.05), Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		Debris:AddItem(p, seconds)
+	end
+end
+
 function Fx.confetti(at, count)
 	for _ = 1, few(count) do
 		if #flying > 200 then

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Animals = require(Shared.Animals)
+local Art = require(Shared.Art)
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Gloves = require(Shared.Gloves)
@@ -91,7 +92,10 @@ local function tag(owned, income, tall)
 	local gui = Kit.make("BillboardGui", { Name = "Tag", Size = UDim2.fromScale(11 * f, 4 * f), MaxDistance = 90 * f, LightInfluence = 0 })
 	local top = string.upper(`{size.name} {mutation.name}`)
 	for i, line in { { top, if owned[4] > 1 then mutation.glow else size.color }, { animal.name, Config.Rarities[animal.rarity].color }, { `{Format.cash(income)}/s`, Color3.fromRGB(120, 255, 80) } } do
-		Kit.text(line[1], 20, { TextScaled = true, Size = UDim2.fromScale(1, 0.33), Position = UDim2.fromScale(0, (i - 1) * 0.33), TextColor3 = line[2], Parent = gui }, 2.5)
+		local label = Kit.text(line[1], 20, { TextScaled = true, Size = UDim2.fromScale(1, 0.33), Position = UDim2.fromScale(0, (i - 1) * 0.33), TextColor3 = line[2], Parent = gui }, 2.5)
+		if i == 3 and animal.rarity >= 7 then -- the best ones earn in rainbow
+			Kit.rainbowText(label)
+		end
 	end
 	return gui
 end
@@ -119,6 +123,11 @@ local function aura(rig, id, mutation, tall)
 	motes.Acceleration = v(0, (if ember then 0.22 else 0.07) * tall, 0)
 	motes.SpreadAngle, motes.Rotation, motes.RotSpeed = Vector2.new(180, 180), NumberRange.new(0, 360), NumberRange.new(-90, 90)
 	motes.Rate = 3 + rarity * 1.5
+	if rarity >= 6 then -- square embers off the fire at its feet
+		motes.Texture = Art.ember or motes.Texture
+		motes.Rotation, motes.RotSpeed = NumberRange.new(0), NumberRange.new(0)
+		motes.Acceleration, motes.Rate = v(0, 0.24 * tall, 0), 8 + rarity * 2
+	end
 	motes.Enabled = false
 	motes.Parent = core
 	if rarity >= 7 then

@@ -95,6 +95,19 @@ function Kit.text(words, size, props, outline)
 end
 
 -- The round, bouncy lettering for big moments: catches, upgrades, pop-ups and messages.
+-- Glossy rainbow letters.
+function Kit.rainbowText(label)
+	label.TextColor3 = C.White
+	local old = label:FindFirstChild("Light")
+	if old then
+		old:Destroy()
+	end
+	local stops = {}
+	for i = 0, 6 do
+		stops[i + 1] = ColorSequenceKeypoint.new(i / 6, Color3.fromHSV(i / 6 * 0.9, 0.62, 1))
+	end
+	make("UIGradient", { Name = "Rainbow", Color = ColorSequence.new(stops), Rotation = 12, Parent = label })
+end
 function Kit.fun(words, size, props, outline)
 	local label = Kit.text(words, size, props, outline or math.max(3, size / 9))
 	label.FontFace = Kit.Round

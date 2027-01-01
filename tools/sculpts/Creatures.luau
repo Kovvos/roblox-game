@@ -37,6 +37,7 @@ local function new(colors: { [string]: any }): any
 	looks.whisker = { color = if looks.body.color.R + looks.body.color.G + looks.body.color.B > 1.9 then rgb(90, 80, 100) else WHITE, glow = false }
 	looks.tuft = looks.tuft or { color = looks.body.color:Lerp(WHITE, 0.45), glow = false }
 	looks.lid = looks.lid or { color = looks.body.color:Lerp(DARK, 0.28), glow = false }
+	looks.bone = looks.bone or { color = (looks.wing and looks.wing.color or looks.body.color):Lerp(DARK, 0.35), glow = false }
 	looks.iris = looks.iris or { color = rgb(120, 70, 40), glow = false }
 	return setmetatable({ shapes = {}, looks = looks, tag = "", joints = {} }, Sculpt)
 end
@@ -76,23 +77,20 @@ function Sculpt.both(self: any, draw: (side: number) -> ())
 end
 
 function Sculpt.eyes(self: any, at: Vector3, r: number, mood: string?)
+	-- Small, deep-set eyes under a heavy brow: a dark socket, a coloured eye and a slit.
 	self:both(function(s: number)
+		local k = r * 0.62
 		local c = v(at.X * s, at.Y, at.Z)
-		if mood == "glow" then
-			self:ball("dark", c + v(0, 0, r * 0.12), v(r * 2.3, r * 1.75, r * 0.9), CFrame.Angles(0, s * -0.35, s * 0.35))
-			self:ball("glow", c, v(r * 1.8, r * 1.15, r * 0.95), CFrame.Angles(0, s * -0.35, s * 0.35))
-			return
+		local turn = CFrame.Angles(0, s * -0.42, 0)
+		self:ball("dark", c + v(0, 0, k * 0.1), v(k * 2.5, k * 1.9, k * 1.5), turn)
+		self:ball(if mood == "glow" then "glow" else "iris", c + v(s * k * 0.05, 0, -k * 0.2), v(k * 1.9, k * 1.3, k * 1.4), turn)
+		if mood ~= "glow" then
+			self:ball("pupil", c + v(s * -k * 0.1, 0, -k * 0.42), v(k * 0.5, k * 1.34, k * 1.2), turn)
 		end
-		local turn = CFrame.Angles(0, s * -0.3, 0)
-		self:ball("eye", c, v(r * 1.8, r * 2.1, r), turn)
-		self:ball("iris", c + v(s * -0.04 * r, -r * 0.04, -r * 0.2), v(r * 1.45, r * 1.75, r * 0.84), turn)
-		self:ball("pupil", c + v(s * -0.06 * r, 0, -r * 0.38), v(r * (if mood == "fierce" then 0.62 else 0.95), r * 1.3, r * 0.66), turn)
-		self:ball("shine", c + v(-r * 0.25, r * 0.42, -r * 0.64), v(r * 0.46, r * 0.46, r * 0.25))
-		self:ball("shine", c + v(r * 0.24, -r * 0.4, -r * 0.62), v(r * 0.24, r * 0.24, r * 0.2))
-		if mood == "fierce" then
-			self:cone("lid", c + v(s * r * 1.15, r * 1.2, -r * 0.1), c + v(s * -r * 0.9, r * 0.5, -r * 0.4), r * 0.42, r * 0.3)
+		if mood == "fierce" or mood == "glow" then
+			self:cone("lid", c + v(s * k * 1.7, k * 1.45, k * 0.1), c + v(s * -k * 1.3, k * 0.6, -k * 0.5), k * 0.62, k * 0.5)
 		else
-			self:cone("lid", c + v(s * r * 0.95, r * 0.86, -r * 0.05), c + v(s * -r * 0.7, r * 0.84, -r * 0.22), r * 0.2, r * 0.16)
+			self:cone("lid", c + v(s * k * 1.25, k * 1.25, k * 0.1), c + v(s * -k * 1.0, k * 1.35, -k * 0.35), k * 0.32, k * 0.3)
 		end
 	end)
 end
@@ -134,12 +132,21 @@ function Sculpt.wings(self: any, at: Vector3, span: number, style: string, group
 		self.joints[self.tag] = o
 		self.joints[self.tag .. "t"] = p(0.42, 0.48, 0.12)
 		if style == "bat" then
-			self:tube("horn", { o, p(0.3, 0.55, 0.1), p(0.95, 0.8, 0.25) }, span * 0.07, span * 0.035)
-			for i = 0, 4 do
-				local t = i / 4
-				local tip = p(0.98 - t * 0.55, 0.72 - t * 0.85, 0.45 + t * 0.1)
-				self:cone(g, p(0.32 - t * 0.16, 0.52 - t * 0.4, 0.14), tip, span * 0.09, span * 0.05)
-				self:cone(g, p(0.62 - t * 0.4, 0.62 - t * 0.6, 0.2), tip, span * 0.1, span * 0.045)
+			-- An arm, four finger bones and a skin stretched between them that hangs lower between the tips.
+			local elbow, wrist = p(0.22, 0.4, 0.12), p(0.5, 0.78, 0.1)
+			self:tube("bone", { o, elbow, wrist }, span * 0.06, span * 0.045)
+			local tips = { p(1.18, 0.86, 0.3), p(1.08, 0.34, 0.42), p(0.82, -0.02, 0.5), p(0.46, -0.2, 0.52), p(0.08, -0.12, 0.42) }
+			for i = 1, 4 do
+				self:cone("bone", wrist, tips[i], span * 0.04, span * 0.018)
+			end
+			self:cone("horn", wrist, wrist + v(s * 0.02, 0.16, -0.06) * span, span * 0.035, 0.01)
+			for i = 1, 4 do
+				for j = 0, 9 do
+					local t = (j + 0.5) / 10
+					local reach = 1 - math.sin(t * math.pi) * 0.17 - (if j % 3 == 1 then 0.05 else 0)
+					local root = if i == 4 then wrist:Lerp(o, t) else wrist
+					self:cone(g, root, root:Lerp(tips[i]:Lerp(tips[i + 1], t), reach), span * 0.012, span * 0.012)
+				end
 			end
 		else
 			self:tube(g, { o, p(0.3, 0.42, 0.08), p(0.72, 0.6, 0.2) }, span * 0.11, span * 0.08)
@@ -354,15 +361,20 @@ function FACES.turtle(b, head, R, o) -- a blunt head that ends in a hooked beak
 	return v(0.3, -0.4, -1)
 end
 function FACES.dragon(b, head, R, o) -- armoured: a broad wedge, brow ridges, nostrils and rows of teeth
-	local len, wide = o.muzzle or 0.8, o.jawWide or 1
+	local len, wide = (o.muzzle or 0.8) * 1.2 + 0.35, (o.jawWide or 1) * 1.05
 	b:both(function(s: number)
 		b:cone("body", head + v(s * 0.22 * wide, -0.06, -0.45) * R, head + v(s * 0.14 * wide, -0.22, -(0.8 + len)) * R, 0.42 * wide * R, 0.24 * wide * R)
 		b:ball("body", head + v(s * 0.2 * wide, -0.06, -(0.84 + len)) * R, v(0.28, 0.24, 0.3) * R)
 		b:ball("dark", head + v(s * 0.2 * wide, -0.02, -(0.97 + len)) * R, v(0.12, 0.12, 0.08) * R)
 		b:cone("horn", head + v(s * 0.3, 0.52, -0.78) * R, head + v(s * 0.88, 0.8, -0.2) * R, 0.13 * R, 0.03 * R)
-		for i = 0, 3 do
-			local z, x = -(0.74 + len * (0.25 + i * 0.24)), (0.42 - i * 0.055) * wide
-			b:cone("tooth", head + v(s * x, -0.32, z) * R, head + v(s * x, -0.54 - (if i == 3 then 0.08 else 0), z - 0.02) * R, 0.075 * R, 0.012 * R)
+		for i = 0, 4 do -- square teeth, top and bottom
+			local z, x = -(0.66 + len * (0.2 + i * 0.19)), (0.44 - i * 0.05) * wide
+			b:ball("tooth", head + v(s * x, -0.44, z) * R, v(0.15, if i == 4 then 0.36 else 0.24, 0.17) * R)
+			if i > 0 then
+				b.tag = "J"
+				b:ball("tooth", head + v(s * (x - 0.03), -0.58 - i * 0.075, z + 0.1) * R, v(0.13, 0.22, 0.15) * R)
+				b.tag = "H"
+			end
 		end
 		if o.frill then
 			for i = 0, 2 do
@@ -376,7 +388,7 @@ function FACES.dragon(b, head, R, o) -- armoured: a broad wedge, brow ridges, no
 	if o.noseHorn then
 		b:cone("horn", head + v(0, 0.02, -(0.66 + len)) * R, head + v(0, o.noseHorn, -(0.86 + len)) * R, 0.15 * R, 0.02 * R)
 	end
-	jaw(b, head, R, v(0, -0.5, -0.3), v(0, -0.52, -(0.66 + len)), 0.42 * wide, 0.22 * wide, o.jawGroup)
+	jaw(b, head, R, v(0, -0.56, -0.25), v(0, -1.06, -(0.62 + len)), 0.42 * wide, 0.24 * wide, o.jawGroup or "body")
 	if o.chinSpikes then
 		b.tag = "J"
 		for i = 0, 2 do
@@ -458,12 +470,13 @@ local SMOOTH: { [string]: boolean } = { seal = true, whale = true, wide = true, 
 
 local function quad(colors: any, o: any): any
 	local b = new(colors)
-	local L, H, W = o.length or 2.6, o.leg or 1.1, o.width or 1.7
+	local L, H, W = (o.length or 2.6) * 1.12, o.leg or 1.1, o.width or 1.7
+	H = if H > 0 then H * 1.12 + 0.12 else 0
 	local bodyY = H + W * 0.42
 	local front = v(0, bodyY + (o.chest or 0.15), -L * 0.34)
 	b:ball("body", v(0, bodyY, L * 0.12), v(W, W * 0.95, L))
 	b:ball("body", front, v(W * 1.02, W * 1.02, L * 0.6))
-	b:ball("belly", v(0, bodyY - W * 0.16, -L * 0.06), v(W * 0.84, W * 0.78, L * 0.98))
+	b:ball("belly", v(0, bodyY - W * 0.16, -L * 0.06), v(W * 0.66, W * 0.84, L * 0.9))
 	if H > 0 then
 		local r = o.legR or 0.27
 		b:both(function(s: number)
@@ -484,9 +497,6 @@ local function quad(colors: any, o: any): any
 				for t = -1, 1 do
 					b:ball(if o.sock then "sock" else "body", v(s * W * 0.35 + t * r * 0.68, r * 0.5, z - r * 1.45), v(r * 0.86, r * 0.95, r * 1.15))
 				end
-				for c = 1, if SMOOTH[o.face or "dog"] then 0 else 3 do -- a feather of fur behind the ankle
-					b:cone("fur", v(s * W * 0.35 + (c - 2) * r * 0.5, r * (1.5 + c % 2 * 0.4), z + r * 0.4), v(s * W * 0.35 + (c - 2) * r * 0.9, r * 0.75, z + r * 1.7), r * 0.42, r * 0.05)
-				end
 				if o.claws then
 					for c = -1, 1 do
 						b:cone("horn", v(s * W * 0.35 + c * r * 0.6, r * 0.5, z - r * 1.85), v(s * W * 0.35 + c * r * 0.7, r * 0.15, z - r * (2 + o.claws)), r * 0.28, r * 0.06)
@@ -497,8 +507,8 @@ local function quad(colors: any, o: any): any
 	end
 	b.tag = ""
 	-- Neck and head
-	local R = o.head or 0.95
-	local neck = o.neck or 0.45
+	local R = (o.head or 0.95) * (if o.face == "dragon" then 1 elseif o.trunk or o.face == "whale" or o.face == "seal" then 0.95 else 0.86)
+	local neck = (o.neck or 0.45) + 0.12
 	local head = v(0, front.Y + W * 0.2 + neck, -L * 0.5 - R * 0.42 - (o.reach or 0))
 	b:cone("body", front + v(0, W * 0.12, -0.1), head, W * 0.36, R * 0.62)
 	b.tag = "H"
@@ -674,12 +684,6 @@ local function quad(colors: any, o: any): any
 		end)
 	end
 	b.tag = ""
-	for row = 0, if smooth then -1 else 1 do -- chest ruff
-		for i = -2 + row * 0.5, 2 - row * 0.5 do
-			local a = front + v(i * W * 0.17, -W * (0.02 + row * 0.2) - math.abs(i) * 0.03, -L * 0.27 + math.abs(i) * W * 0.05)
-			b:cone("fur", a, a + v(i * W * 0.07, -W * 0.34, -W * 0.07), W * 0.13, W * 0.015)
-		end
-	end
 	local back = {}
 	for i = 0, 4 do
 		back[i + 1] = v(0, bodyY + W * (0.5 - math.abs(i - 1.6) * 0.035), -L * 0.3 + i * L * 0.2)
@@ -1047,6 +1051,15 @@ local function coatOf(info: any): string
 	return if info.kind == "bird" then "feather" elseif info.kind == "serpent" or info.kind == "bug" then "scale" elseif info.kind == "floaty" then "sleek" else COATS[info.face or ""] or "fur"
 end
 
+local FIRES: { [string]: { Color3 } } = {
+	z1 = { rgb(0, 150, 50), rgb(70, 220, 20), rgb(230, 245, 50) },
+	z2 = { rgb(215, 60, 0), rgb(255, 130, 10), rgb(255, 215, 60) },
+	z3 = { rgb(10, 70, 240), rgb(20, 150, 255), rgb(130, 235, 255) },
+	z4 = { rgb(225, 20, 0), rgb(255, 92, 0), rgb(255, 200, 20) },
+	z5 = { rgb(80, 10, 220), rgb(170, 30, 255), rgb(255, 120, 250) },
+	z6 = { rgb(225, 0, 70), rgb(255, 60, 140), rgb(255, 180, 215) },
+	z7 = { rgb(220, 15, 30), rgb(255, 130, 10), rgb(255, 225, 90) },
+}
 local function adorn(b: any, id: string)
 	local theme, i = THEMES[string.sub(id, 1, 2)], b.info
 	local function give(name: string, color: Color3, glow: boolean?)
@@ -1062,6 +1075,54 @@ local function adorn(b: any, id: string)
 	local bright = body.R + body.G + body.B > 1.5
 	give("fur", if b.looks.fur then b.looks.fur.color else (if bright then body:Lerp(DARK, 0.12) else body:Lerp(WHITE, 0.2)):Lerp(theme.b, 0.12))
 	give("mark", body:Lerp(if bright then theme.b else theme.a, 0.55))
+	-- The rarest ones burn: pixel flames in the colours of their home, round their feet and along their back.
+	local rarity = tonumber(string.sub(id, 4, 4)) or 8
+	if string.sub(id, 1, 2) == "z7" then
+		rarity += 2
+	end
+	if rarity >= 5 then -- bracelets
+		give("gold", rgb(255, 196, 40))
+		for _, leg in i.ankles or {} do
+			b.tag = leg.tag
+			b:cone("gold", leg.at - v(0, leg.r * 0.2, 0), leg.at + v(0, leg.r * 0.2, 0), leg.r * 1.34, leg.r * 1.34)
+		end
+	end
+	if rarity >= 6 then
+		local fire = FIRES[string.sub(id, 1, 2)] or FIRES.z4
+		for k, name in { "fa", "fb", "fc" } do
+			give(name, fire[k], true)
+		end
+		local W = i.W
+		local px = W * 0.1
+		local seed = Random.new(string.byte(id, 2) * 31 + string.byte(id, 4) * 7)
+		-- A flame made of pixels: tall in the middle, ragged at the top, hot at the heart.
+		local function flame(frame: CFrame, wide: number, tall: number)
+			for x = -wide, wide do
+				local top = math.max(1, math.floor(tall * (1 - (math.abs(x) / (wide + 1)) ^ 1.5) * seed:NextNumber(0.6, 1.12) + 0.5))
+				for y = 0, top - 1 do
+					local heat = (1 - y / tall) * (1 - math.abs(x) / (wide + 1.2))
+					table.insert(b.shapes, { tag = b.tag, group = if heat > 0.62 then "fc" elseif heat > 0.36 then "fb" else "fa", kind = "ball", size = v(1, 1, 1) * px * (if y == top - 1 then 0.82 else 1), cf = frame * CFrame.new(x * px, (y + 0.5) * px, seed:NextNumber(-0.25, 0.25) * px) })
+				end
+			end
+		end
+		b.tag = "C"
+		b.joints.C = v(i.center.X, 0, i.center.Z)
+		local rx, rz = W * 1.05, math.max(W * 1.05, i.L * 0.72)
+		local clumps = if rarity >= 8 then 11 elseif rarity == 7 then 9 else 6
+		for k = 1, clumps do
+			local a = k / clumps * math.pi * 2
+			local p = b.joints.C + v(math.cos(a) * rx, 0, math.sin(a) * rz)
+			flame(CFrame.lookAt(p, b.joints.C) * CFrame.Angles(-0.28, 0, 0), 3, seed:NextInteger(6, if rarity >= 8 then 13 else 10))
+		end
+		b.tag = ""
+		for n = 2, if rarity >= 7 then 5 else 3 do
+			flame(CFrame.new(i.back[math.min(n, #i.back)] - v(0, px, 0)) * CFrame.Angles(0, n * 1.3, 0), 2, seed:NextInteger(4, 7))
+		end
+		if rarity >= 7 then
+			b.tag = "H"
+			flame(CFrame.new(i.top - v(0, px * 1.5, -i.R * 0.3)), 2, 5)
+		end
+	end
 	b.tag = ""
 	return b
 end
