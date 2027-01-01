@@ -148,10 +148,8 @@ local news = {
 	end,
 	bag = function(level)
 		local tier = Rules.bagTier(level)
-		if tier > Rules.bagTier(level - 1) then
-			return show("bag", tier)
-		end
-		Hud.pop(`BAG LEVEL {level}`, "Bigger bag, more power!", Config.Bags[tier].glow)
+		local new = tier > Rules.bagTier(level - 1)
+		Hud.pop(if new then `{Config.Bags[tier].name}!` else `BAG LEVEL {level}`, if new then "A brand new bag!" else "Bigger bag, more power!", Config.Bags[tier].glow)
 		Sound.play("level", 1, 0.7)
 		local bag = World.knock(player:GetAttribute("Plot") or 0, 6)
 		if bag then

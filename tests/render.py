@@ -62,6 +62,8 @@ if eye!='scene': o.location=P(eye); o.rotation_euler=(P(look)-P(eye)).to_track_q
 S.collection.objects.link(o); S.camera=o
 if eye=='scene':
     m=np.array(d['cam']); R=C@m[3:].reshape(3,3); o.matrix_world=mathutils.Matrix.Translation(C@m[:3])@mathutils.Matrix(R.tolist()).to_4x4(); cam.angle=math.radians(d['fov'])
-sun=bpy.data.lights.new('s','SUN'); sun.energy=1.2 if night else 4.2; sun.angle=.02; o=bpy.data.objects.new('s',sun); o.rotation_euler=(.7,.35,.4); S.collection.objects.link(o)
-S.world=bpy.data.worlds.new('w'); S.world.use_nodes=True; bg=S.world.node_tree.nodes['Background']; bg.inputs[0].default_value=(.03,.02,.16,1) if night else (.25,.5,.95,1); bg.inputs[1].default_value=1.2 if night else 1.15
+sun=bpy.data.lights.new('s','SUN'); sun.use_shadow=False; sun.energy=1.0 if night else 2.5; sun.angle=.02; o=bpy.data.objects.new('s',sun); o.rotation_euler=(.7,.35,.4); S.collection.objects.link(o)
+S.world=bpy.data.worlds.new('w'); S.world.use_nodes=True; bg=S.world.node_tree.nodes['Background']; bg.inputs[0].default_value=(.03,.02,.16,1) if night else (.03,.13,.85,1); bg.inputs[1].default_value=1.0
+# The camera sees the sky, but the light on things is even and nearly white, as the game's ambient is.
+T=S.world.node_tree; lp=T.nodes.new('ShaderNodeLightPath'); a=T.nodes.new('ShaderNodeBackground'); a.inputs[0].default_value=(.42,.38,.72,1) if night else (.62,.61,.68,1); a.inputs[1].default_value=.8; mx=T.nodes.new('ShaderNodeMixShader'); T.links.new(lp.outputs['Is Camera Ray'],mx.inputs[0]); T.links.new(a.outputs[0],mx.inputs[1]); T.links.new(bg.outputs[0],mx.inputs[2]); T.links.new(mx.outputs[0],T.nodes['World Output'].inputs[0])
 S.render.engine='CYCLES'; S.cycles.samples=12; S.cycles.use_denoising=True; S.cycles.max_bounces=3; S.cycles.transparent_max_bounces=24; S.view_settings.view_transform='Standard'; S.render.resolution_x=1180; S.render.resolution_y=760; S.render.filepath=out; bpy.ops.render.render(write_still=True)

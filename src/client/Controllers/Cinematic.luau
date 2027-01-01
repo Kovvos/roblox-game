@@ -675,124 +675,34 @@ local function scene(fn, early)
 	end
 end
 
--- The opening: charge up the lane past roaring beasts, take a giant glove to the face, and meet the title.
+-- The opening: one slow glide over the pens with the name of the game, then down to you. Nothing else.
 -- ready() is called once the first frame is up, so the loading card can fade away.
 function Cinematic.welcome(ready)
 	scene(function()
 		local Art = require(Shared.Art)
-		local casts = {}
-		local function cast(id, tall, at, offset)
-			local size = ModelLibrary.bounds(id)
-			local rig = Rig.new(id, { scale = tall / size.Y })
-			rig.model.Parent = workspace
-			table.insert(casts, { rig = rig, at = at, offset = offset })
-		end
-		local deep = -320
-		cast("z3r7", 26, cf(-27, 0, -236) * ang(0, math.pi + 0.5, 0), 0.1)
-		cast("z2r8", 24, cf(28, 0, -160) * ang(0, math.pi - 0.5, 0), 0.75)
-		cast("z1r8", 30, cf(-28, 0, -84) * ang(0, math.pi + 0.5, 0), 1.35)
-		local function play(now)
-			for _, one in casts do
-				local t = now - one.offset
-				if t > 0 and t < 1.7 then
-					Rig.act(one.rig, one.at, "roar", t, 1.7, now)
-				else
-					Rig.pose(one.rig, one.at, "idle", now)
-				end
-			end
+		local line = Config.Hub.Length - Config.PenSize.Depth
+		local function glide(t)
+			look(v(-40 + 30 * t, 34 - 6 * t, line - 88 + 8 * t), v(0, 17, line + 14), 72)
 		end
 		skipLabel.Visible = false
-		look(v(0, 9, deep), v(0, 12, deep + 60), 78)
-		play(0)
+		glide(0)
 		RunService.RenderStepped:Wait()
 		if ready then
 			ready()
 		end
-		Sound.play("bell", 1, 0.8)
-		Sound.play("riser", 0.55, 0.45)
-		task.delay(0.35, function()
-			skipLabel.Visible = stage.Visible
-		end)
-		local roared = 0
-		during(2.5, function(t, now)
-			local e = t * t * 0.55 + t * 0.45
-			local z = deep + 290 * e
-			look(v(math.sin(t * 7) * 7, 8 + math.sin(t * 5) * 2, z), v(math.sin(t * 7 + 0.9) * 10, 13, z + 50), 78 + t * 12)
-			play(now)
-			if roared < #casts and now > casts[roared + 1].offset then
-				roared += 1
-				Sound.play("roar", 0.8 + roared * 0.12, 0.75)
-				Fx.shake(0.5, 0.5)
-			end
-		end)
-		-- The glove
-		if not skipped then
-			local glove = Gloves.build(1, 7)
-			glove.Parent = workspace
-			Sound.play("lunge", 0.7, 0.9)
-			during(0.5, function(t)
-				local eye = v(0, 10, -30)
-				glove:PivotTo(CFrame.lookAt(v(0, 16 - 6 * t, 110 - 128 * t * t), eye) * ang(0, 0, t * 5))
-				look(eye, v(0, 12, 20), 90 - t * 16)
-			end)
-			glove:Destroy()
-		end
-		for _, one in casts do
-			one.rig.model:Destroy()
-		end
-		table.clear(casts)
-		-- The title
-		local line = Config.Hub.Length - Config.PenSize.Depth - 24
-		for i, id in if State.setting("fast") then { "z1r4", "z1r8", "z4r5" } else { "z1r5", "z3r7", "z1r4", "z1r8", "z4r5", "z3r6" } do
-			local n = if State.setting("fast") then 3 else 6
-			cast(id, if i % 2 == 0 then 25 else 17, cf((i - (n + 1) / 2) * 31, 0, line + (i % 2) * -9), i * 0.28)
-		end
-		skipped = false
-		whiteout(1)
-		Sound.play("ko", 0.85, 1)
-		Sound.play("win", 1, 0.8)
-		Fx.shake(2.2, 0.6)
-		local holder = make("Frame", { Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(800 * Kit.k, 469 * Kit.k), BackgroundTransparency = 1, ZIndex = 36, Parent = stage })
+		local holder = make("Frame", { Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(800 * Kit.k, 469 * Kit.k), BackgroundTransparency = 1, ZIndex = 36, Parent = stage })
 		if Art.logo then
 			make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art.logo, ScaleType = Enum.ScaleType.Fit, ZIndex = 36, Parent = holder })
 		else
 			Kit.text("BOX AN", 110 * Kit.k, { Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.32), ZIndex = 36, Parent = holder }, 10)
 			Kit.text("ANIMAL!", 160 * Kit.k, { Position = UDim2.fromScale(0, 0.44), Size = UDim2.fromScale(1, 0.4), TextColor3 = C.Gold, ZIndex = 36, Parent = holder }, 12)
 		end
-		local zoom = make("UIScale", { Scale = 3.2, Parent = holder })
-		Kit.tween(zoom, 0.34, { Scale = 1 }, Enum.EasingStyle.Back)
-		Fx.confetti(v(0, 34, line - 30), 70)
-		local said, LINES = 0, { { "TRAIN!", 0.2, C.Orange }, { "PUNCH!", 0.5, C.Red }, { "COLLECT!", 0.8, C.Green } }
-		local function orbit(now)
-			local a = -0.5 + now * 0.16
-			look(v(math.sin(a) * 86, 15 + now * 1.4, line - math.cos(a) * 86), v(0, 22, line), 62)
-			play(now)
-			holder.Rotation = math.sin(now * 2) * 1.2
-			if said < 3 and now > 0.7 + said * 0.42 then
-				said += 1
-				local item = LINES[said]
-				local _, pop = words(item[1], 64, 0.82, item[3], { Position = UDim2.fromScale(item[2], 0.82), Size = UDim2.fromOffset(440, 80), Rotation = (said - 2) * 4 })
-				pop(2.4, 0.2)
-				Sound.punch(0.5 + said * 0.14)
-				Fx.shake(0.6, 0.2)
-			end
-		end
-		during(4.6, function(_, now)
-			orbit(now)
-		end)
-		-- Down to you
-		skipped = false
+		local zoom = make("UIScale", { Scale = 0, Parent = holder })
+		Kit.tween(zoom, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+		Sound.play("win", 1, 0.6)
+		during(2.3, glide)
 		Kit.tween(zoom, 0.25, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
-		for _, child in stage:GetChildren() do
-			if child ~= skipLabel and child ~= black and child ~= holder then
-				child:Destroy()
-			end
-		end
-		skipLabel.Visible = false
-		Sound.play("swing", 0.6, 0.5)
-		local eye, aim = workspace.CurrentCamera.CFrame.Position, v(0, 22, line)
-		local patience = os.clock()
-		local root
+		local root, patience = nil, os.clock()
 		repeat -- a slow phone may still be putting the player together
 			root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			if not root then
@@ -801,54 +711,9 @@ function Cinematic.welcome(ready)
 		until root or os.clock() - patience > 8
 		if root then
 			local at = root.CFrame
-			fly(1.1, { eye, aim, 62 }, { (at * cf(0, 9, 18)).Position, at.Position + v(0, 3, 0), 70 }, function(_, now)
-				play(4.6 + now)
-			end)
-		end
-		for _, one in casts do
-			one.rig.model:Destroy()
+			fly(0.9, { workspace.CurrentCamera.CFrame.Position, v(0, 17, line + 14), 72 }, { (at * cf(0, 9, 18)).Position, at.Position + v(0, 3, 0), 70 })
 		end
 	end, true)
-end
-
--- A new kind of bag: it drops onto its stand and shows off.
-function Cinematic.bag(tier: number)
-	local look0 = Config.Bags[tier]
-	scene(function()
-		local pens = game:GetService("ReplicatedStorage"):FindFirstChild("Pens")
-		local plot = tostring(player:GetAttribute("Plot"))
-		local pen = pens and pens:FindFirstChild(plot)
-		if not pen then
-			return
-		end
-		local at = pen:GetAttribute("Origin") * cf(33, 0, -Config.PenSize.Depth / 2 - 8)
-		local function from(x, y, z)
-			return (at * cf(x, y, -z)).Position
-		end
-		local stop = Fx.rays(from(0, 11, -4), look0.glow, 26, 14)
-		Sound.play("riser", 1.3, 0.5)
-		during(0.7, function(t)
-			look(from(10 - t * 4, 5, 34 - t * 8), from(0, 10, 0), 62)
-		end)
-		whiteout(0.7)
-		Sound.play("ko", 0.9, 0.9)
-		Sound.play("level", 1, 0.8)
-		Fx.shake(1.3, 0.5)
-		Fx.ring(cf(from(0, 0.4, 0)), look0.glow, 34, 0.9, nil, 4)
-		Fx.burst(from(0, 11, 0), { look0.glow, look0.band, C.White }, 30, 34, 1.3)
-		local _, popA = words("NEW PUNCHING BAG", 38, 0.76, C.White)
-		local _, popB = words(look0.name, 80, 0.86, look0.glow)
-		popA(1.8)
-		popB(2.6, 0.26)
-		during(2.1, function(t, now)
-			local a = -0.5 + t
-			look(from(math.sin(a) * 24, 6 + t * 3, math.cos(a) * 24), from(0, 10.5, 0), 60)
-			if now > 0.5 and now < 0.55 then
-				World.knock(tonumber(plot) or 0, 7)
-			end
-		end)
-		stop()
-	end)
 end
 
 -- Somewhere new is in reach: fly through its gate.

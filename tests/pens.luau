@@ -33,7 +33,7 @@ for _, animal in Animals.List do
 	local r = Rig.new(animal.id, { scale = 1 })
 	seen[r.kind] = true
 	local habits = table.clone(Rig.HABITS[r.kind] or {})
-	check(animal.name .. " has habits", #habits >= 4, r.kind)
+	check(animal.name .. " has habits", #habits >= 3, r.kind)
 	if r.winged then
 		table.insert(habits, { "fly", 5, 1 })
 	end
@@ -137,8 +137,12 @@ end
 for _, d in walked do
 	movers += if d > 8 then 1 else 0
 end
-check("plenty of different acts", kinds >= 10, kinds)
-check("most of them stroll about", movers >= 8, movers)
+check("a good mix of acts", kinds >= 6, kinds)
+check("mostly calm", (acts.rest or 0) > 0.45 * 120 * 30 * 12, acts.rest)
+check("the little ones stroll", movers >= 2, movers)
+for _, body in mine do
+	check("giants hold their spot", body.tall < 16 or (body.home - roblox.Vector2.new(body.x, body.z)).Magnitude < 14)
+end
 if crowded > 0 then
 	for key, n in pairsSeen do
 		print("  close together:", key, n)

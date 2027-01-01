@@ -501,7 +501,7 @@ local function portal(parent, at, words, stone, glow)
 		local out = at * cf(math.cos(a) * 13.5, 4 + math.sin(a) * 15, 0) * ang(0, 0, a)
 		part(parent, v(6 + (i % 2) * 1.5, 5.4, 7), out, stone)
 		if i % 2 == 0 then
-			prop(parent, "crystal", (out * cf(2.8, 0, -1.5)).Position, 0.75)
+			prop(parent, "crystal", (out * cf(2.8, 0, -1.5)).Position, 1.15)
 		end
 		part(parent, v(1, 4.9, 1), at * cf(math.cos(a) * 9.9, 4 + math.sin(a) * 11.4, -3.2) * ang(0, 0, a), glow, NEON)
 	end
@@ -560,14 +560,14 @@ local function hub(map)
 	end
 	part(folder, v(W * 2, 0.7, 0.9), v(0, 0.3, 15.8), rgb(255, 255, 255), NEON)
 	entrance(folder)
-	scaled(folder, cf(-92, 0, 34), 1, "Tree", function(group)
+	scaled(folder, cf(-92, 0, 36), 1.25, "Tree", function(group)
 		bigTree(group, Vector3.zero)
 	end)
 	local stations = Instance.new("Folder")
 	stations.Name = "Stations"
 	stations.Parent = map
 	local function shop(at, words, stripe, goods, keeper, panel)
-		scaled(folder, at, 1.55, words, function(group)
+		scaled(folder, at, 2.3, words, function(group)
 			stall(group, CFrame.identity, words, stripe, function(counter)
 				goods(group, counter)
 			end)
@@ -577,42 +577,42 @@ local function hub(map)
 			animal:PivotTo(cf(0, 0.6, 0.2))
 			animal.Parent = group
 		end)
-		station(stations, (at * cf(0, 0, -17)).Position, 10, stripe, panel)
+		station(stations, (at * cf(0, 0, -25)).Position, 14, stripe, panel)
 	end
-	shop(cf(-(HW - 18), 0, 36) * ang(0, -math.pi / 2, 0), "SELL", RED, function(group, at)
+	shop(cf(-(HW - 36), 0, 34) * ang(0, -math.pi / 2, 0), "SELL", RED, function(group, at)
 		for i = -1, 1 do
 			part(group, v(3, 0.6, 1.7), at * cf(i * 3.8, 0.3, 0), rgb(60, 190, 80))
 			part(group, v(0.7, 0.7, 1.8), at * cf(i * 3.8, 0.3, 0), rgb(255, 246, 210))
 		end
 	end, "z3r3", "Sell")
-	shop(cf(-(HW - 18), 0, 84) * ang(0, -math.pi / 2, 0), "GLOVE SHOP", rgb(50, 170, 255), function(group, at)
+	shop(cf(-(HW - 36), 0, 92) * ang(0, -math.pi / 2, 0), "GLOVE SHOP", rgb(50, 170, 255), function(group, at)
 		for i, tier in { 3, 5, 9 } do
 			local glove = Gloves.build(tier, 0.9)
 			glove:PivotTo(at * cf((i - 2) * 4.2, 1.1, 0) * ang(0.2, 0.5, 0))
 			glove.Parent = group
 		end
 	end, "z1r3", "Gloves")
-	scaled(folder, cf(92, 0, 28), 1.4, "Champion", function(group)
+	scaled(folder, cf(90, 0, 30), 2, "Champion", function(group)
 		champion(group, CFrame.identity)
 		billboard(group, v(0, 33, 0), "REBIRTH", GOLD, 18, 4.4)
 	end)
-	station(stations, v(92, 0, 55), 10, rgb(255, 214, 40), "Rebirth")
+	station(stations, v(90, 0, 64), 14, rgb(255, 214, 40), "Rebirth")
 	scaled(folder, cf(-68, 0, 26) * ang(0, math.pi, 0), 1.1, "Snowman", function(group)
 		snowman(group, CFrame.identity)
 	end)
 	-- The egg stand, which opens the shop.
-	local nest = v(138, 0, 26)
-	part(folder, v(2, 22, 22), cf(nest + v(0, 1, 0)) * ang(0, 0, math.pi / 2), rgb(44, 110, 230), { Shape = Enum.PartType.Cylinder })
-	part(folder, v(1.2, 18, 18), cf(nest + v(0, 2.4, 0)) * ang(0, 0, math.pi / 2), SNOW, { Shape = Enum.PartType.Cylinder })
-	part(folder, v(0.5, 23, 23), cf(nest + v(0, 1.9, 0)) * ang(0, 0, math.pi / 2), GOLD, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, MaterialVariant = "", CanCollide = false })
-	local egg = ModelLibrary.build("egg", { scale = 7.5 })
+	local nest = v(146, 0, 30)
+	part(folder, v(2, 30, 30), cf(nest + v(0, 1, 0)) * ang(0, 0, math.pi / 2), rgb(44, 110, 230), { Shape = Enum.PartType.Cylinder })
+	part(folder, v(1.2, 25, 25), cf(nest + v(0, 2.4, 0)) * ang(0, 0, math.pi / 2), SNOW, { Shape = Enum.PartType.Cylinder })
+	part(folder, v(0.5, 31.5, 31.5), cf(nest + v(0, 1.9, 0)) * ang(0, 0, math.pi / 2), GOLD, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, MaterialVariant = "", CanCollide = false })
+	local egg = ModelLibrary.build("egg", { scale = 10.5 })
 	egg.Name = "StandEgg"
 	egg:PivotTo(cf(nest + v(0, 3, 0)))
 	egg.Parent = folder
-	billboard(folder, nest + v(0, 29, 0), "HATCH EGGS", rgb(140, 226, 255), 26, 5)
-	station(stations, nest + v(0, 0, 25), 10, rgb(90, 190, 255), "Shop")
-	scaled(folder, cf(Config.Hub.Portal + v(8, 0, 0)) * ang(0, math.pi / 2, 0), 1.5, "Portal", function(group)
-		portal(group, CFrame.identity, "FROST CAVERN", rgb(70, 80, 118), rgb(90, 214, 255))
+	billboard(folder, nest + v(0, 38, 0), "HATCH EGGS", rgb(140, 226, 255), 26, 5)
+	station(stations, nest + v(0, 0, 33), 14, rgb(90, 190, 255), "Shop")
+	scaled(folder, cf(Config.Hub.Portal + v(8, 0, 0)) * ang(0, math.pi / 2, 0), 2, "Portal", function(group)
+		portal(group, CFrame.identity, "FROST CAVERN", rgb(62, 60, 92), rgb(150, 90, 255))
 	end)
 	local boards = Instance.new("Folder")
 	boards.Name = "Leaderboards"

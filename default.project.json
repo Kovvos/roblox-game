@@ -56,10 +56,10 @@
           0.62,
           0.7
         ],
-        "Brightness": 2.9,
+        "Brightness": 1.9,
         "ClockTime": 14,
         "GeographicLatitude": 25,
-        "GlobalShadows": true,
+        "GlobalShadows": false,
         "EnvironmentDiffuseScale": 0.4,
         "EnvironmentSpecularScale": 0.35,
         "Technology": "ShadowMap",
@@ -82,7 +82,7 @@
             0.9
           ],
           "Glare": 0,
-          "Haze": 0.5
+          "Haze": 0
         }
       },
       "Sky": {
@@ -102,8 +102,8 @@
       "Color": {
         "$className": "ColorCorrectionEffect",
         "$properties": {
-          "Saturation": 0.3,
-          "Contrast": 0.14
+          "Saturation": 0.25,
+          "Contrast": 0.08
         }
       },
       "Blur": {

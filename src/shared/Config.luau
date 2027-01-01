@@ -12,7 +12,7 @@ Config.Hub = { HalfWidth = 184, Length = 214, Portal = Vector3.new(168, 0, 54) }
 Config.PenSize = { Width = 88, Depth = 84 }
 
 Config.Zones = {
-	{ name = "SNOWY MEADOW", need = 0, floor = rgb(24, 226, 20), floor2 = rgb(14, 200, 14), wall = rgb(188, 114, 68), wall2 = rgb(166, 97, 56), top = rgb(34, 238, 22), top2 = rgb(16, 208, 14), sky = "day" },
+	{ name = "SNOWY MEADOW", need = 0, floor = rgb(20, 212, 14), floor2 = rgb(12, 188, 10), wall = rgb(176, 86, 42), wall2 = rgb(150, 70, 32), top = rgb(64, 226, 14), top2 = rgb(38, 196, 10), sky = "day" },
 	{ name = "CLAY CANYON", need = 1500, floor = rgb(238, 190, 104), floor2 = rgb(226, 172, 84), wall = rgb(196, 96, 58), wall2 = rgb(178, 82, 48), top = rgb(246, 152, 88), top2 = rgb(230, 130, 72), sky = "day" },
 	{ name = "FROST HOLLOW", need = 150e3, floor = rgb(224, 242, 255), floor2 = rgb(202, 228, 250), wall = rgb(96, 150, 208), wall2 = rgb(82, 134, 194), top = rgb(246, 252, 255), top2 = rgb(222, 240, 255), sky = "frost" },
 	{ name = "CANDY CANE LANE", need = 12e6, floor = rgb(255, 176, 208), floor2 = rgb(255, 236, 244), wall = rgb(206, 44, 66), wall2 = rgb(244, 236, 240), top = rgb(255, 250, 252), top2 = rgb(255, 208, 226), sky = "frost" },

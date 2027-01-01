@@ -213,11 +213,6 @@ local function settle(where)
 end
 assert(Cinema.playing(), "no opening")
 assert(not canvas.Visible, "menus showing during the opening")
-rig.step(0.05)
-shot("welcome", true)
-rig.step(0.25)
-shot("glovefly", true)
-rig.step(3)
 shot("title", true)
 settle("welcome")
 shot("hud", true)
@@ -352,8 +347,6 @@ do
 	end
 	fail("night")
 end
-film("bag", { "bag", 19 }, { 1.5 })
-settle("bag")
 film("glove", { "glove", 9 }, { 1.6 })
 settle("glove")
 film("rebirth", { "rebirth", 2 }, { 1.7, 1.3 })

@@ -5,7 +5,7 @@ Writes assets/models/ID.glb, src/shared/ModelBounds.luau (where each piece sits)
 Usage: lune run tools/export.luau all && python3 tools/lowpoly.py [id ...]
 Pieces per moving part: solid (main colour), accent, face (never recoloured), any glowing colour.
 """
-import io, json, os, re, sys
+import colorsys, io, json, os, re, sys
 import numpy as np, trimesh, fast_simplification
 from skimage import measure
 from PIL import Image, ImageDraw
@@ -40,8 +40,8 @@ def smooth(m):
     return n
 
 def chisel(m, plain):
-    """Corner normals halfway between soft and flat: rounded from afar, carved up close. Eyes stay smooth."""
-    s, k = smooth(m)[m.faces], 0 if plain else .62; n = s * (1 - k) + m.face_normals[:, None] * k; return n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9)
+    """Flat facets, like cut blocks. Eyes stay smooth."""
+    s, k = smooth(m)[m.faces], 0 if plain else .94; n = s * (1 - k) + m.face_normals[:, None] * k; return n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9)
 
 def shade(c, k): return tuple(int(np.clip(x * 255 * k + (10 if k < 1 else 0) * (i == 2), 0, 255)) for i, x in enumerate(c))
 
@@ -49,15 +49,19 @@ def sheet(colors, coat):
     """One square per colour, with the animal's coat drawn into it twice across, so it tiles every 2 units."""
     h = np.tile(pattern(coat, CELL // 2), (2, 2)); out = np.zeros((CELL * max(1, -(-len(colors) // 8)), CELL * 8, 3))
     for i, (c, plain) in enumerate(colors):
-        x0, y0 = i % 8 * CELL, i // 8 * CELL; k = np.ones_like(h) if plain else 1 + DEPTH[coat] * (h - .58) * 1.5
+        x0, y0 = i % 8 * CELL, i // 8 * CELL; k = np.ones_like(h) if plain else 1 + DEPTH[coat] * (h - .58) * .35
         out[y0:y0 + CELL, x0:x0 + CELL] = np.array(c) * k[..., None] + (0 if plain else 9) * (k[..., None] - 1)
     f = io.BytesIO(); Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f, 'JPEG', quality=88, subsampling=0); f.seek(0); return Image.open(f)  # a tenth of the size of a PNG
 
-TONES = (.74, .87, 1, 1.07, 1.14)
+def vivid(c):
+    """Pushes a colour toward pure and bright. Near-greys stay as they are."""
+    h, s, v = colorsys.rgb_to_hsv(*c); return colorsys.hsv_to_rgb(h, min(1, s * 1.22) if s > .12 else s, min(1, v * 1.1 + .05))
+
+TONES = (.62, .8, 1, 1.13, 1.26)
 def tones(m, lo, hi):
-    """Darker underneath, lighter on top, with every facet a touch different, so shapes never look like blown-up rubber."""
-    y = (m.triangles_center[:, 1] - lo) / max(hi - lo, 1e-6); r = np.random.default_rng(len(m.faces)).normal(0, .5, len(m.faces))
-    return np.clip(np.round(2 + m.face_normals[:, 1] * 1.15 + (y - .5) * 1.1 + r), 0, 4).astype(int)
+    """Dark underneath, bright on top, in clear steps, so the shape reads from across the map."""
+    y = (m.triangles_center[:, 1] - lo) / max(hi - lo, 1e-6); r = np.random.default_rng(len(m.faces)).normal(0, .2, len(m.faces))
+    return np.clip(np.round(2 + m.face_normals[:, 1] * 1.25 + (y - .5) * 1.3 + r), 0, 4).astype(int)
 
 def build(item):
     allr = [reach(s) for s in item['shapes']]; low, high = min(r[0][1] for r in allr), max(r[1][1] for r in allr); big = (np.max([r[1] for r in allr], 0) - np.min([r[0] for r in allr], 0)).max(); boss = item['kind'] == 'boss'
@@ -74,9 +78,9 @@ def build(item):
             size = (np.max([reach(s)[1] for s in shapes], 0) - np.min([reach(s)[0] for s in shapes], 0)).max(); thin = min(min(s['s'][:2]) for s in shapes)
             h = max(min(size / 40, max(thin, .04) / 2.2), size / 110); m = melt(shapes, (.22 if g == 'body' else .10) * min(1, big / 5), h)
             if m is None or len(m.faces) < 8: m = trimesh.util.concatenate([ball(s, 1) for s in shapes if s['k'] == 'ball'] or [trimesh.creation.icosphere(1, .05)])
-            m.merge_vertices(); goal = int(np.clip(m.area * (44 if g == 'body' else 46) * (6 / big) ** 1.2, 80, 2400 if boss else 1500))
+            m.merge_vertices(); goal = int(np.clip(m.area * (13 if g == 'body' else 17) * (6 / big) ** 1.2, 60, 1100 if boss else 620))
             if len(m.faces) > goal: v, f = fast_simplification.simplify(m.vertices.astype(np.float32), m.faces.astype(np.int32), target_count=goal, agg=4); m = trimesh.Trimesh(v, f, process=True)
-        base = look['c']
+        base = look['c'] if r == 'face' else vivid(look['c'])
         V, F, N = m.vertices, m.faces, m.face_normals
         plain = r == 'face'; tone = np.zeros(len(F), int) if plain or look['glow'] else tones(m, low, high); ids = [swatch(shade(base, k), plain) for k in ((1,) if plain else TONES)]
         pieces.setdefault((t, r), []).append((V[F], N, np.array(ids)[tone], look['glow'], base, chisel(m, plain)))

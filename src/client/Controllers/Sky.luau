@@ -2,17 +2,18 @@
 -- Light, sky and snowfall. Each zone has its own mood, and events and night change the hub.
 local Lighting = game:GetService("Lighting")
 local Config = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").Config)
+local Art = require(game:GetService("ReplicatedStorage").Shared.Art)
 local Kit = require(script.Parent.Parent.UI.Kit)
 local State = require(script.Parent.State)
 local Sky = {}
 local rgb = Color3.fromRGB
 
 local MOODS = {
-	day = { clock = 14, ambient = rgb(150, 150, 166), outdoor = rgb(170, 174, 190), bright = 2.6, air = rgb(194, 224, 255), density = 0.2, tint = rgb(255, 255, 255), aurora = 0 },
-	night = { clock = 0, ambient = rgb(168, 168, 206), outdoor = rgb(176, 178, 222), bright = 2.1, air = rgb(40, 50, 140), density = 0.24, tint = rgb(236, 238, 255), aurora = 0.75 },
-	frost = { clock = 6.4, ambient = rgb(130, 146, 190), outdoor = rgb(150, 172, 216), bright = 2.2, air = rgb(176, 216, 255), density = 0.3, tint = rgb(236, 246, 255), aurora = 0.5 },
-	ember = { clock = 0, ambient = rgb(186, 128, 116), outdoor = rgb(190, 126, 112), bright = 1.6, air = rgb(130, 30, 20), density = 0.36, tint = rgb(255, 232, 220), aurora = 0 },
-	galaxy = { clock = 0, ambient = rgb(168, 140, 214), outdoor = rgb(176, 142, 224), bright = 1.8, air = rgb(104, 34, 196), density = 0.3, tint = rgb(246, 232, 255), aurora = 1 },
+	day = { sky = "day", clock = 14, ambient = rgb(168, 166, 178), outdoor = rgb(178, 178, 190), bright = 1.9, air = rgb(96, 160, 255), density = 0.1, tint = rgb(255, 255, 255), aurora = 0 },
+	night = { sky = "night", clock = 14, ambient = rgb(150, 144, 196), outdoor = rgb(156, 150, 206), bright = 1.4, air = rgb(90, 50, 190), density = 0.12, tint = rgb(236, 238, 255), aurora = 0.75 },
+	frost = { sky = "day", clock = 14, ambient = rgb(160, 168, 200), outdoor = rgb(168, 180, 212), bright = 1.8, air = rgb(150, 200, 255), density = 0.16, tint = rgb(236, 246, 255), aurora = 0.5 },
+	ember = { sky = "night", clock = 14, ambient = rgb(186, 128, 116), outdoor = rgb(190, 126, 112), bright = 1.6, air = rgb(130, 30, 20), density = 0.2, tint = rgb(255, 232, 220), aurora = 0 },
+	galaxy = { sky = "night", clock = 14, ambient = rgb(168, 140, 214), outdoor = rgb(176, 142, 224), bright = 1.8, air = rgb(104, 34, 196), density = 0.16, tint = rgb(246, 232, 255), aurora = 1 },
 }
 local forced, ribbons, snow = nil, {}, nil
 
@@ -80,13 +81,22 @@ local function pick(): string
 	return if workspace:GetAttribute("Closed") then "night" else "day"
 end
 
+-- Our own painted skies. Roblox's plain one stays until the pictures are uploaded.
+local function paint(name: string)
+	if Art[`sky_{name}1`] and Art[`sky_{name}_up`] then
+		local box = Lighting.Sky
+		box.CelestialBodiesShown = false
+		for i, side in { "Bk", "Lf", "Ft", "Rt" } do
+			box["Skybox" .. side] = Art[`sky_{name}{i}`] or Art[`sky_{name}1`]
+		end
+		box.SkyboxUp, box.SkyboxDn = Art[`sky_{name}_up`], Art[`sky_{name}_dn`]
+	end
+end
+
 function Sky.start()
 	aurora()
 	snowfall()
 	local last, shown = "", 0
-	State.onChange(function(data)
-		Lighting.GlobalShadows = not data.settings.fast
-	end)
 	task.spawn(function()
 		while true do
 			local name = pick()
@@ -94,6 +104,7 @@ function Sky.start()
 				last = name
 				local mood = MOODS[name]
 				local t = 0.9
+				paint(mood.sky)
 				Kit.tween(Lighting, t, { ClockTime = mood.clock, Ambient = mood.ambient, OutdoorAmbient = mood.outdoor, Brightness = mood.bright })
 				Kit.tween(Lighting.Atmosphere, t, { Color = mood.air, Decay = mood.air, Density = mood.density })
 				Kit.tween(Lighting.Color, t, { TintColor = mood.tint })

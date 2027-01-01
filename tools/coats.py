@@ -33,8 +33,8 @@ def pattern(coat, n):
 DEPTH = {'fur': .30, 'scale': .30, 'feather': .28, 'stone': .30, 'sleek': .16}
 if __name__ == '__main__':
     for coat in DEPTH:
-        h = pattern(coat, 256); c = np.clip(1 - DEPTH[coat] * (1 - h) * 1.25, 0, 1); Image.fromarray((np.stack([c] * 3, -1) * 255).astype(np.uint8)).save(f'assets/art/coat_{coat}.png')
-        gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 2.4, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * 2.4; n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
+        h = pattern(coat, 256); c = np.clip(1 - DEPTH[coat] * (1 - h) * .5, 0, 1); Image.fromarray((np.stack([c] * 3, -1) * 255).astype(np.uint8)).save(f'assets/art/coat_{coat}.png')
+        gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * .7, (np.roll(h, -1, 0) - np.roll(h, 1, 0)) * .7; n = np.stack([-gx, gy, np.ones_like(h)], -1); n /= np.linalg.norm(n, axis=-1, keepdims=True)
         Image.fromarray(((n * .5 + .5) * 255).astype(np.uint8)).save(f'assets/art/coat_{coat}_n.png')
     Image.fromarray(np.full((16, 16, 3), 236, np.uint8)).save('assets/art/coat_rough.png') # matte
     a = np.zeros((128, 128, 4), np.uint8); a[..., :3] = 255; a[:64, :64, 3] = a[64:, 64:, 3] = 255; Image.fromarray(a).save('assets/art/checker.png') # the two-tone squares on floors and walls
