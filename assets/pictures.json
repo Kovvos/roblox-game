@@ -1,7 +1,22 @@
 {
+ "arrow": {
+  "asset": 117122298450345,
+  "hash": "371f569275bb713c",
+  "kind": "Image"
+ },
  "auto": {
   "asset": 131959170827774,
   "hash": "9327474080a2a17f",
+  "kind": "Image"
+ },
+ "barrel": {
+  "asset": 132239350611335,
+  "hash": "8b7d117c82cb0757",
+  "kind": "Image"
+ },
+ "beams": {
+  "asset": 134401239365488,
+  "hash": "f6084d3f9836fbfc",
   "kind": "Image"
  },
  "bow": {
@@ -167,6 +182,11 @@
  "halo": {
   "asset": 112037262148472,
   "hash": "dc0a77b8a1f70da6",
+  "kind": "Image"
+ },
+ "hand": {
+  "asset": 96359621277883,
+  "hash": "ab86aa292706732d",
   "kind": "Image"
  },
  "index": {
@@ -489,9 +509,24 @@
   "hash": "76233b0eedf3057e",
   "kind": "Image"
  },
+ "punch": {
+  "asset": 91606131331548,
+  "hash": "a0c761e6df28966c",
+  "kind": "Image"
+ },
  "rebirth": {
   "asset": 115043439788885,
   "hash": "ab2aa7f32992dc30",
+  "kind": "Image"
+ },
+ "reel1": {
+  "asset": 87782925553084,
+  "hash": "39fc00346cab8768",
+  "kind": "Image"
+ },
+ "reel2": {
+  "asset": 111143885979618,
+  "hash": "387356836d3e1c29",
   "kind": "Image"
  },
  "settings": {
@@ -562,6 +597,11 @@
  "sky_night_up": {
   "asset": 119194725746172,
   "hash": "eaebdfe2afaac435",
+  "kind": "Image"
+ },
+ "star4": {
+  "asset": 121249000867025,
+  "hash": "3ac3d7698290e280",
   "kind": "Image"
  },
  "studmap": {
