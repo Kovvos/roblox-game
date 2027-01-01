@@ -20,23 +20,23 @@
   "kind": "Image"
  },
  "coat_feather": {
-  "asset": 92625557147230,
-  "hash": "865baaa22ff534a8",
+  "asset": 97114718207015,
+  "hash": "a28032b2194708ed",
   "kind": "Image"
  },
  "coat_feather_n": {
-  "asset": 130767433199932,
-  "hash": "aa78bae30a471a97",
+  "asset": 138516350234196,
+  "hash": "3db31765af7c0a23",
   "kind": "Image"
  },
  "coat_fur": {
-  "asset": 121303661981135,
-  "hash": "1b3f1691f3aeca8f",
+  "asset": 86709871157561,
+  "hash": "6b1e1d1d0b542ffe",
   "kind": "Image"
  },
  "coat_fur_n": {
-  "asset": 77430121735788,
-  "hash": "8563b8aa7fbb7596",
+  "asset": 126951443922723,
+  "hash": "6da0c481616cffa5",
   "kind": "Image"
  },
  "coat_rough": {
@@ -45,38 +45,38 @@
   "kind": "Image"
  },
  "coat_scale": {
-  "asset": 136863676671497,
-  "hash": "9fc889a283d7b991",
+  "asset": 79562233065781,
+  "hash": "64ab44a642136799",
   "kind": "Image"
  },
  "coat_scale_n": {
-  "asset": 140044462057641,
-  "hash": "44fee6ebcb53bf39",
+  "asset": 86185551797654,
+  "hash": "9bb3eeeab7a9bc4b",
   "kind": "Image"
  },
  "coat_sleek": {
-  "asset": 80130710740623,
-  "hash": "648c4f165f235f90",
+  "asset": 124508958914583,
+  "hash": "dde7995a23d04174",
   "kind": "Image"
  },
  "coat_sleek_n": {
-  "asset": 87381438199169,
-  "hash": "a92eb2b973bc2eac",
+  "asset": 86017575222500,
+  "hash": "00a7c80d5f3b1f1d",
   "kind": "Image"
  },
  "coat_stone": {
-  "asset": 123414687541826,
-  "hash": "b6de8d05ba570f57",
+  "asset": 119179529023256,
+  "hash": "f0178afd41bf4bf7",
   "kind": "Image"
  },
  "coat_stone_n": {
-  "asset": 94022015422792,
-  "hash": "4e781f890901d0ed",
+  "asset": 108172903607918,
+  "hash": "f148efef6a3636d5",
   "kind": "Image"
  },
  "crate": {
-  "asset": 138392875479328,
-  "hash": "4c33959fd383447b",
+  "asset": 80571028679517,
+  "hash": "cf7c8177076c3bb1",
   "kind": "Image"
  },
  "crown": {
@@ -200,278 +200,278 @@
   "kind": "Image"
  },
  "pet_boss3": {
-  "asset": 99684097459670,
-  "hash": "7df778f5aca9d3f6",
+  "asset": 98731417305759,
+  "hash": "b59e670935cdf6ea",
   "kind": "Image"
  },
  "pet_z1r1": {
-  "asset": 80893574838213,
-  "hash": "6f7899adf591060d",
+  "asset": 109972850989391,
+  "hash": "e7c7d340db4e9636",
   "kind": "Image"
  },
  "pet_z1r2": {
-  "asset": 119212418811283,
-  "hash": "290416ec69c1fc1a",
+  "asset": 104514385592881,
+  "hash": "cc00e2b6a92c48c2",
   "kind": "Image"
  },
  "pet_z1r3": {
-  "asset": 139952095397017,
-  "hash": "ce383aaa1aef65de",
+  "asset": 127838031673465,
+  "hash": "c6c2c66938e0e57b",
   "kind": "Image"
  },
  "pet_z1r4": {
-  "asset": 116199778537047,
-  "hash": "38dc17882fa0e12b",
+  "asset": 137664540489530,
+  "hash": "fede365462a749fb",
   "kind": "Image"
  },
  "pet_z1r5": {
-  "asset": 122152434939408,
-  "hash": "dfd5ff8277f1f156",
+  "asset": 120950555994434,
+  "hash": "58309df9ca517a6e",
   "kind": "Image"
  },
  "pet_z1r6": {
-  "asset": 123499708663723,
-  "hash": "78a4ab11b7cc53ea",
+  "asset": 133195060923490,
+  "hash": "fa3e10597e59e542",
   "kind": "Image"
  },
  "pet_z1r7": {
-  "asset": 109778258364155,
-  "hash": "50e401b2e441833a",
+  "asset": 82189153720418,
+  "hash": "7370d6364de858f0",
   "kind": "Image"
  },
  "pet_z1r8": {
-  "asset": 133276372051154,
-  "hash": "eb32617c6cea309f",
+  "asset": 102348718853327,
+  "hash": "093d9a21658aff50",
   "kind": "Image"
  },
  "pet_z2r1": {
-  "asset": 88551135244159,
-  "hash": "47f6e8ff3a4408e5",
+  "asset": 140458441917979,
+  "hash": "721e9325806a966e",
   "kind": "Image"
  },
  "pet_z2r2": {
-  "asset": 107712124646520,
-  "hash": "8e80d35dbf59d37f",
+  "asset": 127883795885449,
+  "hash": "cad56aa3cb8f3a67",
   "kind": "Image"
  },
  "pet_z2r3": {
-  "asset": 72245998220867,
-  "hash": "8f22428f17d26429",
+  "asset": 134360932655741,
+  "hash": "db8de74bbd7f14da",
   "kind": "Image"
  },
  "pet_z2r4": {
-  "asset": 90045546555327,
-  "hash": "259a13c0682b71ff",
+  "asset": 80023621188241,
+  "hash": "3869702b6deec207",
   "kind": "Image"
  },
  "pet_z2r5": {
-  "asset": 121178990014788,
-  "hash": "54dfa7401c01856f",
+  "asset": 107956763643994,
+  "hash": "1824355ff3c29493",
   "kind": "Image"
  },
  "pet_z2r6": {
-  "asset": 108144803598563,
-  "hash": "349f4d4356e01a19",
+  "asset": 103057649657019,
+  "hash": "11cd90e0c6406e1d",
   "kind": "Image"
  },
  "pet_z2r7": {
-  "asset": 91485865119069,
-  "hash": "08cc3b96185bd138",
+  "asset": 137844431078621,
+  "hash": "f4c3b3a812459c2d",
   "kind": "Image"
  },
  "pet_z2r8": {
-  "asset": 87263550258636,
-  "hash": "2a21c5d7dea4197f",
+  "asset": 106130209718455,
+  "hash": "7b3f9b3719e7ed25",
   "kind": "Image"
  },
  "pet_z3r1": {
-  "asset": 80848059518052,
-  "hash": "4e98442628b95b5c",
+  "asset": 99440259716021,
+  "hash": "599ce4427add7c4c",
   "kind": "Image"
  },
  "pet_z3r2": {
-  "asset": 104328757102505,
-  "hash": "de182e88e82399b5",
+  "asset": 81672761598780,
+  "hash": "3910aa504d95da45",
   "kind": "Image"
  },
  "pet_z3r3": {
-  "asset": 88810987913772,
-  "hash": "a2738c2b94a20e21",
+  "asset": 70610197688929,
+  "hash": "83a448b060a5ad10",
   "kind": "Image"
  },
  "pet_z3r4": {
-  "asset": 137232261148894,
-  "hash": "ce9601a4fb126dc7",
+  "asset": 91181266229514,
+  "hash": "8ef9ba04c10cd008",
   "kind": "Image"
  },
  "pet_z3r5": {
-  "asset": 101882972149027,
-  "hash": "cdcbfde899c130ce",
+  "asset": 136619278738767,
+  "hash": "d260b1985e7fa069",
   "kind": "Image"
  },
  "pet_z3r6": {
-  "asset": 107345352303700,
-  "hash": "1558177cafc7be01",
+  "asset": 124615843575105,
+  "hash": "e594639d09ce19ae",
   "kind": "Image"
  },
  "pet_z3r7": {
-  "asset": 76807797756583,
-  "hash": "6abc3e24e392c52b",
+  "asset": 139645298243689,
+  "hash": "3419d7d86a2c360d",
   "kind": "Image"
  },
  "pet_z3r8": {
-  "asset": 136438653973845,
-  "hash": "717a0a8a6099114b",
+  "asset": 91589304011835,
+  "hash": "c1c470ecf6feb654",
   "kind": "Image"
  },
  "pet_z4r1": {
-  "asset": 136315535960635,
-  "hash": "2f692d2e9e5c2225",
+  "asset": 108907718598428,
+  "hash": "a8230583a62c5df5",
   "kind": "Image"
  },
  "pet_z4r2": {
-  "asset": 140550219391672,
-  "hash": "4ddce84f2b8d9a51",
+  "asset": 74303053669386,
+  "hash": "8d139b5e7a576eb7",
   "kind": "Image"
  },
  "pet_z4r3": {
-  "asset": 96843949753272,
-  "hash": "ece35dadfc51eb19",
+  "asset": 137275245370563,
+  "hash": "a15a4d1730ccbe30",
   "kind": "Image"
  },
  "pet_z4r4": {
-  "asset": 115208741399741,
-  "hash": "db02f2291dbe824d",
+  "asset": 129400967667429,
+  "hash": "7abc5b5c542418dc",
   "kind": "Image"
  },
  "pet_z4r5": {
-  "asset": 121341659341432,
-  "hash": "ca885701e59cecc5",
+  "asset": 96615061992583,
+  "hash": "7f3edfd24567d3cd",
   "kind": "Image"
  },
  "pet_z4r6": {
-  "asset": 127075090745448,
-  "hash": "a4f35c6f56cfcc7f",
+  "asset": 137008116296670,
+  "hash": "1eb5de33093b76fd",
   "kind": "Image"
  },
  "pet_z4r7": {
-  "asset": 93558824305829,
-  "hash": "a33fdd0120de4377",
+  "asset": 129204046461752,
+  "hash": "ba464f8fac4cb845",
   "kind": "Image"
  },
  "pet_z4r8": {
-  "asset": 75393142107099,
-  "hash": "11d8eee08418f72d",
+  "asset": 123378121496833,
+  "hash": "b4fbb62dfc02e86c",
   "kind": "Image"
  },
  "pet_z5r1": {
-  "asset": 101508536964865,
-  "hash": "2ba4890e9b5ca051",
+  "asset": 88540884389638,
+  "hash": "f168cbca3e8db900",
   "kind": "Image"
  },
  "pet_z5r2": {
-  "asset": 86936932743278,
-  "hash": "327a76b850754cc0",
+  "asset": 87191639826177,
+  "hash": "181245ff6f6c7928",
   "kind": "Image"
  },
  "pet_z5r3": {
-  "asset": 100381919306444,
-  "hash": "b591251bc9f99cfd",
+  "asset": 138943396974636,
+  "hash": "d85e710416a43b3a",
   "kind": "Image"
  },
  "pet_z5r4": {
-  "asset": 113561660937458,
-  "hash": "3d7b8853f8f1cc92",
+  "asset": 134319894692960,
+  "hash": "2243637e095560c5",
   "kind": "Image"
  },
  "pet_z5r5": {
-  "asset": 96163048174532,
-  "hash": "1161b816e924f3ca",
+  "asset": 96743973373651,
+  "hash": "3eea732eab40d6b5",
   "kind": "Image"
  },
  "pet_z5r6": {
-  "asset": 99234507229355,
-  "hash": "300dea84b81deb0d",
+  "asset": 122505331560254,
+  "hash": "ead30c3516cc0bc4",
   "kind": "Image"
  },
  "pet_z5r7": {
-  "asset": 72576534593254,
-  "hash": "e333777098d99ed4",
+  "asset": 94538170025009,
+  "hash": "c2e13d2a2a425fad",
   "kind": "Image"
  },
  "pet_z5r8": {
-  "asset": 75263832762262,
-  "hash": "8f5e494140f9545a",
+  "asset": 96158997904853,
+  "hash": "bcc08f9e33b873d4",
   "kind": "Image"
  },
  "pet_z6r1": {
-  "asset": 75846900942580,
-  "hash": "00b5fc540a9563b4",
+  "asset": 132696827488098,
+  "hash": "d5067179f09fa908",
   "kind": "Image"
  },
  "pet_z6r2": {
-  "asset": 111845811362655,
-  "hash": "dc4d0075fb3ec9b2",
+  "asset": 123150803677739,
+  "hash": "666f7729836449fe",
   "kind": "Image"
  },
  "pet_z6r3": {
-  "asset": 73001130271901,
-  "hash": "77241284e96bfff4",
+  "asset": 129182538327102,
+  "hash": "9954c2201fb78e9b",
   "kind": "Image"
  },
  "pet_z6r4": {
-  "asset": 128701293691674,
-  "hash": "9915749ea96668be",
+  "asset": 125788369721272,
+  "hash": "c1e91153749a142c",
   "kind": "Image"
  },
  "pet_z6r5": {
-  "asset": 82139586135766,
-  "hash": "53ba9894fe801a62",
+  "asset": 87227406757954,
+  "hash": "3d3a3e02ebcd12df",
   "kind": "Image"
  },
  "pet_z6r6": {
-  "asset": 135158856863948,
-  "hash": "4974cabf30ec919b",
+  "asset": 123681716461140,
+  "hash": "b0f81b85f440b5ac",
   "kind": "Image"
  },
  "pet_z6r7": {
-  "asset": 97291299998734,
-  "hash": "5de24067cdaa9884",
+  "asset": 71183222225121,
+  "hash": "2dfa4c15b90f569b",
   "kind": "Image"
  },
  "pet_z6r8": {
-  "asset": 78520444222933,
-  "hash": "01def58fdab2bb34",
+  "asset": 130850267485151,
+  "hash": "311e67e2566d47cc",
   "kind": "Image"
  },
  "pet_z7r1": {
-  "asset": 88188561575205,
-  "hash": "773abd44b0aef814",
+  "asset": 88336234602071,
+  "hash": "7d0e90b98dedb61d",
   "kind": "Image"
  },
  "pet_z7r2": {
-  "asset": 78349033227181,
-  "hash": "ce5458dcccde304b",
+  "asset": 128772463395096,
+  "hash": "99678604a51d75c1",
   "kind": "Image"
  },
  "pet_z7r3": {
-  "asset": 96032528737765,
-  "hash": "3eecaa8c321b46aa",
+  "asset": 118335114054326,
+  "hash": "c6bf7bbe2cbe02c8",
   "kind": "Image"
  },
  "pet_z7r4": {
-  "asset": 77770945811627,
-  "hash": "8fd96c3183d34605",
+  "asset": 125539942534247,
+  "hash": "150224b0316a5672",
   "kind": "Image"
  },
  "pet_z7r5": {
-  "asset": 106144756345868,
-  "hash": "a4e20b9f161bf765",
+  "asset": 98918933226389,
+  "hash": "420f2d7ebdfb28cc",
   "kind": "Image"
  },
  "pet_z7r6": {
-  "asset": 112131730819430,
-  "hash": "20b681c878e2c703",
+  "asset": 128136116965967,
+  "hash": "b81be04e6dd4034c",
   "kind": "Image"
  },
  "potion": {
@@ -497,6 +497,66 @@
  "shop": {
   "asset": 90808665516111,
   "hash": "e53889a7710afec2",
+  "kind": "Image"
+ },
+ "sky_day1": {
+  "asset": 129069308810846,
+  "hash": "878232ffbb2724d9",
+  "kind": "Image"
+ },
+ "sky_day2": {
+  "asset": 87495607573174,
+  "hash": "87611d6310cacd73",
+  "kind": "Image"
+ },
+ "sky_day3": {
+  "asset": 127636033165526,
+  "hash": "ed33fcddc9021500",
+  "kind": "Image"
+ },
+ "sky_day4": {
+  "asset": 118206244340252,
+  "hash": "3edc55f085bf57d7",
+  "kind": "Image"
+ },
+ "sky_day_dn": {
+  "asset": 96007376636661,
+  "hash": "62d4a71b8bbcc7bb",
+  "kind": "Image"
+ },
+ "sky_day_up": {
+  "asset": 89781039580813,
+  "hash": "d45d5a54115a9546",
+  "kind": "Image"
+ },
+ "sky_night1": {
+  "asset": 138968661969603,
+  "hash": "dc87beaa93a96b94",
+  "kind": "Image"
+ },
+ "sky_night2": {
+  "asset": 92012316403218,
+  "hash": "ef8d6f3cd5387fe6",
+  "kind": "Image"
+ },
+ "sky_night3": {
+  "asset": 109208434046539,
+  "hash": "574d8261f65065db",
+  "kind": "Image"
+ },
+ "sky_night4": {
+  "asset": 115641851545660,
+  "hash": "f5c575d7b682bb72",
+  "kind": "Image"
+ },
+ "sky_night_dn": {
+  "asset": 92562890617515,
+  "hash": "24fc23c8911aa760",
+  "kind": "Image"
+ },
+ "sky_night_up": {
+  "asset": 119194725746172,
+  "hash": "eaebdfe2afaac435",
   "kind": "Image"
  },
  "studmap": {
