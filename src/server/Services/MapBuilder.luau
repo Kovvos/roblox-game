@@ -445,7 +445,7 @@ local function stall(parent, at, words, stripe, goods)
 	for i = 0, 5 do
 		part(parent, v(3.1, random:NextNumber(0.9, 1.7), 11.4), at * cf(-7.6 + i * 3.05, 12.9, 0.2) * ang(-0.22, 0, 0), SNOW, DECOR)
 	end
-	lights(parent, (at * cf(-8.6, 10, -5.8)).Position, (at * cf(8.6, 10, -5.8)).Position, 9, 1.4)
+	lights(parent, (at * cf(-8.6, 10.9, -5.9)).Position, (at * cf(8.6, 10.9, -5.9)).Position, 9, 0.5)
 	billboard(parent, (at * cf(0, 18, 0)).Position, words, stripe, 20, 4.6)
 	goods(at * cf(0, 4.3, -3.6))
 end
@@ -582,7 +582,11 @@ local function hub(map)
 			local size = ModelLibrary.bounds(keeper)
 			local animal = ModelLibrary.build(keeper, { scale = 9.4 / size.Y })
 			animal:PivotTo(cf(0, 0.6, 0.2))
+			animal.Name = "Keeper"
 			animal.Parent = group
+			-- Marks where it stands, so each device can bring it to life.
+			local spot = part(group, v(1, 9.4, 1), v(0, 5.3, 0.2), SNOW, { Transparency = 1, CanCollide = false, CanQuery = false, Name = "KeeperSpot" })
+			spot:SetAttribute("Animal", keeper)
 		end)
 		station(stations, (at * cf(0, 0, -25)).Position, 14, stripe, panel)
 	end
@@ -705,12 +709,35 @@ function MapBuilder.bag(plot, level: number)
 		for i, y in { 3.8, 6.6, 9.4 } do
 			part(swing, v(0.7, 3.8, 3.8), cf(0, y, -0.4) * up, look.band, if tier >= 4 and i ~= 2 then { Shape = Enum.PartType.Cylinder, Name = "Band", Material = Enum.Material.Neon, MaterialVariant = "" } else { Shape = Enum.PartType.Cylinder, Name = "Band" })
 		end
-		part(swing, v(1.2, 1.2, 0.3), v(0, 8, -2.2), look.glow, { Name = "Badge" })
+		-- A face: it glares at you, and its eyes turn to crosses when it gets hit (World.knock swaps them).
+		local function feature(name, size, spot, color, glow)
+			local p = part(swing, size, spot, color, if glow then NEON else FLAT)
+			p.Name, p.CanCollide = name, false
+			if name == "Hurt" then
+				p.Transparency = 1
+			end
+		end
+		local eye, ink = if tier >= 5 then look.glow else SNOW, rgb(14, 10, 24)
+		for _, s in { -1, 1 } do
+			feature("Calm", v(1.25, 1.25, 0.4), cf(s * 0.86, 8, -2.25), ink)
+			feature("Calm", v(1, 1, 0.5), cf(s * 0.86, 8, -2.27), eye, tier >= 5)
+			feature("Calm", v(0.5, 0.62, 0.2), cf(s * 0.66, 7.86, -2.52), ink)
+			feature("Calm", v(1.6, 0.46, 0.6), cf(s * 0.88, 8.7, -2.4) * ang(0, 0, s * 0.42), ink)
+			for _, turn in { math.pi / 4, -math.pi / 4 } do
+				feature("Hurt", v(1.7, 0.44, 0.5), cf(s * 0.88, 8, -2.4) * ang(0, 0, turn), ink)
+			end
+			feature("Calm", v(0.46, 0.44, 0.6), cf(s * 0.55, 4.95, -2.34), SNOW)
+		end
+		feature("Calm", v(2.2, 0.5, 0.5), cf(0, 5.3, -2.25), ink)
+		feature("Hurt", v(1.5, 1.4, 0.5), cf(0, 5.2, -2.25), ink)
+		feature("Hurt", v(0.95, 0.5, 0.55), cf(0, 4.9, -2.3), rgb(255, 90, 110))
 		part(swing, v(0.4, 3, 0.4), v(0, 11.2, -0.4), rgb(200, 206, 220), { Name = "Chain" })
 		local function around(n, radius, y, fn)
 			for i = 1, n do
 				local a = i / n * math.pi * 2 + 0.3
-				fn(cf(0, y, -0.4) * ang(0, a, 0) * cf(0, 0, -radius), i)
+				if math.cos(a) < 0.7 or y < 4.5 or y > 8.6 then -- leaves room for its face
+					fn(cf(0, y, -0.4) * ang(0, a, 0) * cf(0, 0, -radius), i)
+				end
 			end
 		end
 		if tier == 2 then
@@ -772,6 +799,8 @@ function MapBuilder.bag(plot, level: number)
 		end
 		swing.PrimaryPart = core
 	end)
+	local _, gain = billboard(stand, at * cf(0, 15.6 * k, 0), "", rgb(255, 255, 255), 14, 2.6)
+	gain.Name, gain.MaxDistance = "Gain", 130
 	local core = swing.PrimaryPart
 	core.PivotOffset = core.CFrame:Inverse() * at * cf(0, 12.4 * k, -0.4 * k)
 	if tier >= 3 then

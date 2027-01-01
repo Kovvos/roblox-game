@@ -255,8 +255,8 @@ end)
 function Kit.tile(icon, words, color, size, onClick)
 	local button = Kit.button("", color, UDim2.fromOffset(size, size), onClick, 14)
 	button.root.Name = words
-	Kit.icon(icon, { Position = UDim2.fromScale(0.12, 0.04), Size = UDim2.fromScale(0.76, 0.76), Parent = button.root })
-	Kit.text(words, size * 0.21, { Name = "Words", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.new(1.5, 0, 0, size * 0.3) }, 2.5).Parent = button.root
+	Kit.icon(icon, { Position = UDim2.fromScale(0.06, -0.1), Size = UDim2.fromScale(0.88, 0.88), Rotation = -5, Parent = button.root })
+	Kit.text(words, size * 0.235, { Name = "Words", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.new(1.5, 0, 0, size * 0.3) }, 2.5).Parent = button.root
 	-- Something is waiting here: the tile lights up gold, its picture bounces, a shine runs across, and a ribbon says why.
 	local picture = button.root:FindFirstChild("Icon_" .. icon)
 	local glow = make("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 8, 1, 8), BackgroundTransparency = 1, Visible = false, Parent = button.root }, { Kit.corner(9), Kit.stroke(5, rgb(255, 214, 50)) })
@@ -271,7 +271,7 @@ function Kit.tile(icon, words, color, size, onClick)
 		glow.Visible, clip.Visible, ribbon.Visible = lit.on, lit.on, lit.on
 		word.Text = value or ""
 		if not lit.on then
-			picture.Position, picture.Rotation = lit.home, 0
+			picture.Position, picture.Rotation = lit.home, -5
 		end
 	end
 	return button

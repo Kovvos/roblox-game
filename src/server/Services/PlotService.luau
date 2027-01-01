@@ -37,6 +37,11 @@ local function sign(plot, session)
 	plot.owner.Text = string.upper(session.player.DisplayName) .. "'S PEN"
 	plot.owner.TextColor3 = if d.passes.vip then Color3.fromRGB(255, 206, 50) else Color3.new(1, 1, 1)
 	plot.income.Text = `{Format.cash(Rules.totalIncome(d, os.time()))}/s`
+	local stand = plot.folder:FindFirstChild("BagStand")
+	local gain = stand and stand:FindFirstChild("Gain", true)
+	if gain then
+		gain:FindFirstChildOfClass("TextLabel").Text = `+{Format.number(Rules.hit(d, os.time(), 1))} power/hit`
+	end
 	slots.Level.Text = if d.slots < Config.Pen.Max then `Spots {Rules.slots(d)} > {Rules.slots(d) + 1}` else `Spots {Rules.slots(d)}`
 	slots.Cost.Text = if d.slots < Config.Pen.Max then Format.cash(Rules.slotCost(d.slots)) else "MAX"
 	level.Level.Text = if d.bag < Config.Bag.MaxLevel then `Level {d.bag} > Level {d.bag + 1}` else `Level {d.bag}`

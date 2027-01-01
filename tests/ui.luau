@@ -102,6 +102,7 @@ local function dump(o)
 			local face = rawget(o, "_props").FontFace
 			n.italic, n.round = face and tostring(face.Style):find("Italic") ~= nil, face and tostring(face.Family):find("Fredoka") ~= nil
 		elseif class == "ImageLabel" then
+			n.tint = rawget(o, "_props").ImageColor3 ~= nil and rgb(o.ImageColor3) or nil
 			n.shadow, n.image, n.tile, n.it = rawget(o, "_props").ImageColor3 ~= nil and o.ImageColor3.R == 0, o.Image, tostring(o.ScaleType):find("Tile") ~= nil and o.TileSize.X.Offset or nil, o.ImageTransparency
 		elseif class == "ViewportFrame" then
 			n.parts, n.cam, n.dark = parts(o), { o:FindFirstChildOfClass("Camera").CFrame:GetComponents() }, rawget(o, "_props").ImageColor3 ~= nil
@@ -223,7 +224,7 @@ do -- money for new gloves and a rebirth: the tiles light up and the cards slide
 	assert(canvas.Hud:FindFirstChild("Offer1"), "no good news")
 	assert(canvas.Hud.Left.Gloves.Ribbon.Visible and canvas.Hud.Left.Rebirth.Ribbon.Visible, "tiles did not light up")
 	shot("alerts", true)
-	canvas.Hud.Offer1.Head.Close.Activated:Fire()
+	canvas.Hud.Offer1.Close.Activated:Fire()
 	rig.step(1.5)
 	assert(not canvas.Hud:FindFirstChild("Offer1") and canvas.Hud:FindFirstChild("Offer2"), "the pop-ups do not take turns")
 	shot("alerts2", true)

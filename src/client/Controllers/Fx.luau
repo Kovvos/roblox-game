@@ -198,6 +198,105 @@ function Fx.fire(at, radius, color, tall)
 	return fire
 end
 
+-- Thin see-through shafts of light of different widths, bursting from behind something and turning slowly.
+function Fx.beams(at, color, radius, count)
+	local parts, alive = {}, true
+	for i = 1, count do
+		parts[i] = { Fx.part(v(radius * random:NextNumber(0.008, 0.045), radius, 0.1), at, color, { Transparency = 0.7 }), (i + random:NextNumber(-0.35, 0.35)) / count * math.pi * 2, random:NextNumber(0.72, 0.9), random:NextNumber(0.1, 0.34) }
+	end
+	local began = os.clock()
+	task.spawn(function()
+		while alive do
+			local now = os.clock() - began
+			local face = CFrame.lookAt(at, workspace.CurrentCamera.CFrame.Position)
+			local open = math.min(1, now * 4)
+			for i, one in parts do
+				one[1].CFrame = face * ang(0, 0, one[2] + now * one[4]) * cf(0, radius * (0.1 + 0.45 * open), if i % 3 == 0 then -3 else 5)
+				one[1].Transparency = one[3] + math.sin(now * 3 + i * 1.7) * 0.08
+			end
+			RunService.RenderStepped:Wait()
+		end
+		for _, one in parts do
+			one[1]:Destroy()
+		end
+	end)
+	return function()
+		alive = false
+	end
+end
+
+-- A crescent that whips round a hit.
+function Fx.slash(at, color, radius, side)
+	local parts, n = {}, 13
+	for i = 1, n do
+		parts[i] = Fx.part(v(1, 1, 0.2), at, color)
+	end
+	local tilt = random:NextNumber(-0.6, 0.6)
+	task.spawn(function()
+		local began = os.clock()
+		while true do
+			local t = (os.clock() - began) / 0.36
+			if t >= 1 then
+				break
+			end
+			local face = CFrame.lookAt(at, workspace.CurrentCamera.CFrame.Position) * ang(0, 0, tilt)
+			local e = 1 - (1 - t) ^ 3
+			for i, p in parts do
+				local k = (i - 1) / (n - 1)
+				local a = (k * 2.3 + e * 2.6) * side
+				p.Size = v(radius * 0.22, radius * 0.24 * math.sin(k * math.pi) * (1 - t * 0.7) + 0.02, 0.2)
+				p.CFrame = face * ang(0, 0, a) * cf(0, radius * (0.75 + e * 0.35), -2)
+				p.Transparency = t ^ 2
+			end
+			RunService.RenderStepped:Wait()
+		end
+		for _, p in parts do
+			p:Destroy()
+		end
+	end)
+end
+
+-- A jagged star that flashes where a punch lands.
+function Fx.spikes(at, color, size, seconds)
+	local parts = {}
+	for i = 1, 18 do
+		parts[i] = Fx.part(v(0.1, 0.1, 0.1), at, if i > 9 then Color3.new(1, 1, 1) else color)
+	end
+	task.spawn(function()
+		local began = os.clock()
+		while true do
+			local t = (os.clock() - began) / seconds
+			if t >= 1 then
+				break
+			end
+			local face = CFrame.lookAt(at, workspace.CurrentCamera.CFrame.Position)
+			local e = 1 - (1 - t) ^ 3
+			for i, p in parts do
+				local long = size * (if i % 2 == 0 then 1 else 0.62) * (if i > 9 then 0.66 else 1) * (0.4 + e * 0.6)
+				p.Size = v(size * 0.13 * (1 - t), long, 0.15)
+				p.CFrame = face * ang(0, 0, i / 9 * math.pi * 2 + e * 0.5) * cf(0, long * 0.5, if i > 9 then -0.5 else 0)
+			end
+			RunService.RenderStepped:Wait()
+		end
+		for _, p in parts do
+			p:Destroy()
+		end
+	end)
+end
+
+-- Puffs of blocky dust that roll outward along the ground.
+function Fx.dust(at, count, size)
+	for i = 1, few(count) do
+		if #flying > 190 then
+			return
+		end
+		local a = i / count * math.pi * 2 + random:NextNumber(-0.3, 0.3)
+		local s = size * random:NextNumber(0.7, 1.3)
+		local p = Fx.part(v(s, s, s), cf(at) * ang(a, a * 2, 0), Color3.fromRGB(236, 230, 222):Lerp(Color3.fromRGB(170, 158, 150), random:NextNumber()), { Material = Enum.Material.SmoothPlastic, Transparency = 0.12 })
+		fling(p, v(math.cos(a), random:NextNumber(0.1, 0.5), math.sin(a)) * size * random:NextNumber(5, 9), v(random:NextNumber(-4, 4), random:NextNumber(-4, 4), 0), random:NextNumber(0.45, 0.85), 6)
+	end
+end
+
 -- A column of light that shoots up and thins out.
 function Fx.pillar(at, color, width, seconds)
 	for i, hue in { color, color:Lerp(Color3.new(1, 1, 1), 0.7) } do

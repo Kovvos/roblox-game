@@ -182,7 +182,7 @@ local news = {
 	bag = function(level)
 		local tier = Rules.bagTier(level)
 		local new = tier > Rules.bagTier(level - 1)
-		Hud.pop(if new then `{Config.Bags[tier].name}!` else `BAG LEVEL {level}`, if new then "A brand new bag!" else "Bigger bag, more power!", Config.Bags[tier].glow)
+		Hud.pop(if new then `{Config.Bags[tier].name}!` else `BAG LEVEL {level}`, if new then "BRAND NEW BAG" else "BIGGER BAG, MORE POWER", Config.Bags[tier].glow, "power", "UPGRADED!")
 		Sound.play("level", 1, 0.7)
 		local bag = World.knock(player:GetAttribute("Plot") or 0, 6)
 		if bag then
@@ -193,7 +193,7 @@ local news = {
 		end
 	end,
 	upgrade = function(words)
-		Hud.pop(words, "UPGRADED!", Kit.Color.Gold)
+		Hud.pop(words, "ROOM FOR MORE ANIMALS", Kit.Color.Gold, "paw", "UPGRADED!")
 		Sound.chime(5, 1)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if root then
@@ -206,11 +206,11 @@ local news = {
 		Sound.play("coin", 1, 0.7)
 	end,
 	reward = function(title, words)
-		Hud.pop(title, words, Kit.Color.Pink)
+		Hud.pop(title, words, Kit.Color.Pink, "gift", "REWARD!")
 		Sound.chime(6, 1)
 	end,
 	offline = function(amount, away)
-		Hud.pop(`+{Format.cash(amount)}`, `Your animals earned this in {Format.time(away)} away`, Kit.Color.Green)
+		Hud.pop(`+{Format.cash(amount)}`, `EARNED IN {Format.time(away)} AWAY`, Kit.Color.Green, "cash", "WELCOME BACK!")
 		Sound.chime(5, 1)
 	end,
 	rebirth = function(count)
@@ -221,7 +221,7 @@ local news = {
 	end,
 	raidWon = function(crystals, drop)
 		Raid.knockout()
-		Hud.pop("KNOCKOUT!", `+{crystals} crystals{if drop then " and a baby Frostmaw!" else ""}`, Kit.Color.Cyan)
+		Hud.pop("KNOCKOUT!", `+{crystals} crystals{if drop then " and a baby Frostmaw!" else ""}`, Kit.Color.Cyan, "crystal", "YOU WON!")
 	end,
 	raidLost = function()
 		Hud.toast("Frostmaw got away this time", "bad")

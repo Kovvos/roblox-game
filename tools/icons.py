@@ -63,12 +63,57 @@ PAT=[('#ff4545','#b20f20','#ffffff','#cfd8ea',''),
 ('#1f4f8c','#0c1c4a','#54ffb8','#18c08a',line('M66 96 C100 40 140 130 216 62','#4dffb4',17,.85)+line('M64 120 C104 70 150 150 214 92','#5ad0ff',13,.8)+line('M80 60 C116 30 160 90 206 44','#b46cff',12,.8)+line('M92 200 C120 172 150 222 184 182','#4dffb4',13,.8)),
 ('#7a35ee','#2a0c86','#ff86f4','#b42cd8','<circle cx="150" cy="76" r="24" fill="#ff8ae8" fill-opacity=".75"/><ellipse cx="150" cy="76" rx="50" ry="13" fill="none" stroke="#ffd0fa" stroke-width="7" transform="rotate(-20 150 76)"/>'+spark(100,58,17)+spark(196,46,15)+spark(196,112,13)+spark(134,194,19)+spark(168,206,11)),
 ('#ffffff','#e2e6f6','#ffd83a','#ff9a0a',''.join(line(f'M{70+i*4} {92-i*13} C{110} {30+i*2} {170} {120-i*13} {214} {84-i*13}',c,11,.95) for i,c in enumerate(('#ff4a4a','#ffb62e','#5ee04a','#3aa8ff','#b45cff')))+f'<path d="M116 186 L112 164 L128 176 L140 158 L152 174 L168 160 L166 184 Z" fill="#ffc21a" stroke="#0e0c16" stroke-width="6"/>')]
+def sv(w,h,b): return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{b}</svg>',w,h)
+OO='stroke="#0e0c16" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"'
+def sh(d,fill,o=OO): return f'<path d="{d}" fill="{fill}" {o}/>'
+def spikes(n,cx,cy,r,R,w,a0,a1,fill): # pointed things round an arc
+    out=''
+    for k in range(n):
+        a=math.radians(a0+(a1-a0)*k/max(1,n-1)); q=R if k%2==0 else R*.84
+        out+=sh(f'M{cx+r*math.cos(a-w):.0f} {cy+r*math.sin(a-w):.0f} L{cx+q*math.cos(a):.0f} {cy+q*math.sin(a):.0f} L{cx+r*math.cos(a+w):.0f} {cy+r*math.sin(a+w):.0f} Z',fill)
+    return out
+def flame(x,y,h,w,c): return f'M{x-w} {y} C{x-w*1.3} {y-h*.45} {x-w*.1} {y-h*.5} {x-w*.25} {y-h} C{x+w*.9} {y-h*.72} {x+w*1.35} {y-h*.35} {x+w} {y} Z'
+def fire(items): return ''.join(sh(flame(x,y,h,w,0),c) for x,y,h,w,c in items)
+def bolt(x,y,s,a,c='#ffe92e'): return f'<g transform="translate({x} {y}) rotate({a}) scale({s})">'+sh('M6 -46 L-22 6 L-4 4 L-12 46 L22 -10 L3 -8 L18 -46 Z',c)+'</g>'
+def wing(s,a,b): return f'<g transform="translate({128-s*52} 104) scale({-s} 1)">'+''.join(sh(f'M0 {k*13} C{34-k*3} {-46+k*16} {74-k*9} {-50+k*17} {96-k*13} {-58+k*25} C{88-k*12} {-20+k*19} {52-k*7} {14+k*12} 0 {20+k*13} Z',a if k%2==0 else b) for k in range(3))+'</g>'
+def leaf(x,y,a,s=1): return f'<g transform="translate({x} {y}) rotate({a}) scale({s})">'+sh('M0 0 C10 -14 4 -18 18 -26 C16 -36 26 -36 28 -48 C40 -40 40 -30 52 -30 C46 -18 54 -14 48 -4 C36 -2 34 8 20 4 C14 10 6 6 0 0 Z','#1f9a45')+'<path d="M6 -3 L40 -34" stroke="#8dffa0" stroke-width="5" stroke-linecap="round"/></g>'
+def ball(x,y,r,a,b,k): return f'<defs><radialGradient id="{k}" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></radialGradient></defs><circle cx="{x}" cy="{y}" r="{r}" fill="url(#{k})" {OO}/>'
+def arc(c,w,half): # one half of a ring round the whole glove
+    d='M24 150 A112 34 -18 0 1 236 82' if half=='back' else 'M24 150 A112 34 -18 0 0 236 82'
+    return f'<path d="{d}" fill="none" stroke="#0e0c16" stroke-width="{w+11}" stroke-linecap="round"/><path d="{d}" fill="none" stroke="{c}" stroke-width="{w}" stroke-linecap="round"/>'
+CANE=lambda x,y,a:f'<g transform="translate({x} {y}) rotate({a})"><path d="M0 70 V-40 C0 -78 44 -78 44 -42" fill="none" stroke="#0e0c16" stroke-width="27" stroke-linecap="round"/><path d="M0 70 V-40 C0 -78 44 -78 44 -42" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/><path d="M0 70 V-40 C0 -78 44 -78 44 -42" fill="none" stroke="#ff2f55" stroke-width="16" stroke-dasharray="12 13"/></g>'
+BACK={4:CANE(70,150,-32)+CANE(182,140,26),5:spikes(6,136,92,70,128,.25,-160,2,'#c8f6ff'),6:leaf(70,70,-120,1.1)+leaf(190,60,10,1.1)+leaf(186,110,50,.9),
+7:spikes(9,134,96,70,124,.2,-185,15,'#ffd21f'),8:fire([(62,120,100,26,'#ff2d00'),(206,122,104,26,'#ff2d00'),(96,76,92,28,'#ff5a00'),(174,74,98,28,'#ff5a00'),(134,70,104,26,'#ff9a10'),(112,66,58,15,'#ffe04a'),(160,66,60,15,'#ffe04a')]),
+9:bolt(52,84,1.05,-52)+bolt(214,60,1.1,42)+bolt(134,6,.86,2)+bolt(214,150,.72,104),
+10:''.join(f'<path d="M{20+k*6} {170-k*26} C{70} {60-k*22} {170} {110-k*26} {238-k*5} {28-k*8+k*k*3}" fill="none" stroke="#0e0c16" stroke-width="31" stroke-linecap="round"/><path d="M{20+k*6} {170-k*26} C{70} {60-k*22} {170} {110-k*26} {238-k*5} {28-k*8+k*k*3}" fill="none" stroke="{c}" stroke-width="20" stroke-linecap="round"/>' for k,c in enumerate(('#b46cff','#46b8ff','#3dffb0'))),
+11:arc('#ff9af6',13,'back')+ball(44,44,19,'#9ff4ff','#1a7be0','b1'),12:wing(1,'#fff','#ffe59a')+wing(-1,'#fff','#ffe59a')}
+CROWN='M84 40 L76 -6 L104 16 L130 -16 L156 14 L184 -10 L180 36 Q132 22 84 40 Z'
+FRONT={2:sh('M62 74 C64 46 82 32 102 28 C148 12 200 30 212 74 C206 88 194 72 186 84 C178 98 166 72 154 82 C142 94 134 70 122 80 C110 92 102 76 92 84 C80 94 64 92 62 74 Z','#ffffff')+'<path d="M84 60 C100 42 130 34 156 38" fill="none" stroke="#c3e4ff" stroke-width="9" stroke-linecap="round"/>',
+3:sh('M68 62 C90 26 176 14 208 62 C214 78 204 100 198 84 C194 72 184 76 182 92 C180 112 166 110 166 90 C164 76 152 74 148 84 C144 96 134 94 132 82 C128 68 112 72 108 84 C102 98 92 94 92 80 C88 70 66 80 68 62 Z','#ffb000')+'<path d="M92 52 C116 36 150 32 176 44" fill="none" stroke="#fff0a0" stroke-width="10" stroke-linecap="round"/>',
+5:sh('M118 70 L134 26 L150 66 L142 88 L126 90 Z','#eafcff')+sh('M152 76 L176 40 L182 80 L166 96 Z','#aef0ff')+sh('M92 80 L96 50 L116 78 L108 94 Z','#aef0ff'),
+6:''.join(ball(x,y,15,'#ff9a9a','#d8102c',f'h{k}') for k,(x,y) in enumerate(((142,60),(164,46),(168,72)))),7:sh('M'+' L'.join(star(150,70,38,17).split())+' Z','#fff3b0'),
+11:arc('#ff9af6',13,'front')+ball(150,66,24,'#ffd0ff','#a21fe0','b2')+ball(226,122,13,'#fff6a8','#ff9a10','b3'),12:sh(CROWN,'#ffc81f')+''.join(ball(x,y,8,'#fff','#ff3d6e',f'j{k}') for k,(x,y) in enumerate(((104,20),(131,10),(160,18))))+'<path d="M94 30 Q132 14 172 27" fill="none" stroke="#fff6bf" stroke-width="6" stroke-linecap="round"/>'}
 for i,(a,b,c,d,art) in enumerate(PAT):
-    base=glove(a,b,c,d); cut=base.index('<path d="M70 146') # the pattern goes under the thumb
-    S[f'glove{i+1}']=(f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="22 14 214 226"><defs><clipPath id="k"><path d="{FIST}"/></clipPath></defs>'+base[:cut]+f'<g clip-path="url(#k)">{art}</g><path d="M72 150 C40 120 44 52 98 34 C150 14 206 32 212 84 C216 124 196 150 170 152" fill="none" {O}/><path d="M84 160 L178 145 L182 176 L90 190 Z" fill="url(#gt{(a+b).replace("#","")})" {O}/>'+base[cut:]+(spark(206,40,26)+spark(60,186,17) if i>=4 else '')+'</svg>',512,512)
+    n=i+1; base=glove(a,b,c,d); cut=base.index('<path d="M70 146') # the pattern goes under the thumb
+    shade='<path d="M60 130 C100 168 180 160 214 96 L220 170 L60 176 Z" fill="#12022e" fill-opacity=".26"/><path d="M196 44 C212 70 208 112 184 138" fill="none" stroke="#fff" stroke-opacity=".34" stroke-width="9" stroke-linecap="round"/><ellipse cx="96" cy="70" rx="13" ry="23" transform="rotate(38 96 70)" fill="#fff" fill-opacity=".62"/><circle cx="120" cy="45" r="6.5" fill="#fff" fill-opacity=".7"/>'
+    thumb='<path d="M52 112 C56 102 66 98 74 101" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="8" stroke-linecap="round"/><path d="M78 150 C98 140 102 128 124 124" fill="none" stroke="#12022e" stroke-opacity=".28" stroke-width="10" stroke-linecap="round"/>'
+    cuff='<path d="M92 170 L176 156" stroke="#fff" stroke-opacity=".6" stroke-width="6" stroke-linecap="round"/><path d="M98 212 Q140 226 182 206 L180 192 Q140 210 95 198 Z" fill="#12022e" fill-opacity=".25"/>'
+    stars=spark(222,30,22)+spark(44,182,15)+spark(214,186,12) if n>=4 else ''
+    S[f'glove{n}']=(f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="-6 -34 272 272"><defs><clipPath id="k"><path d="{FIST}"/></clipPath></defs><g transform="rotate({8 if n<12 else 0} 130 120)">{BACK.get(n,"")}'+base[:cut]+f'<g clip-path="url(#k)">{art}{shade}</g><path d="M72 150 C40 120 44 52 98 34 C150 14 206 32 212 84 C216 124 196 150 170 152" fill="none" {O}/><path d="M84 160 L178 145 L182 176 L90 190 Z" fill="url(#gt{(a+b).replace("#","")})" {O}/>'+FRONT.get(n,'')+base[cut:]+thumb+cuff+'</g>'+stars+'</svg>',512,512)
+# A plain clover that the game tints gold or teal, and a soft glow.
+S['clover']=(f'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="20 20 216 216"><path d="M132 130 C140 176 160 204 186 226" fill="none" stroke="#222" stroke-width="32" stroke-linecap="round"/><path d="M132 130 C140 176 160 204 186 226" fill="none" stroke="#ddd" stroke-width="12" stroke-linecap="round"/>'+''.join(f'<g transform="rotate({a} 128 124)"><path d="M128 122 C88 118 66 86 82 60 C96 40 122 46 128 66 C134 46 160 40 174 60 C190 86 168 118 128 122 Z" fill="#f2f2f2" stroke="#222" stroke-width="13"/></g>' for a in(20,110,200,290))+'</svg>',128,128)
+S['glow']=sv(256,256,'<defs><radialGradient id="r"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="128" cy="128" r="128" fill="url(#r)"/>')
+S['burst']=sv(512,768,''.join(f'<path d="M256 340 L{256+900*math.cos(k/12*math.pi*2-.1):.0f} {340+900*math.sin(k/12*math.pi*2-.1):.0f} L{256+900*math.cos(k/12*math.pi*2+.1):.0f} {340+900*math.sin(k/12*math.pi*2+.1):.0f} Z" fill="#fff" fill-opacity=".2"/>' for k in range(12)))
+S['vignette']=sv(512,320,'<defs><radialGradient id="r" gradientTransform="translate(.5 .5) scale(1.05 1) translate(-.5 -.5)"><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".62" stop-color="#000" stop-opacity=".66"/><stop offset="1" stop-color="#000" stop-opacity=".94"/></radialGradient></defs><rect width="512" height="320" fill="url(#r)"/>')
+def rush():
+    import random; R=random.Random(4); out=''
+    for k in range(70):
+        a=R.random()*math.tau; r0=R.uniform(150,230); w=R.uniform(.002,.011); c=R.choice(('#000','#555','#888'))
+        out+=f'<path d="M{400+r0*1.1*math.cos(a):.0f} {250+r0*math.sin(a):.0f} L{400+700*math.cos(a-w):.0f} {250+700*math.sin(a-w):.0f} L{400+700*math.cos(a+w):.0f} {250+700*math.sin(a+w):.0f} Z" fill="{c}"/>'
+    return out
+S['rush']=sv(800,500,rush())
 S.update(bow=(BOW,384,256),studui=(UI,128,128))
 # Slot-machine frames for the luck reels: a curved dark barrel behind, and a metal frame with glass over it.
-def sv(w,h,b): return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{b}</svg>',w,h)
 def reel(hi,mid,lo,cap): return sv(224,560,f"""<defs>{g('m',hi,lo)}<linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05050a" stop-opacity=".96"/><stop offset=".28" stop-color="#05050a" stop-opacity=".5"/><stop offset=".42" stop-color="#05050a" stop-opacity="0"/><stop offset=".58" stop-color="#05050a" stop-opacity="0"/><stop offset=".72" stop-color="#05050a" stop-opacity=".5"/><stop offset="1" stop-color="#05050a" stop-opacity=".96"/></linearGradient></defs>
 <rect x="28" y="28" width="168" height="504" rx="34" fill="url(#v)"/><rect x="40" y="62" width="9" height="436" rx="4.5" fill="#fff" fill-opacity=".3"/>
 <rect x="19" y="19" width="186" height="522" rx="42" fill="none" stroke="#0b0b12" stroke-width="34"/><rect x="19" y="19" width="186" height="522" rx="42" fill="none" stroke="url(#m)" stroke-width="23"/><rect x="25" y="25" width="174" height="510" rx="37" fill="none" stroke="{hi}" stroke-width="5"/><rect x="32" y="32" width="160" height="496" rx="31" fill="none" stroke="#0b0b12" stroke-width="5"/>{cap}""")

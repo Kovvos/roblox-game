@@ -561,6 +561,16 @@ function World.knock(plot: number, power: number)
 		end
 		s = s or { bag = bag, home = bag:GetPivot(), a = 0, w = 0 }
 		s.w = math.min(9, s.w + power)
+		-- Ouch: crosses for eyes for a moment.
+		s.ouch = os.clock() + 0.28
+		if not s.hurt then
+			s.hurt = true
+			for _, p in bag:GetChildren() do
+				if p.Name == "Calm" or p.Name == "Hurt" then
+					p.Transparency = if p.Name == "Calm" then 1 else 0
+				end
+			end
+		end
 		swings[plot] = s
 		return bag
 	end
@@ -570,10 +580,18 @@ local function bags()
 	RunService.RenderStepped:Connect(function(dt)
 		dt = math.min(dt, 0.05)
 		for plot, s in swings do
+			if s.hurt and os.clock() > s.ouch then
+				s.hurt = false
+				for _, p in s.bag:GetChildren() do
+					if p.Name == "Calm" or p.Name == "Hurt" then
+						p.Transparency = if p.Name == "Calm" then 0 else 1
+					end
+				end
+			end
 			s.w += (-s.a * 90 - s.w * 5) * dt
 			s.a = math.clamp(s.a + s.w * dt, -0.7, 0.7)
 			s.bag:PivotTo(s.home * ang(-s.a, 0, math.sin(os.clock() * 9) * s.a * 0.12))
-			if math.abs(s.a) < 0.002 and math.abs(s.w) < 0.02 then
+			if not s.hurt and math.abs(s.a) < 0.002 and math.abs(s.w) < 0.02 then
 				s.bag:PivotTo(s.home)
 				swings[plot] = nil
 			end
@@ -643,11 +661,49 @@ local function stations(open, panels)
 	end)
 end
 
+-- The shopkeepers breathe, look about, and hop or wave when you come near.
+local function keepers()
+	local HELLO = { "HI!", "WELCOME!", "PSST!", "<3", "BIG PUNCH!" }
+	local crew = {}
+	for _, d in workspace:WaitForChild("Map"):GetDescendants() do
+		if d.Name == "KeeperSpot" then
+			local id, tall = d:GetAttribute("Animal"), d.Size.Y
+			local rig = Rig.new(id, { scale = tall / (ModelLibrary.bounds(id)).Y })
+			rig.model.Name, rig.model.Parent = "Shopkeeper", workspace
+			table.insert(crew, { rig = rig, at = d.CFrame * cf(0, -tall / 2, 0), tall = tall, act = 0, next = 0 })
+			Rig.pose(rig, crew[#crew].at, "idle", 0)
+			local still = d.Parent:FindFirstChild("Keeper")
+			if still then
+				still:Destroy()
+			end
+		end
+	end
+	RunService.RenderStepped:Connect(function()
+		local now = os.clock()
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local eye = workspace.CurrentCamera.CFrame.Position
+		for _, one in crew do
+			if (one.at.Position - eye).Magnitude < 220 then
+				if root and now > one.next and (root.Position - one.at.Position).Magnitude < 60 then
+					one.act, one.next = now, now + math.random(7, 12)
+					Fx.number(one.at.Position + v(0, one.tall * 1.05, 0), HELLO[math.random(#HELLO)], Color3.fromRGB(255, 236, 120), 30)
+				end
+				if now - one.act < 1.2 then
+					Rig.act(one.rig, one.at, "jump", now - one.act, 1.2, now)
+				else
+					Rig.pose(one.rig, one.at, "idle", now)
+				end
+			end
+		end
+	end)
+end
+
 function World.start(open, panels)
 	pens()
 	bags()
 	stations(open, panels)
 	task.spawn(cull)
+	task.spawn(keepers)
 	for _, who in Players:GetPlayers() do
 		task.spawn(dress, who)
 	end

@@ -12,10 +12,10 @@ Config.Hub = { HalfWidth = 184, Length = 214, Portal = Vector3.new(168, 0, 54) }
 Config.PenSize = { Width = 88, Depth = 84 }
 
 Config.Zones = {
-	{ name = "SNOWY MEADOW", need = 0, floor = rgb(14, 184, 10), floor2 = rgb(8, 160, 8), wall = rgb(176, 86, 42), wall2 = rgb(150, 70, 32), top = rgb(62, 200, 14), top2 = rgb(36, 172, 10), sky = "day" },
-	{ name = "CLAY CANYON", need = 1500, floor = rgb(238, 190, 104), floor2 = rgb(226, 172, 84), wall = rgb(196, 96, 58), wall2 = rgb(178, 82, 48), top = rgb(246, 152, 88), top2 = rgb(230, 130, 72), sky = "day" },
-	{ name = "FROST HOLLOW", need = 150e3, floor = rgb(224, 242, 255), floor2 = rgb(202, 228, 250), wall = rgb(96, 150, 208), wall2 = rgb(82, 134, 194), top = rgb(246, 252, 255), top2 = rgb(222, 240, 255), sky = "frost" },
-	{ name = "CANDY CANE LANE", need = 12e6, floor = rgb(255, 176, 208), floor2 = rgb(255, 236, 244), wall = rgb(206, 44, 66), wall2 = rgb(244, 236, 240), top = rgb(255, 250, 252), top2 = rgb(255, 208, 226), sky = "frost" },
+	{ name = "SNOWY MEADOW", need = 0, floor = rgb(8, 214, 4), floor2 = rgb(4, 190, 2), wall = rgb(132, 56, 24), wall2 = rgb(112, 44, 18), top = rgb(34, 244, 8), top2 = rgb(16, 208, 4), sky = "day" },
+	{ name = "CLAY CANYON", need = 1500, floor = rgb(250, 190, 70), floor2 = rgb(240, 168, 48), wall = rgb(206, 84, 38), wall2 = rgb(184, 68, 28), top = rgb(255, 144, 58), top2 = rgb(244, 118, 40), sky = "day" },
+	{ name = "FROST HOLLOW", need = 150e3, floor = rgb(224, 242, 255), floor2 = rgb(202, 228, 250), wall = rgb(60, 136, 226), wall2 = rgb(44, 116, 212), top = rgb(246, 252, 255), top2 = rgb(222, 240, 255), sky = "frost" },
+	{ name = "CANDY CANE LANE", need = 12e6, floor = rgb(255, 146, 198), floor2 = rgb(255, 236, 244), wall = rgb(206, 44, 66), wall2 = rgb(244, 236, 240), top = rgb(255, 250, 252), top2 = rgb(255, 208, 226), sky = "frost" },
 	{ name = "EMBER RIFT", need = 1.5e9, floor = rgb(62, 38, 34), floor2 = rgb(50, 30, 28), wall = rgb(128, 60, 46), wall2 = rgb(108, 48, 38), top = rgb(255, 118, 30), top2 = rgb(226, 74, 20), sky = "ember" },
 	{ name = "COSMIC PEAK", need = 200e9, floor = rgb(136, 84, 232), floor2 = rgb(114, 64, 210), wall = rgb(92, 54, 172), wall2 = rgb(76, 42, 150), top = rgb(196, 122, 255), top2 = rgb(158, 90, 240), sky = "galaxy" },
 }

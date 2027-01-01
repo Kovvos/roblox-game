@@ -437,38 +437,66 @@ local function animals(gui)
 end
 
 local GLOVE_RANK = { 1, 2, 2, 3, 3, 4, 5, 5, 6, 6, 7, 8 }
+-- Card colours per rarity: three stops of the sweep, and the colour of the word.
+local CARD = {
+	{ rgb(120, 130, 158), rgb(190, 198, 218), rgb(128, 138, 166), rgb(232, 236, 246) },
+	{ rgb(18, 150, 60), rgb(120, 244, 90), rgb(30, 176, 86), rgb(150, 255, 110) },
+	{ rgb(30, 80, 226), rgb(70, 200, 255), rgb(44, 110, 255), rgb(120, 220, 255) },
+	{ rgb(120, 30, 240), rgb(244, 84, 250), rgb(110, 40, 255), rgb(178, 76, 255) },
+	{ rgb(255, 140, 10), rgb(255, 236, 50), rgb(255, 156, 20), rgb(255, 170, 30) },
+	{ rgb(210, 10, 60), rgb(255, 110, 70), rgb(224, 16, 96), rgb(255, 90, 90) },
+	{ rgb(0, 130, 220), rgb(90, 255, 236), rgb(70, 90, 255), rgb(110, 246, 255) },
+	{ rgb(255, 60, 150), rgb(255, 232, 120), rgb(110, 90, 255), rgb(255, 130, 236) },
+}
 local function gloves(gui)
-	local panel = Kit.panel(gui, "Glove Shop", "glove", C.Blue, Vector2.new(930, 580))
+	local panel = Kit.panel(gui, "Glove Shop", "glove", rgb(90, 190, 255), Vector2.new(970, 590))
 	panel.fixed = true
 	local scroll = Kit.scroll({ Name = "Scroll", Size = UDim2.fromScale(1, 1), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollingDirection = Enum.ScrollingDirection.X, Parent = panel.body })
 	Kit.list(14, true).Parent = scroll
 	Kit.pad(8, 4).Parent = scroll
-	local buttons, cards = {}, {}
+	local buttons, cards, hands, twinkles = {}, {}, {}, {}
 	for i, glove in Config.Gloves do
 		local rank = Config.Rarities[GLOVE_RANK[i]]
-		local tone = if GLOVE_RANK[i] == 1 then rgb(150, 160, 184) else rank.color
-		local card = Kit.card(UDim2.fromOffset(282, 462), tone:Lerp(C.White, 0.22), tone:Lerp(C.Ink, 0.28), { Name = "Glove" .. i, LayoutOrder = i, Parent = scroll })
+		local look = CARD[GLOVE_RANK[i]]
+		-- A card in the colours of its rarity: a two-tone sweep, sunbeams, a soft light behind the glove, and sparkles.
+		local card = make("Frame", { Name = "Glove" .. i, LayoutOrder = i, Size = UDim2.fromOffset(292, 470), BackgroundColor3 = C.White, Parent = scroll }, { Kit.corner(5), Kit.stroke(3.5), make("UIGradient", { Rotation = 62, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, look[1]), ColorSequenceKeypoint.new(0.5, look[2]), ColorSequenceKeypoint.new(1, look[3]) }) }) })
 		cards[i] = card
-		Kit.rays(card, C.White, 10)
-		Kit.text(glove.name, 25, { Position = UDim2.fromOffset(4, 8), Size = UDim2.new(1, -8, 0, 32), Parent = card }, 3.5)
-		Kit.text(rank.name, 20, { Position = UDim2.fromOffset(0, 38), TextColor3 = rank.color, Parent = card }, 3)
-		if Art["glove" .. i] then
-			make("ImageLabel", { Name = "Art", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 84), Size = UDim2.fromOffset(226, 226), Image = Art["glove" .. i], ScaleType = Enum.ScaleType.Fit, Parent = card })
+		local back = make("Frame", { Name = "Back", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, Parent = card })
+		if Art.burst then
+			make("ImageLabel", { Name = "Burst", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 220), Size = UDim2.fromOffset(620, 930), Image = Art.burst, ImageTransparency = 0.15, Parent = back })
+			make("ImageLabel", { Name = "Glow", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 222), Size = UDim2.fromOffset(330, 330), Image = Art.glow, ImageColor3 = look[2]:Lerp(C.White, 0.6), ImageTransparency = 0.25, Parent = back })
 		else
-			local model = Gloves.build(i)
+			Kit.rays(back, C.White, 10)
+		end
+		for n, at in { { 0.84, 0.2, 26 }, { 0.14, 0.4, 16 }, { 0.9, 0.56, 18 }, { 0.2, 0.62, 12 } } do
+			table.insert(twinkles, { make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(at[1], at[2]), Size = UDim2.fromOffset(at[3], at[3]), Image = Art.star4 or "", ZIndex = 3, Parent = back }), at[3], n + i * 0.7 })
+		end
+		Kit.text(glove.name, 27, { Position = UDim2.fromOffset(4, 10), Size = UDim2.new(1, -8, 0, 34), Parent = card }, 4)
+		local grade = Kit.text(rank.name, 22, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 28), TextColor3 = look[4], Parent = card }, 3.5)
+		grade.UIStroke.Color = look[4]:Lerp(C.Ink, 0.8)
+		local hand = make("Frame", { Name = "Hand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 222), Size = UDim2.fromOffset(276, 276), BackgroundTransparency = 1, ZIndex = 2, Parent = card })
+		if Art["glove" .. i] then
+			make("ImageLabel", { Name = "Art", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art["glove" .. i], ScaleType = Enum.ScaleType.Fit, ZIndex = 2, Parent = hand })
+		else
+			local model = (Gloves.build(i))
 			model:PivotTo(CFrame.Angles(math.rad(100), 0, 0) * CFrame.Angles(0, 0, 0.35))
-			Kit.viewport(model, { Size = UDim2.fromOffset(226, 226), Position = UDim2.fromOffset(28, 84) }, 12, 4).Parent = card
+			Kit.viewport(model, { Size = UDim2.fromScale(1, 1), ZIndex = 2 }, 12, 4).Parent = hand
 		end
-		local chip = make("Frame", { Position = UDim2.fromOffset(10, 68), Size = UDim2.fromOffset(112, 38), BackgroundColor3 = C.Ink, BackgroundTransparency = 0.25, Parent = card }, { Kit.corner(12) })
-		Kit.icon("power", { Position = UDim2.fromOffset(3, 1), Size = UDim2.fromOffset(36, 36), Parent = chip })
-		Kit.text(`+{Format.number(glove.power)}`, 21, { Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -44, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(190, 255, 70), Parent = chip })
-		-- Six clovers fill up as the glove's luck grows.
-		local tray = make("Frame", { Position = UDim2.fromOffset(12, 318), Size = UDim2.new(1, -24, 0, 50), BackgroundColor3 = C.Ink, BackgroundTransparency = 0.55, Parent = card }, { Kit.corner(8), Kit.stroke(2.5), Kit.list(1, true, Enum.HorizontalAlignment.Center) })
-		for n = 1, 6 do
-			local lit = n <= math.ceil(i / 2)
-			Kit.icon("luck", { LayoutOrder = n, Size = UDim2.fromOffset(38, 38), [if Art.luck then "ImageTransparency" else "TextTransparency"] = if lit then 0 else 0.72, Parent = tray })
+		hands[i] = hand
+		local chip = make("Frame", { Name = "Chip", Position = UDim2.fromOffset(10, 74), Size = UDim2.fromOffset(62 + #Format.number(glove.power) * 15, 42), BackgroundColor3 = rgb(12, 10, 20), BackgroundTransparency = 0.25, ZIndex = 3, Parent = card }, { Kit.corner(21) })
+		Kit.icon("power", { Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(34, 34), ZIndex = 3, Parent = chip })
+		Kit.text(`+{Format.number(glove.power)}`, 24, { Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -46, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(190, 255, 70), ZIndex = 3, Parent = chip }, 3.5)
+		-- Five clovers for luck: grey, then gold, then teal.
+		local tray = make("Frame", { Name = "Clovers", Position = UDim2.fromOffset(14, 352), Size = UDim2.new(1, -28, 0, 48), BackgroundColor3 = look[1]:Lerp(C.Ink, 0.45), BackgroundTransparency = 0.25, ZIndex = 2, Parent = card }, { Kit.corner(4), Kit.stroke(2), Kit.list(7, true, Enum.HorizontalAlignment.Center) })
+		for n = 1, 5 do
+			local level = (if i - 1 >= n then 1 else 0) + (if i - 6 >= n then 1 else 0)
+			local color = ({ rgb(190, 190, 204), rgb(255, 190, 50), rgb(70, 232, 226) })[level + 1]
+			if Art.clover then
+				make("ImageLabel", { LayoutOrder = n, BackgroundTransparency = 1, Size = UDim2.fromOffset(36, 36), Image = Art.clover, ImageColor3 = color, ZIndex = 3, Parent = tray })
+			else
+				Kit.icon("luck", { LayoutOrder = n, Size = UDim2.fromOffset(36, 36), ZIndex = 3, Parent = tray })
+			end
 		end
-		Kit.text(`x{glove.luck} LUCK`, 18, { Position = UDim2.fromOffset(0, 370), TextColor3 = rgb(170, 255, 90), Parent = card })
 		buttons[i] = Kit.button("", C.Green, UDim2.new(1, -24, 0, 54), function()
 			local data = State.data
 			if data and i <= data.gloves then
@@ -478,15 +506,29 @@ local function gloves(gui)
 			else
 				Panels.toast("Buy the glove before this one first", "bad")
 			end
-		end, 28)
-		buttons[i].root.Position, buttons[i].root.Parent = UDim2.fromOffset(12, 396), card
+		end, 30)
+		buttons[i].root.Size, buttons[i].root.Position, buttons[i].root.ZIndex, buttons[i].root.Parent = UDim2.new(1, -28, 0, 52), UDim2.fromOffset(14, 408), 3, card
 	end
+	-- The gloves bob and the sparkles blink while the shop is open.
+	game:GetService("RunService").RenderStepped:Connect(function()
+		if panel.root.Visible then
+			local now = os.clock()
+			for i, hand in hands do
+				hand.Position = UDim2.new(0.5, 0, 0, 222 + math.sin(now * 2 + i) * 5)
+				hand.Rotation = math.sin(now * 1.4 + i * 1.3) * 3
+			end
+			for _, one in twinkles do
+				local s = one[2] * math.max(0, math.sin(now * 2.2 + one[3] * 1.9))
+				one[1].Size = UDim2.fromOffset(s, s)
+			end
+		end
+	end)
 	-- Opens on the glove you can buy next.
 	panel.focus = function()
 		return buttons[math.min(#buttons, (State.data and State.data.gloves or 1) + 1)].root
 	end
 	panel.onOpen = function()
-		scroll.CanvasPosition = Vector2.new(math.max(0, ((State.data and State.data.gloves or 1) - 2) * 296 * scroll.AbsoluteSize.X / 906), 0)
+		scroll.CanvasPosition = Vector2.new(math.max(0, ((State.data and State.data.gloves or 1) - 2) * 306 * scroll.AbsoluteSize.X / 946), 0)
 	end
 	State.onChange(function(data)
 		for i, button in buttons do

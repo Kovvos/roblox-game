@@ -189,19 +189,19 @@ local function reels(result)
 	local Art = require(Shared.Art)
 	local K = Kit.k
 	local count = #result.reels
-	local WIDE, TALL, GAP, ROW = 126, 315, 22, 84
+	local WIDE, TALL, GAP, ROW = 140, 350, 20, 96
 	-- The world goes a shade darker so the machine stands out.
 	local shade = make("Frame", { Name = "Shade", Size = UDim2.new(1, 4000, 1, 4000), Position = UDim2.fromOffset(-2000, -2000), BackgroundColor3 = rgb(10, 4, 30), BackgroundTransparency = 1, ZIndex = 31, Parent = stage })
 	Kit.tween(shade, 0.3, { BackgroundTransparency = 0.62 })
 	local holder = make("Frame", { Name = "Reels", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1.5), Size = UDim2.fromOffset(count * (WIDE + GAP), TALL), BackgroundTransparency = 1, ZIndex = 33, Parent = stage }, { make("UIScale", { Scale = K }) })
-	Kit.tween(holder, 0.35, { Position = UDim2.fromScale(0.5, 0.62) }, Enum.EasingStyle.Back)
+	Kit.tween(holder, 0.35, { Position = UDim2.fromScale(0.5, 0.645) }, Enum.EasingStyle.Back)
 	-- Title: clovers with turning beams on both sides of the luck.
-	local title = make("Frame", { Name = "Luck", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.15), Size = UDim2.fromOffset(860 * K, 110 * K), BackgroundTransparency = 1, ZIndex = 34, Parent = stage })
-	local label = Kit.text(`Luck x{Format.commas(math.max(1, result.base))}`, 80 * K, { Name = "Value", Size = UDim2.fromScale(1, 1), TextColor3 = rgb(138, 232, 92), ZIndex = 36, Parent = title }, 9 * K)
+	local title = make("Frame", { Name = "Luck", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.15), Size = UDim2.fromOffset(1000 * K, 130 * K), BackgroundTransparency = 1, ZIndex = 34, Parent = stage })
+	local label = Kit.text(`Luck x{Format.commas(math.max(1, result.base))}`, 104 * K, { Name = "Value", Size = UDim2.fromScale(1, 1), TextColor3 = rgb(138, 232, 92), ZIndex = 36, Parent = title }, 11 * K)
 	local titleScale = make("UIScale", { Parent = title })
 	local clovers = {}
 	for i = 1, 2 do
-		local spot = make("Frame", { Name = "Clover" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(112 * K, 112 * K), BackgroundTransparency = 1, ZIndex = 34, Parent = title })
+		local spot = make("Frame", { Name = "Clover" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(132 * K, 132 * K), BackgroundTransparency = 1, ZIndex = 34, Parent = title })
 		local beams = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(2.7, 2.7), Image = Art.beams or "", ImageColor3 = rgb(190, 255, 150), ImageTransparency = 0.35, ZIndex = 34, Parent = spot })
 		local leaf = Kit.icon("luck", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 36, Parent = spot })
 		local stars = {}
@@ -211,7 +211,7 @@ local function reels(result)
 		clovers[i] = { spot = spot, beams = beams, leaf = leaf, stars = stars, side = if i == 1 then -1 else 1 }
 	end
 	local function spread() -- the clovers sit right beside the words, however long they get
-		local half = (#label.Text * 0.3 * 80 + 84) * K
+		local half = (#label.Text * 0.3 * 104 + 92) * K
 		for _, c in clovers do
 			c.spot.Position = UDim2.new(0.5, c.side * half, 0.5, 0)
 		end
@@ -254,8 +254,8 @@ local function reels(result)
 		local window = make("Frame", { Name = "Window", Size = UDim2.new(1, -28, 1, -32), Position = UDim2.fromOffset(14, 16), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 34, Parent = frame })
 		local cells, bursts = {}, {}
 		for k = 1, 5 do
-			cells[k] = Kit.text("", 42, { Name = "Cell" .. k, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(1, 0, 0, 50), ZIndex = 35, Parent = window }, 4.5)
-			bursts[k] = make("ImageLabel", { Name = "Burst", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(92, 92), BackgroundTransparency = 1, Image = Art.star4 or "", Visible = false, ZIndex = 34, Parent = window }, { Kit.rainbow(60) })
+			cells[k] = Kit.text("", 58, { Name = "Cell" .. k, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(1, 30, 0, 66), ZIndex = 35, Parent = window }, 5.5)
+			bursts[k] = make("ImageLabel", { Name = "Burst", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(112, 112), BackgroundTransparency = 1, Image = Art.star4 or "", Visible = false, ZIndex = 34, Parent = window }, { Kit.rainbow(60) })
 		end
 		if Art.reel1 then
 			make("ImageLabel", { Name = "Metal", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = if bonus then Art.reel2 else Art.reel1, ZIndex = 36, Parent = frame })
@@ -301,7 +301,7 @@ local function reels(result)
 					local row = k - 3 + roll % 1
 					cell.Position = UDim2.new(0.5, 0, 0.5, row * ROW)
 					local pick = if left <= 0.18 and k == 3 then column.value else options[(math.floor(roll) * 7 + k * 5 + i * 3) % #options + 1].value
-					cell.Text = `x{pick}`
+					cell.Text, cell.TextSize = `x{pick}`, if pick >= 10 then 45 else 58
 					glossy(cell, pick)
 					local burst = column.bursts[k]
 					burst.Visible, burst.Position = pick == 20, cell.Position
@@ -325,13 +325,13 @@ local function reels(result)
 					Kit.tween(column.gleam, 0.45, { Position = UDim2.fromScale(0.5, 1.1) })
 					-- The number leaps out of the reel, then drops into the running total.
 					local from = (i - (count + 1) / 2) * (WIDE + GAP) * K
-					local fly = Kit.text(`x{column.value}`, 124 * K, { Name = "Fly", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, from, 0.62, 0), Size = UDim2.fromOffset(300 * K, 130 * K), ZIndex = 40, Parent = stage }, 13 * K)
+					local fly = Kit.text(`x{column.value}`, 190 * K, { Name = "Fly", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, from, 0.645, 0), Size = UDim2.fromOffset(460 * K, 200 * K), ZIndex = 40, Parent = stage }, 17 * K)
 					glossy(fly, column.value)
 					local grow = make("UIScale", { Scale = 0.35, Parent = fly })
 					Kit.tween(grow, 0.14, { Scale = 1 }, Enum.EasingStyle.Back)
 					task.delay(0.16, function()
 						Kit.tween(fly, 0.2, { Position = UDim2.fromScale(0.5, 0.33) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-						Kit.tween(grow, 0.2, { Scale = 0.6 })
+						Kit.tween(grow, 0.2, { Scale = 0.5 })
 					end)
 					local so = math.floor(product / base + 0.5)
 					task.delay(0.36, function()
@@ -340,7 +340,7 @@ local function reels(result)
 							return
 						end
 						if not total then
-							total = Kit.text("", 74 * K, { Name = "Total", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.33), Size = UDim2.fromOffset(700 * K, 80 * K), ZIndex = 39, Parent = stage }, 9 * K)
+							total = Kit.text("", 104 * K, { Name = "Total", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.33), Size = UDim2.fromOffset(900 * K, 112 * K), ZIndex = 39, Parent = stage }, 11 * K)
 							totalScale = make("UIScale", { Parent = total })
 						end
 						total.Text = `x{Format.commas(so)}`
@@ -472,7 +472,9 @@ function Cinematic.play(result, target, quick: boolean?)
 			end
 		end)
 		Fx.cracks(home.Position * v(1, 0, 1) + v(0, 0.35, 0), 6)
-		Fx.shake(0.5, 0.35)
+		Fx.dust(home.Position * v(1, 0, 1) + v(0, 0.6, 0), 9, 2.6)
+		Fx.bricks(home.Position * v(1, 0, 1) + v(0, 0.6, 0), { rgb(255, 190, 40), rgb(240, 140, 30) }, 9, 20, 1, 0.2)
+		Fx.shake(0.9, 0.4)
 		Sound.play("lunge", 0.8, 0.7)
 		Sound.play("thud", 0.6, 0.8)
 		during(0.2, function(t)
@@ -544,6 +546,16 @@ function Cinematic.play(result, target, quick: boolean?)
 	end
 
 	-- 4. Boxed! Every punch makes the box bigger, up to the size that was really rolled.
+	-- The world goes dark and violet around the glow of the box.
+	local Lighting = game:GetService("Lighting")
+	local grade = Lighting:FindFirstChild("Color")
+	local plain = grade and { Brightness = grade.Brightness, Contrast = grade.Contrast, Saturation = grade.Saturation }
+	if grade then
+		Kit.tween(grade, 0.4, { Brightness = -0.1, Contrast = 0.3, Saturation = 0.45 })
+	end
+	if tier >= 2 then
+		Sky.force("galaxy")
+	end
 	local box = makeBox(if animal.rarity == 1 then rgb(228, 36, 48) else rare.color:Lerp(C.Ink, 0.12), if animal.rarity == 5 then C.Red else C.White)
 	table.insert(trash, box)
 	rig.model.Parent = nil
@@ -596,6 +608,11 @@ function Cinematic.play(result, target, quick: boolean?)
 		Fx.flash(center + v(side * 4 * scaleNow, 0, 0), C.White, 16 + step * 4, 0.24)
 		Fx.ring(ground + v(0, 0.4, 0), color, (22 + step * 7) * math.max(1, big), 0.6, nil, 2 + step * 0.5)
 		Fx.swirl(center, color, 8 * goal, 2)
+		Fx.slash(center, C.White, 7 * goal + 3, side)
+		Fx.slash(center, color, 9 * goal + 4, -side)
+		Fx.spikes(center + v(0, 0, 3.4 * goal), color, 4.5 * goal + 2, 0.34)
+		Fx.ring(cf(center + v(0, 0, 3.2 * goal)), C.White, 6 * goal + 3, 0.34, ang(math.pi / 2, 0, 0), 0.9)
+		Fx.dust(ground + v(0, 0.8, 0), 5 + step, 2 + step * 0.3)
 		Fx.burst(center, { color, C.White }, 12 + step * 4, 24 + step * 5, 1 + step * 0.12)
 		Fx.shake(0.5 + step * 0.22, 0.35)
 		if last and best.m > 1 then
@@ -647,8 +664,38 @@ function Cinematic.play(result, target, quick: boolean?)
 		star:Destroy()
 	end
 
-	-- 6. The reveal
+	-- 6. The reveal. First a split second of pure white with its shadow bursting out of speed lines.
 	skipped = false
+	local function silhouette()
+		local Art = require(Shared.Art)
+		local page = make("Frame", { Name = "Shadow", Size = UDim2.new(1, 600, 1, 600), Position = UDim2.fromOffset(-300, -300), BackgroundColor3 = C.White, ZIndex = 36, Parent = stage })
+		local lines = make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = Art.rush or "", ImageTransparency = 0.25, ZIndex = 36, Parent = page })
+		local span = 560 * Kit.k
+		local hoop = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(span * 0.5, span * 0.5), BackgroundTransparency = 1, ZIndex = 36, Parent = page }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.stroke(13 * Kit.k, C.Black or rgb(0, 0, 0)) })
+		local shape = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(span * 1.05, span * 1.05), BackgroundTransparency = 1, ZIndex = 37, Parent = page })
+		if Art["pet_" .. best.a] then
+			make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = Art["pet_" .. best.a], ImageColor3 = rgb(0, 0, 0), ScaleType = Enum.ScaleType.Fit, ZIndex = 37, Parent = shape })
+		else
+			local view = Kit.viewport(ModelLibrary.build(best.a), { ZIndex = 37, Parent = shape }, 200, 8)
+			view.ImageColor3 = rgb(0, 0, 0)
+		end
+		Sound.play("bass", 0.7, 1)
+		Sound.play("lunge", 1.2, 0.8)
+		during(0.62, function(t)
+			local e = 1 - (1 - t) ^ 4
+			shape.Size = UDim2.fromOffset(span * (0.5 + e * 0.5 + t * 0.14), span * (0.5 + e * 0.5 + t * 0.14))
+			hoop.Size = UDim2.fromOffset(span * (0.3 + e * 0.85), span * (0.3 + e * 0.85))
+			lines.Size = UDim2.fromScale(1 + t * 0.35, 1 + t * 0.35)
+			lines.Rotation = math.floor(t * 12) % 2 * 3
+		end)
+		page:Destroy()
+	end
+	if tier >= 2 and not quick then
+		oneIn.Visible, sizeLabel.Visible, catchLabel.Visible = false, false, false
+		black.BackgroundTransparency = 1
+		silhouette()
+		skipped = false
+	end
 	local flash = make("Frame", { Size = UDim2.new(1, 600, 1, 600), Position = UDim2.fromOffset(-300, -300), BackgroundColor3 = C.White, BackgroundTransparency = if State.setting("reduced") then 0.7 else 0.05, ZIndex = 37, Parent = stage })
 	Kit.tween(flash, 0.5, { BackgroundTransparency = 1 })
 	black.BackgroundTransparency = 1
@@ -665,14 +712,16 @@ function Cinematic.play(result, target, quick: boolean?)
 	star.model.Parent = workspace
 	local _, extent = star.model:GetBoundingBox()
 	local tall = math.max(extent.Y, extent.X * 0.75, extent.Z * 0.55)
-	local stopRays = Fx.rays(ground + v(0, tall * 0.5, 0), if best.m > 1 then mutation.glow else rare.color, tall * 2.6 + 12, 16)
-	if tier >= 6 then
-		Sky.force("galaxy")
+	local stopRays = Fx.beams(ground + v(0, tall * 0.55, 0), C.White:Lerp(if best.m > 1 then mutation.glow else rare.color, 0.25), tall * 3.4 + 20, 20)
+	if grade then
+		Kit.tween(grade, 0.3, { Brightness = -0.03, Contrast = 0.24, Saturation = 0.42 })
 	end
+	Fx.ring(ground + v(0, 0.4, 0), if best.m > 1 then mutation.glow else rare.color, tall * 2.2 + 8, 0.8, nil, 3)
+	Fx.dust(ground + v(0, 0.8, 0), 12, math.min(2.4, tall * 0.08 + 1))
 	local title = string.upper(Rules.title(best))
-	local name = words("", if #title > 26 then 46 else 58, 0.74, if best.m > 1 then mutation.glow else rare.color)
+	local name = words("", if #title > 26 then 52 else 68, 0.74, if best.m > 1 then mutation.glow else rare.color)
 	local rarity = words("", 32, 0.815, rare.color)
-	local cash = words("", 30, 0.865, rgb(110, 255, 80))
+	local cash = words("", 38, 0.872, rgb(110, 255, 80))
 	local chance = words(`1 in {Format.commas(best.oneIn)}`, 40, 0.15, if tier > 0 then Config.Catches[tier].color else C.White)
 	if tier > 0 then
 		words(Config.Catches[tier].name, 48, 0.215, Config.Catches[tier].color)
@@ -724,6 +773,9 @@ function Cinematic.play(result, target, quick: boolean?)
 	listening, skipped = false, false
 	stopRays()
 	star.model:Destroy()
+	if grade then
+		Kit.tween(grade, 0.3, plain)
+	end
 	Sky.force(nil)
 	for _, item in trash do
 		item:Destroy()

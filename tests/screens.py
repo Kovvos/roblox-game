@@ -37,6 +37,12 @@ def grad(g,alpha=1):
             ks=g['fade']; a=next(j for j in range(len(ks)-1) if t<=ks[j+1][0]+1e-6); x,y=ks[a],ks[a+1]; q=(t-x[0])/max(1e-6,y[0]-x[0]); o=1-(x[1]+(y[1]-x[1])*q)
         st.append(f'{css(c,o*alpha)} {t*100:.0f}%')
     return f'linear-gradient({g["rot"]+90}deg,{",".join(st)})'
+def tinting(path,c): # pictures take on their ImageColor3, as in the game
+    if not c or c==[255,255,255] or c==[0,0,0]: return path
+    out=f'build/vp/{os.path.basename(path)[:-4]}_{c[0]}_{c[1]}_{c[2]}.png'
+    if not os.path.exists(out):
+        a=np.asarray(Image.open(path).convert('RGBA')).astype(float); a[...,:3]*=np.array(c)/255; Image.fromarray(a.astype(np.uint8)).save(out)
+    return os.path.abspath(out)
 def tinted(g,c): return dict(g,stops=[(t,[a*b/255 for a,b in zip(q,c)]) for t,q in g["stops"]])
 def node(n,flow=None,cell=None):
     k={c['class']:c for c in n['kids']}; kids=[c for c in n['kids'] if 'size' in c]; s=[]
@@ -67,7 +73,7 @@ def node(n,flow=None,cell=None):
         inner+=f'<div style="{f};color:{css(n["tc"])}"><span style="'+(f'background:{grad(tinted(k["UIGradient"],n["tc"]))};-webkit-background-clip:text;color:transparent' if 'UIGradient' in k else '')+f'">{t}</span></div>'
         if n.get('autox'): inner+=f'<div style="{f};position:static;visibility:hidden">{t}</div>'
     if n.get('image'):
-        im=os.path.abspath(n['image']); inner+=f'<div style="position:absolute;inset:0;border-radius:inherit;background:url({im}) center/{str(n["tile"])+"px repeat" if n.get("tile") else "contain no-repeat"};opacity:{1-n["it"]};filter:{"brightness(0)" if n.get("shadow") else "none"}"></div>'
+        im=tinting(os.path.abspath(n['image']),n.get('tint')); inner+=f'<div style="position:absolute;inset:0;border-radius:inherit;background:url({im}) center/{str(n["tile"])+"px repeat" if n.get("tile") else "contain no-repeat"};opacity:{1-n["it"]};filter:{"brightness(0)" if n.get("shadow") else "none"}"></div>'
     if n['class']=='ViewportFrame': inner+=f'<div style="position:absolute;inset:0;background:url({os.path.abspath(vp(n))}) center/contain no-repeat"></div>'
     pad=k.get('UIPadding',{'p':[0,0]})['p']; L,G=k.get('UIListLayout'),k.get('UIGridLayout')
     J={'Left':'flex-start','Right':'flex-end','Top':'flex-start','Bottom':'flex-end','Center':'center'}

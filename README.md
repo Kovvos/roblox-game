@@ -5,6 +5,7 @@ A Roblox game: train at your punching bag, step up to the line, and launch a roc
 - 55 mythical animals in 6 zones, 6 sizes, 6 mutations, with about 20 kinds of face. Each zone has its own magic, and rarer animals carry more: gold bands, glowing marks and, for the best ones, a ring of pixel fire
 - Cinematics: a short title scene the moment you join, every punch, egg hatching (the fire and colour build with each knock), new zones, new gloves, rebirth and the boss entrance. All can be skipped
 - 12 gloves that fit every avatar, from plain mitts to ones with flames, orbiting coins, planets or a rainbow crown
+- Bags with faces that go cross-eyed when hit, and shopkeepers that hop and greet you
 - Living pens: animals stand proudly at the fence, breathe and look about, then roar, stomp, beat their wings or hop. Little ones wander a few steps
 - Original sound effects and four music tracks, made by `tools/sounds.py`
 - A short night now and then: the punch zone shuts, training counts double, then a bell reopens it (`Config.Night`)
