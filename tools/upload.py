@@ -93,10 +93,24 @@ json.dump(project, open('default.project.json', 'w'), indent=2)
 UNIVERSE = os.environ.get('UNIVERSE_ID', '')
 if KEY and UNIVERSE:
     ids = [v['asset'] for v in pictures.values()] + [v['asset'] for v in sounds.values()] + list(models.values()); fine, problems = 0, []
+    import time
+    # Roblox sometimes answers 500 here, so each batch gets several tries, then goes one by one.
+    def ask(some, tries=5):
+        body = {'subjectType': 'Universe', 'subjectId': UNIVERSE, 'action': 'Use', 'requests': [{'assetId': a} for a in some]}
+        for n in range(tries):
+            status, reply = call('PATCH', f'{API}/asset-permissions-api/v1/assets/permissions', json.dumps(body).encode(), 'application/json')
+            if status == 200 and isinstance(reply, dict): return len(reply.get('successAssetIds') or []), reply.get('errors') or []
+            if status not in (429, 500, 502, 503, 504): break
+            time.sleep(2 ** n)
+        return None, {'status': status, 'reply': reply}
     for i in range(0, len(ids), 50):
-        body = {'subjectType': 'Universe', 'subjectId': UNIVERSE, 'action': 'Use', 'requests': [{'assetId': a} for a in ids[i:i + 50]]}
-        status, reply = call('PATCH', f'{API}/asset-permissions-api/v1/assets/permissions', json.dumps(body).encode(), 'application/json')
-        if status == 200 and isinstance(reply, dict): fine += len(reply.get('successAssetIds') or []); problems += reply.get('errors') or []
-        else: problems.append({'status': status, 'reply': reply}); break
+        some = ids[i:i + 50]; ok, bad = ask(some)
+        if ok is None and bad['status'] in (401, 403): problems.append(bad); break
+        if ok is None:
+            for a in some:
+                one, why = ask([a], 2)
+                if one: fine += one
+                else: problems.append({'asset': a, 'why': why})
+        else: fine += ok; problems += bad
     print(f'permission for the game: {fine} of {len(ids)} granted')
     if problems: print(f'::warning::Asset permission: {json.dumps(problems)[:600]}')
