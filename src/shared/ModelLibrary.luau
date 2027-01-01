@@ -107,7 +107,7 @@ function ModelLibrary.build(id: string, options: Options?): Model
 		part.Name = name
 		dress(part, o)
 		if coat and part.Material ~= Enum.Material.Neon and not string.find(name, "_face$") then
-			part.Material, part.MaterialVariant = Enum.Material.Plastic, coat
+			part.Material, part.MaterialVariant = Enum.Material.SmoothPlastic, ""
 		end
 		local size = part.Size
 		local volume = size.X * size.Y * size.Z * (if string.sub(name, 1, 2) == "M_" then 10 else 1)
@@ -117,8 +117,8 @@ function ModelLibrary.build(id: string, options: Options?): Model
 		part.Parent = model
 	end
 
-	-- A matte coat of fur, scales, feathers or stone. Without it one colour looks like rubber.
-	local coat = if Shapes[id] then string.gsub(Shapes[id].coat or "fur", "^%l", string.upper) else nil
+	-- The meshes have studs painted on. A mutation swaps that paint for one colour, so it borrows the stud material instead.
+	local coat = if Shapes[id] then "Studs" else nil
 	local mutation = if o.mutation and o.mutation > 1 then Config.Mutations[o.mutation] else nil
 	-- A mutation recolours the body. Faces keep their own colours, and runes and gems keep most of theirs so they stand out.
 	local function repaint(part: BasePart, role: string, glow: boolean, tag: string)

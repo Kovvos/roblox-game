@@ -66,8 +66,6 @@ PAT=[('#ff4545','#b20f20','#ffffff','#cfd8ea',''),
 for i,(a,b,c,d,art) in enumerate(PAT):
     base=glove(a,b,c,d); cut=base.index('<path d="M70 146') # the pattern goes under the thumb
     S[f'glove{i+1}']=(f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="22 14 214 226"><defs><clipPath id="k"><path d="{FIST}"/></clipPath></defs>'+base[:cut]+f'<g clip-path="url(#k)">{art}</g><path d="M72 150 C40 120 44 52 98 34 C150 14 206 32 212 84 C216 124 196 150 170 152" fill="none" {O}/><path d="M84 160 L178 145 L182 176 L90 190 Z" fill="url(#gt{(a+b).replace("#","")})" {O}/>'+base[cut:]+(spark(206,40,26)+spark(60,186,17) if i>=4 else '')+'</svg>',512,512)
-def tile(back,hi,lo,w): return f'<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="{back}"/>'+''.join(f'<g transform="translate({x} {y})"><path d="M0 0 H256 V256 H0 Z" fill="none" stroke="{lo}" stroke-opacity=".28" stroke-width="5"/><path d="M78 178 V78 H178" fill="none" stroke="{hi}" stroke-width="{w}"/><path d="M178 78 V178 H78" fill="none" stroke="{lo}" stroke-width="{w}"/></g>' for x in(0,256) for y in(0,256))+'</svg>'
-S['studmap']=(tile('#efefef','#ffffff','#a6a6a6',12),512,512)
 S.update(bow=(BOW,384,256),studui=(UI,128,128))
 if __name__=='__main__':
     import tempfile
@@ -76,11 +74,12 @@ if __name__=='__main__':
         if k=='crate': continue # the egg picture is rendered by petart.py
         open(f'{d}/{k}.html','w').write(f'<body style="margin:0;background:transparent">{svg}')
         subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--default-background-color=00000000',f'--window-size={w},{h}',f'--screenshot={os.path.abspath("assets/art")}/{k}.png',f'file://{d}/{k}.html'],capture_output=True)
-    # Normal map for the stud material: raised squares with bevelled edges.
-    import numpy as np; from PIL import Image, ImageFilter
-    h=Image.new('L',(512,512),90)
+    # The stud material: a soft L on two sides of every stud, and only a whisper of height.
+    import numpy as np; from PIL import Image, ImageFilter; from studs import stud
+    a=np.tile(stud(256,0),(2,2)); k=.93*(1+np.where(a>0,a*.35,a*.62)); Image.fromarray(np.clip(np.stack([k*255]*3,-1),0,255).astype(np.uint8)).save('assets/art/studmap.png')
+    h=Image.new('L',(512,512),110)
     for x in(0,256):
-        for y in(0,256): h.paste(210,(x+78,y+78,x+178,y+178))
-    h=np.asarray(h.filter(ImageFilter.GaussianBlur(5)),float)/255; gx=(np.roll(h,-1,1)-np.roll(h,1,1))*7; gy=(np.roll(h,-1,0)-np.roll(h,1,0))*7; n=np.stack([-gx,gy,np.ones_like(h)],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True)
+        for y in(0,256): h.paste(170,(x+52,y+52,x+204,y+204))
+    h=np.asarray(h.filter(ImageFilter.GaussianBlur(5)),float)/255; gx=(np.roll(h,-1,1)-np.roll(h,1,1))*3; gy=(np.roll(h,-1,0)-np.roll(h,1,0))*3; n=np.stack([-gx,gy,np.ones_like(h)],-1); n/=np.linalg.norm(n,axis=-1,keepdims=True)
     Image.fromarray(((n*.5+.5)*255).astype(np.uint8)).save('assets/art/studnormal.png')
     print(len(os.listdir('assets/art')),'pictures')

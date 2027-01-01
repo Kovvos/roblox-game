@@ -37,6 +37,7 @@ def grad(g,alpha=1):
             ks=g['fade']; a=next(j for j in range(len(ks)-1) if t<=ks[j+1][0]+1e-6); x,y=ks[a],ks[a+1]; q=(t-x[0])/max(1e-6,y[0]-x[0]); o=1-(x[1]+(y[1]-x[1])*q)
         st.append(f'{css(c,o*alpha)} {t*100:.0f}%')
     return f'linear-gradient({g["rot"]+90}deg,{",".join(st)})'
+def tinted(g,c): return dict(g,stops=[(t,[a*b/255 for a,b in zip(q,c)]) for t,q in g["stops"]])
 def node(n,flow=None,cell=None):
     k={c['class']:c for c in n['kids']}; kids=[c for c in n['kids'] if 'size' in c]; s=[]
     if n['class']=='ScreenGui': return ''.join(node(c) for c in kids)
@@ -60,10 +61,10 @@ def node(n,flow=None,cell=None):
     if n.get('text'):
         t=html.escape(n['text'].replace('\ue002','R$')).replace('\n','<br>'); ts=n['ts']; al={'Left':'flex-start','Right':'flex-end'}.get(n['align'],'center')
         if n['scaled']: ts=30
-        f=f"position:absolute;inset:0;display:flex;align-items:center;justify-content:{al};text-align:{ {'flex-start':'left','flex-end':'right'}.get(al,'center')};white-space:{'normal' if n['wrap'] else 'nowrap'};font:{'italic ' if n['italic'] else ''}900 {ts}px/{1.05} {'Fredoka' if n['round'] else 'Montserrat'};opacity:{1-n['tt']}"
+        f=f"position:absolute;inset:0;display:flex;align-items:center;justify-content:{al};text-align:{ {'flex-start':'left','flex-end':'right'}.get(al,'center')};white-space:{'normal' if n['wrap'] else 'nowrap'};font:{'italic ' if n['italic'] else ''}900 {ts}px/{1.05} {'Fredoka One' if n['round'] else 'Montserrat'};opacity:{1-n['tt']}"
         q=next((x for x in n['kids'] if x['class']=='UIStroke' and x['onText']),None)
         if q: inner+=f'<div style="{f};color:{css(q["c"])};-webkit-text-stroke:{q["w"]*2}px {css(q["c"])}"><span>{t}</span></div>'
-        inner+=f'<div style="{f};color:{css(n["tc"])}"><span style="'+(f'background:{grad(k["UIGradient"])};-webkit-background-clip:text;color:transparent' if 'UIGradient' in k else '')+f'">{t}</span></div>'
+        inner+=f'<div style="{f};color:{css(n["tc"])}"><span style="'+(f'background:{grad(tinted(k["UIGradient"],n["tc"]))};-webkit-background-clip:text;color:transparent' if 'UIGradient' in k else '')+f'">{t}</span></div>'
         if n.get('autox'): inner+=f'<div style="{f};position:static;visibility:hidden">{t}</div>'
     if n.get('image'):
         im=os.path.abspath(n['image']); inner+=f'<div style="position:absolute;inset:0;border-radius:inherit;background:url({im}) center/{str(n["tile"])+"px repeat" if n.get("tile") else "contain no-repeat"};opacity:{1-n["it"]};filter:{"brightness(0)" if n.get("shadow") else "none"}"></div>'

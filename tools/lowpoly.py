@@ -1,98 +1,105 @@
-"""Melts the sculpts in build/sculpts.json into low-poly animals with painted coats and carved shading.
+"""Builds the sculpts in build/sculpts.json out of chunky bevelled blocks with studs.
 
 Writes assets/models/ID.glb, src/shared/ModelBounds.luau (where each piece sits) and src/shared/Shapes.luau
 (the same sculpt as plain rounded parts, used until the meshes are uploaded).
 Usage: lune run tools/export.luau all && python3 tools/lowpoly.py [id ...]
 Pieces per moving part: solid (main colour), accent, face (never recoloured), any glowing colour.
 """
-import colorsys, io, json, os, re, sys
-import numpy as np, trimesh, fast_simplification
-from skimage import measure
-from PIL import Image, ImageDraw
-from voxelize import sdf, reach
-from coats import pattern, DEPTH
+import colorsys, json, os, re, sys
+import numpy as np, trimesh
+from PIL import Image
+from voxelize import reach
+from studs import stud
 
 FACE = {'eye', 'pupil', 'shine', 'dark', 'nose', 'tooth', 'cheek', 'iris', 'lid', 'tongue', 'whisker'}
-CELL, SPAN = 128, 4.0  # one swatch is 128 px and covers 4 units of model
+ROUND = {'eye', 'pupil', 'shine', 'iris', 'dark'}  # eyes stay smooth and glossy
+RUN, PX, COLS = 6, 32, 5  # a swatch holds 6 x 6 studs of 32 px
+CELL = RUN * PX
 
 def role(g, glow): return g if glow else 'face' if g in FACE else 'solid' if g == 'body' else 'accent'
-
-def melt(shapes, blend, h):
-    lo = np.min([reach(s)[0] for s in shapes], 0) - 3 * h - blend; hi = np.max([reach(s)[1] for s in shapes], 0) + 3 * h + blend
-    n = np.maximum(((hi - lo) / h).astype(int) + 1, 4); ax = [lo[k] + np.arange(n[k]) * h for k in range(3)]
-    P = np.stack(np.meshgrid(*ax, indexing='ij'), -1); D = np.full(P.shape[:3], 1e3)
-    for s in shapes:
-        a, b = reach(s); i0 = np.clip(((a - lo) / h - 4 - blend / h).astype(int), 0, n); i1 = np.clip(((b - lo) / h + 5 + blend / h).astype(int), 0, n)
-        sl = tuple(slice(p, q) for p, q in zip(i0, i1)); d = sdf(s, P[sl]); o = D[sl]
-        k = np.clip(.5 + .5 * (o - d) / blend, 0, 1); D[sl] = np.where(o > 1e2, d, o + (d - o) * k - blend * k * (1 - k))
-    if D.min() >= 0: return None
-    v, f, _, _ = measure.marching_cubes(D, 0, spacing=(h, h, h)); m = trimesh.Trimesh(v + lo, f[:, ::-1], process=True)
-    return m if m.volume >= 0 else trimesh.Trimesh(m.vertices, m.faces[:, ::-1])
 
 def ball(s, sub):
     m = trimesh.creation.icosphere(sub, .5); c = np.array(s['m']); return trimesh.Trimesh((m.vertices * s['s']) @ c[3:].reshape(3, 3).T + c[:3], m.faces)
 
-def smooth(m):
-    """Soft normals, so the animals look rounded instead of crumpled. Averaged twice to hide the triangles."""
-    n = np.array(m.vertex_normals); e = m.edges_unique
-    for _ in range(2):
-        a = n.copy(); np.add.at(a, e[:, 0], n[e[:, 1]] * .5); np.add.at(a, e[:, 1], n[e[:, 0]] * .5); n = a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
-    return n
-
-def chisel(m, plain):
-    """Flat facets, like cut blocks. Eyes stay smooth."""
-    s, k = smooth(m)[m.faces], 0 if plain else .94; n = s * (1 - k) + m.face_normals[:, None] * k; return n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9)
-
-def shade(c, k): return tuple(int(np.clip(x * 255 * k + (10 if k < 1 else 0) * (i == 2), 0, 255)) for i, x in enumerate(c))
-
-def sheet(colors, coat):
-    """One square per colour, with the animal's coat drawn into it twice across, so it tiles every 2 units."""
-    h = np.tile(pattern(coat, CELL // 2), (2, 2)); out = np.zeros((CELL * max(1, -(-len(colors) // 8)), CELL * 8, 3))
-    for i, (c, plain) in enumerate(colors):
-        x0, y0 = i % 8 * CELL, i // 8 * CELL; k = np.ones_like(h) if plain else 1 + DEPTH[coat] * (h - .58) * .35
-        out[y0:y0 + CELL, x0:x0 + CELL] = np.array(c) * k[..., None] + (0 if plain else 9) * (k[..., None] - 1)
-    f = io.BytesIO(); Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f, 'JPEG', quality=88, subsampling=0); f.seek(0); return Image.open(f)  # a tenth of the size of a PNG
-
 def vivid(c):
     """Pushes a colour toward pure and bright. Near-greys stay as they are."""
-    h, s, v = colorsys.rgb_to_hsv(*c); return colorsys.hsv_to_rgb(h, min(1, s * 1.22) if s > .12 else s, min(1, v * 1.1 + .05))
+    h, s, v = colorsys.rgb_to_hsv(*c); return colorsys.hsv_to_rgb(h, min(1, s * 1.18) if s > .12 else s, min(1, v * 1.06 + .03))
 
-TONES = (.62, .8, 1, 1.13, 1.26)
-def tones(m, lo, hi):
-    """Dark underneath, bright on top, in clear steps, so the shape reads from across the map."""
-    y = (m.triangles_center[:, 1] - lo) / max(hi - lo, 1e-6); r = np.random.default_rng(len(m.faces)).normal(0, .2, len(m.faces))
-    return np.clip(np.round(2 + m.face_normals[:, 1] * 1.25 + (y - .5) * 1.3 + r), 0, 4).astype(int)
+def shade(c, k): return tuple(int(np.clip(x * 255 * k, 0, 255)) for x in c)
+
+def sheet(colors):
+    h = np.tile(stud(PX), (RUN, RUN)); out = np.zeros((CELL * max(1, -(-len(colors) // COLS)), CELL * COLS, 3))
+    for i, (c, plain) in enumerate(colors):
+        x0, y0 = i % COLS * CELL, i // COLS * CELL; c = np.array(c, float); k = h[..., None] * (0 if plain else 1)
+        out[y0:y0 + CELL, x0:x0 + CELL] = np.where(k > 0, c + (255 - c) * k * .5, c * (1 + k))
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).quantize(128).convert('RGB')
+
+def block(s):
+    """Flat faces of one chunk as (corners, normal, flat coordinates or None). Balls become bevelled boxes, cones tapered posts."""
+    c = np.array(s['m']); R, O = c[3:].reshape(3, 3), c[:3]; out = []
+    def face(P, axis=None):
+        P = np.array(P, float); n = np.cross(P[1] - P[0], P[2] - P[0]); l = np.linalg.norm(n)
+        if l < 1e-9 and len(P) > 3: n = np.cross(P[2] - P[0], P[3] - P[0]); l = np.linalg.norm(n)
+        if l < 1e-9: return
+        n /= l
+        if np.dot(n, P.mean(0) - mid) < 0: P, n = P[::-1], -n
+        flat = None
+        if axis is not None:
+            u = np.eye(3)[axis]; u = u - n * (u @ n); u /= np.linalg.norm(u); w = np.cross(n, u); w = w if abs(w[1]) < .3 or w[1] > 0 else -w; flat = np.stack([P @ u, P @ w], 1)
+        out.append((P @ R.T + O, R @ n, flat))
+    if s['k'] == 'ball':
+        H = np.array(s['s']) / 2 * .93; b = min(H) * .4; mid = np.zeros(3); I = H - b
+        for a in range(3):
+            p, q = [(2, 1), (0, 2), (0, 1)][a]
+            for g in (1, -1):
+                P = []
+                for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1)): v = np.zeros(3); v[a] = g * H[a]; v[p] = x * I[p]; v[q] = y * I[q]; P.append(v)
+                face(P, p)
+            for x in (1, -1):
+                for y in (1, -1): # the twelve bevels
+                    P = []
+                    for e, k in ((-1, 0), (1, 0), (1, 1), (-1, 1)): v = np.zeros(3); v[a] = e * I[a]; v[p] = x * (H[p] if k == 0 else I[p]); v[q] = y * (I[q] if k == 0 else H[q]); P.append(v)
+                    face(P)
+        for g in np.ndindex(2, 2, 2):
+            g = np.array(g) * 2 - 1; face([g * np.where(np.arange(3) == a, H, I) for a in range(3)])
+    else:
+        r0, r1, L = s['s'][0] * .9, s['s'][1] * .9, s['s'][2]; mid = np.array([0, 0, -L / 2])
+        ring = lambda r, z: [np.array([x * r, y * r, z]) for x, y in ((1, -.55), (1, .55), (.55, 1), (-.55, 1), (-1, .55), (-1, -.55), (-.55, -1), (.55, -1))]
+        rs = [ring(r0 * .62, r0 * .55), ring(r0, 0), ring(r1, -L), ring(r1 * .62, -L - r1 * .55)]
+        for A, B in zip(rs, rs[1:]):
+            for k in range(8): face([A[k], A[(k + 1) % 8], B[(k + 1) % 8], B[k]], 2 if A is rs[1] and k % 2 == 0 else None)
+        face(rs[0]); face(rs[3])
+    return out
 
 def build(item):
-    allr = [reach(s) for s in item['shapes']]; low, high = min(r[0][1] for r in allr), max(r[1][1] for r in allr); big = (np.max([r[1] for r in allr], 0) - np.min([r[0] for r in allr], 0)).max(); boss = item['kind'] == 'boss'
-    parts = {}
-    for s in item['shapes']: parts.setdefault((s['t'], s['g']), []).append(s)
+    allr = [reach(s) for s in item['shapes']]; lo, hi = np.min([r[0] for r in allr], 0), np.max([r[1] for r in allr], 0); tall = max(hi[1], 1e-6)
+    core = [r for s, r in zip(item['shapes'], allr) if s['g'] == 'body'] or allr; span = (np.max([r[1] for r in core], 0) - np.min([r[0] for r in core], 0)); step = max(span[1], span[2]) / 9  # one stud
     colors, pieces = [], {}
     def swatch(c, plain):
         if (c, plain) not in colors: colors.append((c, plain))
         return colors.index((c, plain))
-    for (t, g), shapes in parts.items():
-        look = item['looks'][g]; r = role(g, look['glow'])
-        if r == 'face' and all(s['k'] == 'ball' for s in shapes): m = trimesh.util.concatenate([ball(s, 2) for s in shapes])
-        else:
-            size = (np.max([reach(s)[1] for s in shapes], 0) - np.min([reach(s)[0] for s in shapes], 0)).max(); thin = min(min(s['s'][:2]) for s in shapes)
-            h = max(min(size / 40, max(thin, .04) / 2.2), size / 110); m = melt(shapes, (.22 if g == 'body' else .10) * min(1, big / 5), h)
-            if m is None or len(m.faces) < 8: m = trimesh.util.concatenate([ball(s, 1) for s in shapes if s['k'] == 'ball'] or [trimesh.creation.icosphere(1, .05)])
-            m.merge_vertices(); goal = int(np.clip(m.area * (13 if g == 'body' else 17) * (6 / big) ** 1.2, 60, 1100 if boss else 620))
-            if len(m.faces) > goal: v, f = fast_simplification.simplify(m.vertices.astype(np.float32), m.faces.astype(np.int32), target_count=goal, agg=4); m = trimesh.Trimesh(v, f, process=True)
+    for s in item['shapes']:
+        look, g, t = item['looks'][s['g']], s['g'], s['t'] or 'M'; r = role(g, look['glow']); into = pieces.setdefault(f'{t}_{r}', [])
         base = look['c'] if r == 'face' else vivid(look['c'])
-        V, F, N = m.vertices, m.faces, m.face_normals
-        plain = r == 'face'; tone = np.zeros(len(F), int) if plain or look['glow'] else tones(m, low, high); ids = [swatch(shade(base, k), plain) for k in ((1,) if plain else TONES)]
-        pieces.setdefault((t, r), []).append((V[F], N, np.array(ids)[tone], look['glow'], base, chisel(m, plain)))
-    img = sheet(colors, item.get('coat') or 'fur'); rows = img.height // CELL; scene, bounds, tris = trimesh.Scene(), {}, 0
-    for (t, r), chunks in pieces.items():
-        T = np.concatenate([c[0] for c in chunks]); name = f"{t or 'M'}_{r}"; V = T.reshape(-1, 3); F = np.arange(len(V)).reshape(-1, 3); m = trimesh.Trimesh(V, F, vertex_normals=np.concatenate([c[5] for c in chunks]).reshape(-1, 3), process=False)
-        if r in ('solid', 'accent', 'face'):
-            N = np.concatenate([c[1] for c in chunks]); I = np.concatenate([c[2] for c in chunks]); ax = np.abs(N).argmax(1); uv = np.empty((len(T), 3, 2))
-            for a, (p, q) in enumerate(((2, 1), (0, 2), (0, 1))): k = ax == a; uv[k] = T[k][:, :, [p, q]]
-            uv = uv / SPAN; step = 1 / 2; uv -= np.floor(uv.min(1, keepdims=True) / step) * step; uv = np.clip(uv, .01, .99)  # slide by whole pattern repeats so a triangle stays in its swatch
-            uv = np.stack([(I[:, None] % 8 + uv[..., 0]) / 8, 1 - (I[:, None] // 8 + 1 - uv[..., 1]) / rows], -1)
-            look = dict(name='palette', baseColorTexture=img, baseColorFactor=[1.0] * 4); vis = uv.reshape(-1, 2)
+        if g in ROUND and s['k'] == 'ball':
+            m = ball(s, 2); i = swatch(shade(base, 1), True) if r == 'face' else 0
+            into.append((m.vertices[m.faces], m.vertex_normals[m.faces], np.full((len(m.faces), 1), i), np.full((len(m.faces), 3, 2), .5), base)); continue
+        T, N, I, U = [], [], [], []
+        for P, n, flat in block(s):
+            y = P[:, 1].mean() / tall; k = (1.1 if n[1] > .7 else .7 if n[1] < -.6 else 1 - .12 * (n[1] < -.2)) * (.9 if y < .22 else 1); col = shade(base, k if r != 'face' else 1)
+            studded = flat is not None and r in ('solid', 'accent') and min(np.ptp(flat, 0)) > step * .95
+            if studded:
+                w = np.ptp(flat, 0); q = max(step, w.max() / (RUN - .1)); n_ = np.maximum(np.round(w / q), 1); uv = (flat - flat.min(0)) / w * n_ / RUN; uv = np.clip(uv, .004, .996)  # whole studs only
+            else: uv = np.full((len(P), 2), .5 / RUN)
+            i = swatch(col, r == 'face') if r in ('solid', 'accent', 'face') else 0
+            for a in range(1, len(P) - 1): T.append(P[[0, a, a + 1]]); N.append([n] * 3); I.append([i]); U.append(uv[[0, a, a + 1]])
+        into.append((np.array(T), np.array(N), np.array(I), np.array(U), base))
+    img = sheet(colors); rows = img.height // CELL; scene, bounds, tris = trimesh.Scene(), {}, 0
+    for name, chunks in pieces.items():
+        T = np.concatenate([c[0] for c in chunks]); V = T.reshape(-1, 3); F = np.arange(len(V)).reshape(-1, 3); m = trimesh.Trimesh(V, F, vertex_normals=np.concatenate([c[1] for c in chunks]).reshape(-1, 3), process=False)
+        if name.split('_', 1)[1] in ('solid', 'accent', 'face'):
+            I = np.concatenate([c[2] for c in chunks]); uv = np.concatenate([c[3] for c in chunks])
+            vis = np.stack([(I % COLS + uv[..., 0]) / COLS, 1 - (I // COLS + 1 - uv[..., 1]) / rows], -1).reshape(-1, 2); look = dict(name='palette', baseColorTexture=img, baseColorFactor=[1.0] * 4)
         else: vis, look = None, dict(name=name, baseColorFactor=[*chunks[0][4], 1.0])
         m.visual = trimesh.visual.TextureVisuals(uv=vis, material=trimesh.visual.material.PBRMaterial(roughnessFactor=.75, metallicFactor=0, **look))
         scene.add_geometry(m, node_name=name, geom_name=name); bounds[name] = [*((V.min(0) + V.max(0)) / 2), *(V.max(0) - V.min(0))]; tris += len(F)

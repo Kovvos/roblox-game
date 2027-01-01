@@ -166,7 +166,7 @@ local function show(name, ...)
 end
 local news = {
 	banner = function(title, words, color)
-		Hud.banner("EVENT", words, title, color)
+		Hud.announce("luck", title, "started!", words, color)
 	end,
 	caught = function(name, id, size, mutation, oneIn, userId)
 		local tier = Config.Catches[math.max(1, Rules.catch(oneIn))]

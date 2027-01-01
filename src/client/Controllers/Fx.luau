@@ -202,7 +202,7 @@ end
 function Fx.number(at, words, color, size)
 	local anchor = Fx.part(v(0.1, 0.1, 0.1), at, color, { Transparency = 1 })
 	local gui = Kit.make("BillboardGui", { Size = UDim2.fromOffset(260, 60), AlwaysOnTop = true, LightInfluence = 0, Parent = anchor })
-	local label = Kit.text(words, size or 30, { Size = UDim2.fromScale(1, 1), TextColor3 = color, Rotation = random:NextNumber(-9, 9), Parent = gui }, 4)
+	local label = Kit.fun(words, size or 30, { Size = UDim2.fromScale(1, 1), TextColor3 = color, Rotation = random:NextNumber(-9, 9), Parent = gui }, 4)
 	Kit.tween(gui, 0.7, { StudsOffsetWorldSpace = v(random:NextNumber(-1.5, 1.5), 4, 0) })
 	task.delay(0.4, function()
 		Kit.fade(label, 0.3, 1)

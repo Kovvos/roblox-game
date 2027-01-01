@@ -71,10 +71,12 @@ function Kit.grid(w, h, gap)
 	return make("UIGridLayout", { CellSize = UDim2.fromOffset(w, h), CellPadding = UDim2.fromOffset(gap, gap), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = Enum.HorizontalAlignment.Center })
 end
 
--- White, heavy, outlined text. Everything in the game is written with this.
+-- Chunky outlined text with light falling on it from above, so letters look solid instead of printed on.
+-- Coloured words get an outline in a deep shade of their own colour.
 function Kit.text(words, size, props, outline)
 	local label = make("TextLabel", { BackgroundTransparency = 1, FontFace = HEAVY, Text = words, TextSize = size, TextColor3 = C.White, Size = UDim2.new(1, 0, 0, size + 6) })
-	Kit.stroke(outline or math.max(2, size / 11), nil, true).Parent = label
+	local stroke = Kit.stroke(outline or math.max(2, size / 11), nil, true)
+	stroke.Parent = label
 	for key, value in props or {} do
 		if key == "Italic" then
 			label.FontFace = ITALIC
@@ -82,6 +84,20 @@ function Kit.text(words, size, props, outline)
 			label[key] = value
 		end
 	end
+	local _, rich = label.TextColor3:ToHSV()
+	if rich > 0.3 then
+		stroke.Color = label.TextColor3:Lerp(C.Ink, 0.84)
+	end
+	if size >= 17 then
+		make("UIGradient", { Name = "Light", Rotation = 90, Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C.White), ColorSequenceKeypoint.new(0.45, C.White), ColorSequenceKeypoint.new(1, if rich > 0.3 then rgb(186, 176, 196) else rgb(196, 208, 236)) }), Parent = label })
+	end
+	return label
+end
+
+-- The round, bouncy lettering for big moments: catches, upgrades, pop-ups and messages.
+function Kit.fun(words, size, props, outline)
+	local label = Kit.text(words, size, props, outline or math.max(3, size / 9))
+	label.FontFace = Kit.Round
 	return label
 end
 

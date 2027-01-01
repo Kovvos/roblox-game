@@ -76,7 +76,7 @@ end
 
 local function words(text, size, y, color, props)
 	size *= Kit.k
-	local label = Kit.text(text, size, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.new(1, 0, 0, size + 10), TextColor3 = color, ZIndex = 36, Parent = stage }, math.max(4, size / 10))
+	local label = Kit.fun(text, size, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.new(1, 0, 0, size + 10), TextColor3 = color, ZIndex = 36, Parent = stage }, math.max(4, size / 10))
 	for key, value in props or {} do
 		label[key] = value
 	end

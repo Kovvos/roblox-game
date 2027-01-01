@@ -125,7 +125,7 @@
         "$className": "MaterialVariant",
         "$properties": {
           "BaseMaterial": "Plastic",
-          "StudsPerTile": 4,
+          "StudsPerTile": 5,
           "MaterialPattern": "Regular",
           "ColorMap": "",
           "NormalMap": ""

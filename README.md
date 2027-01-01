@@ -52,7 +52,7 @@ Store buttons say SOON until their item exists on Roblox.
 | `src/server/Services` | Saving, boxing, training, raids, shop, map. The server decides every catch. |
 | `src/client/Controllers` | Aiming, cinematics, effects, sky, pens |
 | `src/client/UI` | The UI kit, HUD and menus |
-| `tools` | `icons.py` draws icons and studs, `lowpoly.py` sculpts the animals, `petart.py` makes their pictures, `logo.py` paints the title, `sky.py` paints the skies, `sounds.py` composes the audio, plus uploads and store setup |
+| `tools` | `icons.py` draws icons, `studs.py` the stud texture, `lowpoly.py` builds the animals from bevelled blocks, `petart.py` makes their pictures, `logo.py` paints the title, `sky.py` paints the skies, `sounds.py` composes the audio, plus uploads and store setup |
 | `tests` | `lune run tests/game.luau` (server and cheats), `lune run tests/pens.luau` (every animal act and a full pen), `lune run tests/ui.luau 844 332 touch` (client on any screen size, played with a controller and a keyboard) |
 
 Codes: `WINTER`, `KNOCKOUT`. Saving uses ProfileStore (Apache 2.0, in `vendor`).

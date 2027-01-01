@@ -62,7 +62,14 @@ local function text(parent, words, size, color, props)
 	end
 	local stroke = Instance.new("UIStroke")
 	stroke.Thickness = 5
+	stroke.LineJoinMode = Enum.LineJoinMode.Round
+	local _, rich = label.TextColor3:ToHSV()
+	stroke.Color = if rich > 0.3 then label.TextColor3:Lerp(rgb(18, 12, 30), 0.84) else rgb(18, 12, 30)
 	stroke.Parent = label
+	local light = Instance.new("UIGradient")
+	light.Rotation = 90
+	light.Color = ColorSequence.new(Color3.new(1, 1, 1), rgb(190, 182, 204))
+	light.Parent = label
 	label.Parent = parent
 	return label
 end

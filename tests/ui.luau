@@ -220,11 +220,19 @@ do -- money for new gloves and a rebirth: the tiles light up and the cards slide
 	local cash = a.data.cash
 	a.data.cash, a.dirty = 9e9, true
 	rig.step(1.5)
-	assert(canvas.Hud:FindFirstChild("Offer1") and canvas.Hud:FindFirstChild("Offer2"), "no good news")
+	assert(canvas.Hud:FindFirstChild("Offer1"), "no good news")
 	assert(canvas.Hud.Left.Gloves.Ribbon.Visible and canvas.Hud.Left.Rebirth.Ribbon.Visible, "tiles did not light up")
 	shot("alerts", true)
-	rig.step(7)
-	assert(not canvas.Hud:FindFirstChild("Offer1"), "the card never left")
+	canvas.Hud.Offer1.Head.Close.Activated:Fire()
+	rig.step(1.5)
+	assert(not canvas.Hud:FindFirstChild("Offer1") and canvas.Hud:FindFirstChild("Offer2"), "the pop-ups do not take turns")
+	shot("alerts2", true)
+	local Hud = rig.require(rig.client.UI.Hud)
+	Hud.banner("KOVVOS CAUGHT", "COLOSSAL GALAXY HONEY BEAR", "1 in 66.3M", roblox.Color3.fromRGB(180, 90, 255), "IMPOSSIBLE CATCH!!!")
+	rig.step(1)
+	shot("caught", true)
+	rig.step(14)
+	assert(not canvas.Hud:FindFirstChild("Offer2"), "the pop-up never left")
 	a.data.cash, a.dirty = cash, true
 	rig.step(0.5)
 end
