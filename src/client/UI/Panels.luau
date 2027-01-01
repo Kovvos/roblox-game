@@ -483,9 +483,15 @@ local function gloves(gui)
 			Kit.viewport(model, { Size = UDim2.fromScale(1, 1), ZIndex = 2 }, 12, 4).Parent = hand
 		end
 		hands[i] = hand
-		local chip = make("Frame", { Name = "Chip", Position = UDim2.fromOffset(10, 74), Size = UDim2.fromOffset(62 + #Format.number(glove.power) * 15, 42), BackgroundColor3 = rgb(12, 10, 20), BackgroundTransparency = 0.25, ZIndex = 3, Parent = card }, { Kit.corner(21) })
+		-- The oval is as wide as its number, and the number shrinks rather than ever poking out.
+		local amount = `+{Format.number(glove.power)}`
+		local wide = 0
+		for letter in string.gmatch(amount, ".") do
+			wide += if string.find(letter, "[,.]") then 9 elseif string.find(letter, "%a") then 25 else 18
+		end
+		local chip = make("Frame", { Name = "Chip", Position = UDim2.fromOffset(10, 74), Size = UDim2.fromOffset(44 + wide + 20, 42), BackgroundColor3 = rgb(12, 10, 20), BackgroundTransparency = 0.25, ZIndex = 3, Parent = card }, { Kit.corner(21) })
 		Kit.icon("power", { Position = UDim2.fromOffset(6, 4), Size = UDim2.fromOffset(34, 34), ZIndex = 3, Parent = chip })
-		Kit.text(`+{Format.number(glove.power)}`, 24, { Position = UDim2.fromOffset(44, 0), Size = UDim2.new(1, -46, 1, 0), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(190, 255, 70), ZIndex = 3, Parent = chip }, 3.5)
+		make("UITextSizeConstraint", { MaxTextSize = 24, Parent = Kit.text(amount, 24, { Name = "Amount", TextScaled = true, Position = UDim2.fromOffset(44, 6), Size = UDim2.new(1, -60, 1, -12), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(190, 255, 70), ZIndex = 3, Parent = chip }, 3.5) })
 		-- Five clovers for luck: grey, then gold, then teal.
 		local tray = make("Frame", { Name = "Clovers", Position = UDim2.fromOffset(14, 352), Size = UDim2.new(1, -28, 0, 48), BackgroundColor3 = look[1]:Lerp(C.Ink, 0.45), BackgroundTransparency = 0.25, ZIndex = 2, Parent = card }, { Kit.corner(4), Kit.stroke(2), Kit.list(7, true, Enum.HorizontalAlignment.Center) })
 		for n = 1, 5 do
