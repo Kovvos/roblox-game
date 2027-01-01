@@ -13,6 +13,7 @@ local TEXTURED = { solid = true, accent = true, face = true }
 -- The importer may scale or turn a file. We know where every piece belongs, so find the turn
 -- that matches best, then place each piece exactly.
 local function normalise(id: string, loaded: Instance): Model?
+	local bare = false -- its palette picture didn't come through, so plain colours are used
 	local bounds = ModelBounds[id]
 	local found: { [string]: MeshPart } = {}
 	for _, d in loaded:GetDescendants() do
@@ -23,20 +24,24 @@ local function normalise(id: string, loaded: Instance): Model?
 			end
 		end
 	end
-	local center, goal, count = Vector3.zero, Vector3.zero, 0
+	local center, goal, count, missing = Vector3.zero, Vector3.zero, 0, 0
 	for name, b in bounds do
 		local piece = found[name]
 		if not piece then
-			return nil
+			missing += 1
+			continue
 		end
 		-- Colours come from a palette picture. Without it the model would be plain white.
 		local _, key = ModelLibrary.split(name)
 		if TEXTURED[key] and piece.TextureID == "" and not piece:FindFirstChildOfClass("SurfaceAppearance") then
-			return nil
+			bare = true
 		end
 		center += piece.Position
 		goal += Vector3.new(b[1], b[2], b[3])
 		count += 1
+	end
+	if count == 0 or missing > count then -- a stray missing eyelid is fine, half an animal is not
+		return nil
 	end
 	center /= count
 	goal /= count
@@ -44,6 +49,9 @@ local function normalise(id: string, loaded: Instance): Model?
 	for quarter = 0, 3 do
 		local turn, score = CFrame.Angles(0, quarter * math.pi / 2, 0), 0
 		for name, b in bounds do
+			if not found[name] then
+				continue
+			end
 			score += (turn * (found[name].Position - center)):Dot(Vector3.new(b[1], b[2], b[3]) - goal)
 		end
 		if score > bestScore + 1e-3 then
@@ -54,13 +62,16 @@ local function normalise(id: string, loaded: Instance): Model?
 	model.Name = id
 	for name, b in bounds do
 		local part = found[name]
+		if not part then
+			continue
+		end
 		local _, key = ModelLibrary.split(name)
 		part.Name = name
 		part.Size = if bestTurn % 2 == 0 then Vector3.new(b[4], b[5], b[6]) else Vector3.new(b[6], b[5], b[4])
 		part.CFrame = CFrame.new(b[1], b[2], b[3]) * CFrame.Angles(0, bestTurn * math.pi / 2, 0)
 		part.Anchored = true
 		if TEXTURED[key] then
-			part.Color = Color3.new(1, 1, 1)
+			part.Color = if bare then ModelLibrary.look(id, if key == "solid" then "body" elseif key == "accent" then "belly" else "pupil") else Color3.new(1, 1, 1)
 			part.Material = Enum.Material.SmoothPlastic
 		else
 			part.Color = ModelLibrary.look(id, key)
@@ -76,26 +87,43 @@ function ModelLoader.start()
 	local folder = Instance.new("Folder")
 	folder.Name = "Models"
 	folder.Parent = ReplicatedStorage
-	local waiting, loaded = 0, 0
+	local queue = {}
 	for id, asset in ModelIds do
 		if ModelBounds[id] then
-			waiting += 1
-			task.spawn(function()
+			table.insert(queue, { id = id, asset = asset, tries = 0 })
+		end
+	end
+	local waiting, loaded, refused, all = #queue, 0, 0, #queue
+	-- A few at a time, and anything Roblox refuses is tried again. One that never arrives stays as simple shapes.
+	for _ = 1, 10 do
+		task.spawn(function()
+			while #queue > 0 do
+				local job = table.remove(queue, 1)
 				local ok, result = pcall(function()
-					return normalise(id, InsertService:LoadAsset(asset))
+					return normalise(job.id, InsertService:LoadAsset(job.asset))
 				end)
 				if ok and result then
 					(result :: Model).Parent = folder
 					loaded += 1
+					waiting -= 1
+				elseif job.tries < 6 then
+					job.tries += 1
+					refused += 1
+					task.delay(1.5 * job.tries, table.insert, queue, job)
+					task.wait(0.4)
 				else
-					warn(`[Models] {id} fell back to boxes: {result}`)
+					warn(`[Models] {job.id} could not be loaded: {result}`)
+					waiting -= 1
 				end
-				waiting -= 1
-			end)
-		end
+				while #queue == 0 and waiting > 0 do
+					task.wait(0.25)
+				end
+			end
+		end)
 	end
 	local started = os.clock()
-	while waiting > 0 and os.clock() - started < 20 do
+	-- If nothing at all loads (an offline copy of the game), there is no point in waiting.
+	while waiting > 0 and os.clock() - started < 20 and not (loaded == 0 and refused >= math.min(all, 20)) do
 		task.wait(0.1)
 	end
 	folder:SetAttribute("Ready", true)

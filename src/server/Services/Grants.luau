@@ -58,7 +58,7 @@ function Grants.give(session, reward): string?
 		return nil
 	end
 	if reward.crate then
-		table.insert(words, `{reward.crate} Snowglobe Crate{if reward.crate > 1 then "s" else ""}`)
+		table.insert(words, `{reward.crate} Snowglobe Egg{if reward.crate > 1 then "s" else ""}`)
 	end
 	if reward.cash then
 		local amount = Grants.cashFor(session, reward.cash)

@@ -604,57 +604,426 @@ function Cinematic.play(result, target, quick: boolean?)
 	return best
 end
 
--- Opening Snowglobe Crates.
-function Cinematic.crates(list)
-	listening, skipped = true, false
-	stage.Visible, skipLabel.Visible = true, true
-	ask("CONTINUE")
-	Kit.closeAll()
-	blackout(0.25, 0.2)
-	for i, item in list do
-		local animal = Animals.ById[item.a]
-		local rare = Config.Rarities[animal.rarity]
-		local holder = make("Frame", { Name = "New", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.45), Size = UDim2.fromOffset(420 * Kit.k, 420 * Kit.k), BackgroundTransparency = 1, ZIndex = 34, Parent = stage })
-		local scale = make("UIScale", { Parent = holder })
-		local globe = Kit.icon("crate", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(250, 260), ZIndex = 35, Parent = holder })
-		skipped = false
-		during(1.1, function(t)
-			globe.Rotation = math.sin(t * 40) * 14 * t
-			scale.Scale = 1 + t * 0.35
-			if math.floor(t * 10) % 3 == 0 then
-				Sound.play("click", 0.8 + t, 0.15)
+-- Scenes around the game ---------------------------------------------------
+local function clean()
+	for _, child in stage:GetChildren() do
+		if child ~= skipLabel and child ~= black then
+			child:Destroy()
+		end
+	end
+end
+local function whiteout(strength)
+	local flash = make("Frame", { Name = "Flash", Size = UDim2.new(1, 4000, 1, 4000), Position = UDim2.fromOffset(-2000, -2000), BackgroundColor3 = C.White, BackgroundTransparency = if State.setting("reduced") then 0.75 else 1 - strength, ZIndex = 37, Parent = stage })
+	Kit.tween(flash, 0.55, { BackgroundTransparency = 1 })
+	task.delay(0.6, function()
+		flash:Destroy()
+	end)
+end
+local function smooth(t)
+	return t * t * (3 - 2 * t)
+end
+-- Flies the camera from one view to another. Each view is { eye, target, field of view }.
+local function fly(seconds, a, b, extra)
+	during(seconds, function(t, now)
+		local e = smooth(t)
+		look(a[1]:Lerp(b[1], e), a[2]:Lerp(b[2], e), a[3] + (b[3] - a[3]) * e)
+		if extra then
+			extra(t, now)
+		end
+	end)
+end
+-- Sets up and tidies away one scene. The player stands still while it plays.
+local function scene(fn)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or stage.Visible then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local held = root.Anchored
+	stage.Visible, skipped, listening, skipLabel.Visible = true, false, true, true
+	black.BackgroundTransparency = 1
+	root.Anchored = true
+	Music.ducked = true
+	ask("SKIP")
+	local ok, problem = pcall(fn, root)
+	clean()
+	black.BackgroundTransparency = 1
+	listening, skipped, stage.Visible = false, false, false
+	Sky.force(nil)
+	Music.ducked = false
+	if root.Parent then
+		root.Anchored = held
+		camera.CFrame = CFrame.lookAt((root.CFrame * cf(0, 9, 18)).Position, root.Position + v(0, 3, 0))
+	end
+	camera.CameraType, camera.FieldOfView = Enum.CameraType.Custom, 70
+	if not ok then
+		warn(problem)
+	end
+end
+
+-- The first thing you see: up the lane, over the pens, down to yourself.
+function Cinematic.welcome()
+	scene(function(root)
+		local back = Config.PenSize.Depth / 2 + 130
+		black.BackgroundTransparency = 0
+		blackout(1, 0.6)
+		Sound.play("swing", 0.5, 0.4)
+		fly(2.1, { v(-26, 34, -250), v(0, 12, -90), 74 }, { v(0, 40, -52), v(0, 40, 20), 66 })
+		if not skipped then
+			whiteout(0.5)
+			Sound.punch(1)
+			Fx.shake(0.8, 0.4)
+			local _, popA = words("BOX AN", 84, 0.34, C.White)
+			local _, popB = words("ANIMAL!", 128, 0.5, C.Gold, { Rotation = -3 })
+			popA(2.4, 0.25)
+			popB(3, 0.3)
+			for _, s in { -1, 1 } do
+				Fx.burst(v(s * 26, 44, 20), { C.Gold, C.Red, C.White }, 16, 30, 1.4)
+			end
+		end
+		fly(2.3, { v(0, 44, -38), v(0, 34, 40), 66 }, { v(0, 58, 30), v(0, 10, back), 70 })
+		clean()
+		local at = root.CFrame
+		fly(1.3, { v(0, 58, 30), v(0, 10, back), 70 }, { (at * cf(0, 9, 18)).Position, at.Position + v(0, 3, 0), 70 })
+	end)
+end
+
+-- Somewhere new is in reach: fly through its gate.
+function Cinematic.zone(n: number)
+	local zone = Config.Zones[n]
+	scene(function()
+		local z = -(n - 1) * Config.Lane.ZoneLength
+		black.BackgroundTransparency = 0
+		blackout(1, 0.3)
+		Sound.play("bass", 0.6, 0.6)
+		fly(1.1, { v(0, 9, z + 92), v(0, 30, z), 58 }, { v(0, 12, z + 62), v(0, 30, z), 62 })
+		if not skipped then
+			whiteout(0.45)
+			Sound.play("win", 1, 0.6)
+			Fx.shake(0.9, 0.4)
+			Fx.ring(cf(0, 28, z + 6), zone.top, 46, 0.8, ang(math.pi / 2, 0, 0), 5)
+			for _, s in { -1, 1 } do
+				Fx.burst(v(s * 50, 40, z + 6), { zone.top, C.White, C.Gold }, 20, 36, 1.8)
+			end
+			Fx.confetti(v(0, 46, z + 20), 40)
+		end
+		local _, popA = words("NEW ZONE", 46, 0.27, C.White)
+		local _, popB = words(zone.name, 92, 0.4, zone.top)
+		popA(2)
+		popB(2.6, 0.28)
+		fly(1.9, { v(0, 12, z + 62), v(0, 30, z), 62 }, { v(0, 17, z + 16), v(0, 14, z - 70), 76 })
+		clean()
+		fly(0.9, { v(0, 17, z + 16), v(0, 14, z - 70), 76 }, { v(0, 17, z - 34), v(0, 14, z - 130), 84 }, function(t)
+			black.BackgroundTransparency = 1 - math.max(0, t - 0.6) * 2.5
+		end)
+	end)
+end
+
+-- New gloves: hold them up to the sky.
+function Cinematic.glove(tier: number)
+	local info = Config.Gloves[tier]
+	scene(function(root)
+		local boxer = double()
+		if not boxer then
+			return
+		end
+		local home = root.CFrame
+		boxer.root.CFrame = home
+		local glove = Gloves.build(tier, 0.85)
+		glove.Parent = workspace
+		local top = (home * cf(0.9, 5.4, -0.6)).Position
+		local stop = Fx.rays((home * cf(0.9, 5.4, 2)).Position, info.trim, 11, 12)
+		Sound.play("swing", 0.7, 0.5)
+		local shown = false
+		during(2.5, function(t, now)
+			local e = math.min(1, smooth(math.min(1, t * 3.2)))
+			boxer.pose("RightShoulder", ang(math.rad(172 * e), 0, math.rad(-8 * e)))
+			boxer.pose("LeftShoulder", ang(0, 0, math.rad(-18 * e)))
+			glove:PivotTo(cf(home.Position:Lerp(top, e)) * ang(0, now * 2.6, 0) * ang(math.pi / 2, 0, 0))
+			local a = -0.55 + t * 1.1
+			look((home * ang(0, a, 0) * cf(0, 2 + e, -13 + t * 1.5)).Position, (home * cf(0, 2.4, 0)).Position, 62 - t * 8)
+			if e >= 1 and not shown then
+				shown = true
+				whiteout(0.35)
+				Sound.chime(7, 1)
+				Fx.glint(top, 9, C.White, 0.7)
+				Fx.ring(cf(top), info.trim, 10, 0.6, ang(math.pi / 2, home.Rotation.Y, 0), 1.4)
+				Fx.burst(top, { info.trim, C.Gold, C.White }, 18, 20, 0.8)
+				local _, popA = words("NEW GLOVES", 40, 0.74, C.White)
+				local _, popB = words(string.upper(info.name), 72, 0.84, C.Gold)
+				popA(1.8)
+				popB(2.2)
 			end
 		end)
-		globe:Destroy()
-		Sound.punch(0.8)
-		Sound.chime(3 + animal.rarity, 0.9)
-		local rays, turn = Kit.rays(holder, rare.color, 12, { ZIndex = 33, ClipsDescendants = false })
-		local art = require(Shared.Art)["pet_" .. item.a]
-		if art then
-			make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = art, ScaleType = Enum.ScaleType.Fit, ZIndex = 35, Parent = holder })
-		else
-			Kit.viewport(ModelLibrary.build(item.a, {}), { ZIndex = 35, Parent = holder }, 212, 10)
+		stop()
+		glove:Destroy()
+		boxer.done()
+	end)
+end
+
+-- Rebirth: float up in a pillar of light, then come down like a hammer.
+function Cinematic.rebirth(count: number)
+	scene(function(root)
+		local boxer = double()
+		if not boxer then
+			return
 		end
-		Kit.text(string.upper(animal.name), 48, { Position = UDim2.new(-0.5, 0, 1, -30), Size = UDim2.new(2, 0, 0, 56), TextColor3 = rare.color, ZIndex = 36, Parent = holder }, 5)
-		Kit.text(`{rare.name}   +{Format.cash(item.income)}/s`, 27, { Position = UDim2.new(-0.5, 0, 1, 26), Size = UDim2.new(2, 0, 0, 34), ZIndex = 36, Parent = holder }, 3)
-		Kit.text(if #list > 1 then `{i}/{#list}` else "", 24, { Position = UDim2.fromOffset(0, -40), ZIndex = 36, Parent = holder })
-		scale.Scale = 0.3
-		Kit.tween(scale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
-		skipped = false
-		local started = os.clock()
-		while not (skipped and os.clock() - started > 0.35) and os.clock() - started < 20 do
-			if skipped then
-				skipped = false
+		local home = root.CFrame
+		local floor = home.Position - v(0, 2.7, 0)
+		local pillar = Fx.part(v(90, 7, 7), cf(floor + v(0, 45, 0)) * ang(0, 0, math.pi / 2), C.Gold, { Shape = Enum.PartType.Cylinder, Transparency = 0.6 })
+		local core = Fx.part(v(90, 3.4, 3.4), cf(floor + v(0, 45, 0)) * ang(0, 0, math.pi / 2), C.White, { Shape = Enum.PartType.Cylinder, Transparency = 0.35 })
+		Sky.force("galaxy")
+		Sound.play("bass", 0.45, 0.8)
+		local pulse = 0
+		during(2, function(t, now)
+			local e = smooth(t)
+			boxer.root.CFrame = home * cf(0, e * 13, 0) * ang(0, now * now * 5, 0)
+			boxer.pose("RightShoulder", ang(0, 0, math.rad(95 * e)))
+			boxer.pose("LeftShoulder", ang(0, 0, math.rad(-95 * e)))
+			pillar.Size = v(90, 7 + math.sin(now * 20) * 0.8, 7 + math.sin(now * 20) * 0.8)
+			look((home * ang(0, 0.5 + t * 1.4, 0) * cf(0, 1 + e * 5, -17 + e * 2)).Position, home.Position + v(0, 1 + e * 11, 0), 64)
+			if now > pulse then
+				pulse = now + 0.24
+				Fx.ring(cf(floor + v(0, 0.4, 0)), if math.floor(now * 4) % 2 == 0 then C.Gold else C.White, 13, 0.7, nil, 1.4)
+				Fx.swirl(boxer.root.Position, C.Gold, 5, 1)
 			end
-			turn.Rotation = os.clock() * 30
-			RunService.RenderStepped:Wait()
+		end)
+		during(0.22, function(t)
+			boxer.root.CFrame = home * cf(0, 13 * (1 - t * t), 0)
+			boxer.pose("RightShoulder", ang(math.rad(170 * (1 - t)), 0, 0))
+			boxer.pose("LeftShoulder", ang(0, 0, 0))
+			look((home * cf(7, 2, -16)).Position, home.Position + v(0, 2 + 9 * (1 - t), 0), 64)
+		end)
+		pillar:Destroy()
+		core:Destroy()
+		whiteout(0.9)
+		Sound.punch(1)
+		Sound.play("win", 0.9, 0.6)
+		Fx.cracks(floor + v(0, 0.35, 0), 15)
+		Fx.shake(2, 0.6)
+		Fx.ring(cf(floor + v(0, 0.4, 0)), C.Gold, 54, 1, nil, 5)
+		Fx.confetti(home.Position + v(0, 5, 0), 70)
+		local _, popA = words(`REBIRTH {count}!`, 104, 0.3, C.Gold)
+		local _, popB = words("Everything earns faster now", 34, 0.42, C.White)
+		popA(3, 0.3)
+		popB(1.6)
+		boxer.pose("RightShoulder", ang(math.rad(165), 0, 0))
+		during(1.9, function(t)
+			look((home * cf(7 - t * 3, 1.4 + t, -16 + t * 4)).Position, home.Position + v(0, 1.6, 0), 60)
+		end)
+		boxer.done()
+	end)
+end
+
+-- Frostmaw drops into its cave.
+function Cinematic.boss(rig, at: Vector3, tall: number)
+	scene(function()
+		rig.scene = true
+		local face = CFrame.lookAt(at, at + v(0, 0, 10))
+		local front = at + v(0, 0, 1) * (tall * 1.95)
+		black.BackgroundTransparency = 0
+		blackout(1, 0.5)
+		Rig.pose(rig, face * cf(0, 90, 0), "still", 0)
+		Sound.play("bass", 0.4, 0.8)
+		fly(0.9, { front + v(-14, 4, 8), at + v(0, 26, 0), 62 }, { front + v(-9, 3, 4), at + v(0, 34, 0), 66 })
+		during(0.3, function(t)
+			Rig.pose(rig, face * cf(0, 90 * (1 - t * t), 0), "still", 0)
+			look(front + v(-9, 3, 4), at + v(0, 34 - 22 * t, 0), 66)
+		end)
+		Sound.punch(1)
+		Sound.play("thud", 0.5, 1)
+		Fx.cracks(at + v(0, 0.3, 0), 26)
+		Fx.ring(cf(at + v(0, 0.5, 0)), C.Cyan, 60, 0.9, nil, 6)
+		Fx.burst(at + v(0, 4, 0), { C.White, C.Cyan }, 30, 50, 2.4)
+		Fx.shake(2.4, 0.7)
+		local named = false
+		during(2.6, function(t, now)
+			Rig.act(rig, face, "roar", now, 2.6, now)
+			local e = smooth(t)
+			look(front + v(-9 + e * 9, 3 + e * 4, 4 - e * 5), at + v(0, tall * 0.5 + e * 3, 0), 66 - e * 12)
+			if now > 0.45 and not named then
+				named = true
+				whiteout(0.3)
+				Fx.shake(1.4, 1)
+				Sound.play("bass", 0.3, 1)
+				local _, popA = words("FROSTMAW", 116, 0.76, C.Cyan)
+				local _, popB = words("GUARDIAN OF THE FROST CAVERN", 30, 0.87, C.White)
+				popA(2.8, 0.25)
+				popB(1.5)
+			end
+		end)
+		rig.scene = nil
+	end)
+	rig.scene = nil
+end
+
+-- Hatching: the shell is twelve loose pieces round a ball of light. Easing them apart makes glowing cracks.
+local function shell(scale)
+	local model = ModelLibrary.build("egg", { scale = scale })
+	local middle = v(0, 1.32 * scale, 0)
+	local list = {}
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			local out = part.Position - middle
+			table.insert(list, { part = part, rest = part.CFrame, out = if out.Magnitude > 0.01 then out.Unit else v(0, 1, 0), spin = v(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14 })
 		end
-		rays:Destroy()
-		holder:Destroy()
 	end
-	listening, skipped = false, false
-	blackout(1, 0.2)
-	stage.Visible = false
+	local light = Fx.part(v(1.7, 2.1, 1.7) * scale, v(0, 0, 0), C.White, { Shape = Enum.PartType.Ball })
+	local lamp = make("PointLight", { Range = scale * 5, Brightness = 0, Shadows = false, Parent = light })
+	model.Parent = workspace
+	return {
+		model = model, light = light, lamp = lamp,
+		-- gap: how far the pieces have come apart, in egg sizes
+		set = function(at, gap)
+			for _, one in list do
+				one.part.CFrame = at * (one.rest + one.out * gap * scale)
+			end
+			light.CFrame = at * cf(middle)
+		end,
+		fling = function(at, now)
+			for _, one in list do
+				local away = one.out * (20 + math.abs(one.spin.X)) * scale * 0.3 * now + v(0, 14 * now - 34 * now * now, 0)
+				one.part.CFrame = at * cf(one.rest.Position + away) * one.rest.Rotation * ang(one.spin.X * now, one.spin.Y * now, one.spin.Z * now)
+			end
+		end,
+	}
+end
+
+function Cinematic.hatch(list)
+	Kit.closeAll()
+	scene(function()
+		-- On the grass in front of your own pen.
+		local pens = game:GetService("ReplicatedStorage"):FindFirstChild("Pens")
+		local pen = pens and pens:FindFirstChild(tostring(player:GetAttribute("Plot")))
+		local spot = (if pen then pen:GetAttribute("Origin") else cf(0, 0, 60)) * cf(0, 0, -Config.PenSize.Depth / 2 - 30)
+		local ground = spot.Position
+		local function from(x, y, z)
+			return (spot * cf(x, y, -z)).Position
+		end
+		for i, item in list do
+			local animal = Animals.ById[item.a]
+			local rare = Config.Rarities[animal.rarity]
+			local quick = i > 1
+			local k = 3.6
+			local egg = shell(k)
+			local high = k * 2.64
+			skipped = false
+			ask("SKIP")
+			if #list > 1 then
+				words(`EGG {i} OF {#list}`, 30, 0.09, C.White)
+			end
+			-- It drops out of the sky and bounces.
+			during(0.42, function(t)
+				egg.set(spot * cf(0, (1 - t * t) * 46, 0) * ang(t * 5, 0, 0), 0)
+				look(from(5, 4, 27), ground + v(0, high * 0.5 + 12 * (1 - t), 0), 62)
+			end)
+			Sound.play("thud", 0.9, 0.9)
+			Fx.ring(cf(ground + v(0, 0.4, 0)), C.White, 15, 0.5)
+			Fx.burst(ground + v(0, 1, 0), { C.White, rgb(190, 230, 255) }, 12, 18, 1)
+			Fx.shake(0.7, 0.25)
+			during(if quick then 0.2 else 0.45, function(t)
+				egg.set(spot * cf(0, math.abs(math.sin(t * math.pi * 2)) * 2.4 * (1 - t), 0) * ang(0, 0, math.sin(t * 9) * 0.14 * (1 - t)), 0)
+				look(from(5, 4, 27), ground + v(0, high * 0.5, 0), 62)
+			end)
+			-- Three knocks from inside. Every one opens the cracks wider.
+			local gap, rays = 0, nil
+			for knock = 1, if quick then 2 else 3 do
+				if skipped then
+					break
+				end
+				local size = knock / 3
+				during(if quick then 0.16 else 0.5 - knock * 0.08, function(t, now) -- holding its breath
+					egg.set(spot * ang(0, 0, math.sin(now * 5) * 0.03), gap)
+					look(from(5 - knock, 4, 27 - knock * 3 - t * 1.5), ground + v(0, high * 0.5, 0), 62 - knock * 4)
+				end)
+				Sound.play("click", 0.7 + knock * 0.2, 0.7)
+				Sound.punch(0.3 + size * 0.5)
+				Fx.shake(0.5 + size, 0.3)
+				local hue = C.White:Lerp(rare.color, size)
+				egg.light.Color, egg.lamp.Color, egg.lamp.Brightness = hue, hue, size * 4
+				Fx.burst(ground + v(0, high * 0.6, 0), { hue, C.White }, 6 + knock * 5, 16 + knock * 6, 0.7)
+				if knock >= 2 and not rays then
+					rays = Fx.rays(ground + v(0, high * 0.5, 0), hue, 20, 12)
+				end
+				local before, after = gap, 0.02 + knock * 0.035
+				during(if quick then 0.26 else 0.5, function(t, now)
+					gap = before + (after - before) * math.min(1, t * 5)
+					egg.set(spot * ang(math.sin(now * 47) * 0.07 * (1 - t) * (1 + knock), now * 0.4, math.sin(now * 38) * 0.14 * (1 - t) * (1 + size)), gap + math.sin(now * 30) * 0.006)
+					look(from(5 - knock, 4, 25.5 - knock * 3), ground + v(0, high * 0.5, 0), 58 - knock * 3)
+				end)
+			end
+			-- It lifts off, spins, and can't hold any longer.
+			Sound.play("swing", 0.6, 0.7)
+			during(if quick then 0.35 else 0.85, function(t, now)
+				egg.set(spot * cf(math.sin(now * 70) * 0.12 * t, smooth(t) * 5, 0) * ang(0, now * now * 16, 0), gap + t * t * 0.16)
+				egg.lamp.Brightness = 4 + t * 8
+				look(from(2, 4 + t * 3, 17 + t * 5), ground + v(0, high * 0.5 + smooth(t) * 5, 0), 50 + t * 14)
+			end)
+			if rays then
+				rays()
+			end
+			skipped = false
+			egg.light:Destroy()
+			whiteout(0.95)
+			Sound.punch(1)
+			Sound.play("win", 1, 0.5)
+			Sound.chime(3 + animal.rarity, 0.9)
+			local burst = ground + v(0, high * 0.5 + 5, 0)
+			Fx.flash(burst, rare.color, 34, 0.4)
+			Fx.ring(cf(ground + v(0, 0.4, 0)), rare.color, 44, 0.9, nil, 4)
+			Fx.ring(cf(burst), C.White, 24, 0.5, spot.Rotation * ang(math.pi / 2, 0, 0), 2)
+			Fx.burst(burst, { rare.color, C.White, C.Gold }, 30, 40, 1.4)
+			Fx.confetti(burst, 30 + animal.rarity * 6)
+			Fx.shake(1.6, 0.5)
+			if animal.rarity >= 6 then
+				Sky.force("galaxy")
+			end
+			-- And there it is.
+			local star = Rig.new(item.a, { scale = math.min(Rules.scale(item.a, 1, 30, (ModelLibrary.bounds(item.a))), 6) })
+			star.model.Parent = workspace
+			local _, extent = star.model:GetBoundingBox()
+			local tall = math.max(extent.Y, extent.X * 0.7, 7)
+			local stop = Fx.rays(ground + v(0, tall * 0.5, 0), rare.color, tall * 2.4 + 12, 14)
+			local _, popA = words(string.upper(animal.name), if #animal.name > 16 then 60 else 76, 0.75, rare.color)
+			local _, popB = words(`{rare.name}   +{Format.cash(item.income)}/s`, 32, 0.84, C.White)
+			popA(2.6, 0.3)
+			popB(1.6)
+			ask("CONTINUE")
+			local began, sparkle = os.clock(), 0
+			while not (skipped and os.clock() - began > 0.4) and os.clock() - began < 9 do
+				if skipped then
+					skipped = false
+				end
+				local now = os.clock() - began
+				if now < 1.6 then
+					egg.fling(spot * cf(0, 5, 0), now)
+				elseif egg.model.Parent then
+					egg.model:Destroy()
+				end
+				local drop = math.max(0, 1 - now * 2.6)
+				local seat = spot * cf(0, drop * drop * 7, 0) * ang(0, math.sin(now * 0.8) * 0.35 + drop * 6, 0)
+				if now > 0.5 and now < 2.9 then
+					Rig.act(star, seat, if animal.rarity >= 4 then "roar" else "jump", now - 0.5, 2.4, now)
+				else
+					Rig.pose(star, seat, "idle", now)
+				end
+				local far = tall * 1.35 + 10
+				look(from(math.sin(now * 0.4) * far * 0.3, tall * 0.3 + 2, far + drop * 8), ground + v(0, tall * 0.42, 0), 60)
+				if now > sparkle then
+					sparkle = now + 0.25
+					Fx.glint((spot * cf(math.random(-9, 9), math.random(2, 14), math.random(-3, 5))).Position, 2.4, C.White, 0.6)
+				end
+				RunService.RenderStepped:Wait()
+			end
+			stop()
+			star.model:Destroy()
+			if egg.model.Parent then
+				egg.model:Destroy()
+			end
+			clean()
+			Sky.force(nil)
+		end
+	end)
 end
 
 return Cinematic

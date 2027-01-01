@@ -1,15 +1,16 @@
-"""Melts the sculpts in build/sculpts.json into low-poly animals with studs and soft shading.
+"""Melts the sculpts in build/sculpts.json into low-poly animals with painted coats and carved shading.
 
 Writes assets/models/ID.glb, src/shared/ModelBounds.luau (where each piece sits) and src/shared/Shapes.luau
 (the same sculpt as plain rounded parts, used until the meshes are uploaded).
 Usage: lune run tools/export.luau all && python3 tools/lowpoly.py [id ...]
 Pieces per moving part: solid (main colour), accent, face (never recoloured), any glowing colour.
 """
-import json, os, re, sys
+import io, json, os, re, sys
 import numpy as np, trimesh, fast_simplification
 from skimage import measure
 from PIL import Image, ImageDraw
 from voxelize import sdf, reach
+from coats import pattern, DEPTH
 
 FACE = {'eye', 'pupil', 'shine', 'dark', 'nose', 'tooth', 'cheek', 'iris', 'lid', 'tongue', 'whisker'}
 CELL, SPAN = 128, 4.0  # one swatch is 128 px and covers 4 units of model
@@ -38,21 +39,28 @@ def smooth(m):
         a = n.copy(); np.add.at(a, e[:, 0], n[e[:, 1]] * .5); np.add.at(a, e[:, 1], n[e[:, 0]] * .5); n = a / np.maximum(np.linalg.norm(a, axis=1, keepdims=True), 1e-9)
     return n
 
+def chisel(m, plain):
+    """Corner normals halfway between soft and flat: rounded from afar, carved up close. Eyes stay smooth."""
+    s, k = smooth(m)[m.faces], 0 if plain else .62; n = s * (1 - k) + m.face_normals[:, None] * k; return n / np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-9)
+
 def shade(c, k): return tuple(int(np.clip(x * 255 * k + (10 if k < 1 else 0) * (i == 2), 0, 255)) for i, x in enumerate(c))
 
-def sheet(colors):
-    im = Image.new('RGB', (CELL * 8, CELL * max(1, -(-len(colors) // 8)))); d = ImageDraw.Draw(im)
+def sheet(colors, coat):
+    """One square per colour, with the animal's coat drawn into it twice across, so it tiles every 2 units."""
+    h = np.tile(pattern(coat, CELL // 2), (2, 2)); out = np.zeros((CELL * max(1, -(-len(colors) // 8)), CELL * 8, 3))
     for i, (c, plain) in enumerate(colors):
-        x0, y0 = i % 8 * CELL, i // 8 * CELL; d.rectangle((x0, y0, x0 + CELL, y0 + CELL), fill=c)
-        if plain: continue
-        li, dk = tuple(min(255, int(v + (255 - v) * .06)) for v in c), tuple(int(v * .94) for v in c); q = CELL // 8
-        for a in range(8):
-            for b in range(8):
-                x, y = x0 + a * q + 4, y0 + b * q + 4; d.line((x, y + 8, x, y, x + 8, y), fill=li, width=2); d.line((x + 8, y, x + 8, y + 8, x, y + 8), fill=dk, width=2)
-    return im
+        x0, y0 = i % 8 * CELL, i // 8 * CELL; k = np.ones_like(h) if plain else 1 + DEPTH[coat] * (h - .58) * 1.5
+        out[y0:y0 + CELL, x0:x0 + CELL] = np.array(c) * k[..., None] + (0 if plain else 9) * (k[..., None] - 1)
+    f = io.BytesIO(); Image.fromarray(np.clip(out, 0, 255).astype(np.uint8)).save(f, 'JPEG', quality=88, subsampling=0); f.seek(0); return Image.open(f)  # a tenth of the size of a PNG
+
+TONES = (.74, .87, 1, 1.07, 1.14)
+def tones(m, lo, hi):
+    """Darker underneath, lighter on top, with every facet a touch different, so shapes never look like blown-up rubber."""
+    y = (m.triangles_center[:, 1] - lo) / max(hi - lo, 1e-6); r = np.random.default_rng(len(m.faces)).normal(0, .5, len(m.faces))
+    return np.clip(np.round(2 + m.face_normals[:, 1] * 1.15 + (y - .5) * 1.1 + r), 0, 4).astype(int)
 
 def build(item):
-    allr = [reach(s) for s in item['shapes']]; big = (np.max([r[1] for r in allr], 0) - np.min([r[0] for r in allr], 0)).max(); boss = item['kind'] == 'boss'
+    allr = [reach(s) for s in item['shapes']]; low, high = min(r[0][1] for r in allr), max(r[1][1] for r in allr); big = (np.max([r[1] for r in allr], 0) - np.min([r[0] for r in allr], 0)).max(); boss = item['kind'] == 'boss'
     parts = {}
     for s in item['shapes']: parts.setdefault((s['t'], s['g']), []).append(s)
     colors, pieces = [], {}
@@ -70,15 +78,15 @@ def build(item):
             if len(m.faces) > goal: v, f = fast_simplification.simplify(m.vertices.astype(np.float32), m.faces.astype(np.int32), target_count=goal, agg=4); m = trimesh.Trimesh(v, f, process=True)
         base = look['c']
         V, F, N = m.vertices, m.faces, m.face_normals
-        plain = r == 'face'; tone = np.where(N[:, 1] < -.45, 0, np.where(N[:, 1] > .72, 2, 1)); ids = [swatch(shade(base, k), plain) for k in ((1, 1, 1) if plain else (.86, 1, 1.05))]
-        pieces.setdefault((t, r), []).append((V[F], N, np.array(ids)[tone], look['glow'], base, smooth(m)[F]))
-    img = sheet(colors); rows = img.height // CELL; scene, bounds, tris = trimesh.Scene(), {}, 0
+        plain = r == 'face'; tone = np.zeros(len(F), int) if plain or look['glow'] else tones(m, low, high); ids = [swatch(shade(base, k), plain) for k in ((1,) if plain else TONES)]
+        pieces.setdefault((t, r), []).append((V[F], N, np.array(ids)[tone], look['glow'], base, chisel(m, plain)))
+    img = sheet(colors, item.get('coat') or 'fur'); rows = img.height // CELL; scene, bounds, tris = trimesh.Scene(), {}, 0
     for (t, r), chunks in pieces.items():
         T = np.concatenate([c[0] for c in chunks]); name = f"{t or 'M'}_{r}"; V = T.reshape(-1, 3); F = np.arange(len(V)).reshape(-1, 3); m = trimesh.Trimesh(V, F, vertex_normals=np.concatenate([c[5] for c in chunks]).reshape(-1, 3), process=False)
         if r in ('solid', 'accent', 'face'):
             N = np.concatenate([c[1] for c in chunks]); I = np.concatenate([c[2] for c in chunks]); ax = np.abs(N).argmax(1); uv = np.empty((len(T), 3, 2))
             for a, (p, q) in enumerate(((2, 1), (0, 2), (0, 1))): k = ax == a; uv[k] = T[k][:, :, [p, q]]
-            uv = uv / SPAN; step = 1 / 8; uv -= np.floor(uv.min(1, keepdims=True) / step) * step; uv = np.clip(uv, .01, .99)  # slide by whole studs so a triangle stays in its swatch
+            uv = uv / SPAN; step = 1 / 2; uv -= np.floor(uv.min(1, keepdims=True) / step) * step; uv = np.clip(uv, .01, .99)  # slide by whole pattern repeats so a triangle stays in its swatch
             uv = np.stack([(I[:, None] % 8 + uv[..., 0]) / 8, 1 - (I[:, None] // 8 + 1 - uv[..., 1]) / rows], -1)
             look = dict(name='palette', baseColorTexture=img, baseColorFactor=[1.0] * 4); vis = uv.reshape(-1, 2)
         else: vis, look = None, dict(name=name, baseColorFactor=[*chunks[0][4], 1.0])
@@ -105,6 +113,6 @@ if __name__ == '__main__':
         joints = ', '.join('%s = { %s }' % (k, fmt(v)) for k, v in item['joints'].items() if k != '_')
         core = [np.array(v) for k, v in bounds.items() if k.split('_')[0] not in ('O', 'C')]  # halos and orbiting shards don't count as size
         lo = np.min([v[:3] - v[3:] / 2 for v in core], 0); hi = np.max([v[:3] + v[3:] / 2 for v in core], 0)
-        B.append((item['id'], '\t%s = { move = "%s", low = { %s }, high = { %s }, joints = { %s }, looks = { %s }, shapes = "%s" },' % (item['id'], item['move'], fmt(lo), fmt(hi), joints, looks, ';'.join(lines))))
+        B.append((item['id'], '\t%s = { move = "%s", coat = "%s", low = { %s }, high = { %s }, joints = { %s }, looks = { %s }, shapes = "%s" },' % (item['id'], item['move'], item.get('coat') or 'fur', fmt(lo), fmt(hi), joints, looks, ';'.join(lines))))
         print(item['id'], tris, len(bounds), flush=True)
     merge('src/shared/ModelBounds.luau', A); merge('src/shared/Shapes.luau', B)

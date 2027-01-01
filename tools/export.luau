@@ -21,7 +21,7 @@ for _, id in Creatures.Ids do
 	for tag, at in spec.joints or {} do
 		joints[tag] = { at.X, at.Y, at.Z }
 	end
-	table.insert(out, { id = id, name = Creatures.Names[id], kind = if string.find(id, "boss") then "boss" else "animal", shapes = shapes, looks = looks, joints = joints, move = spec.kind })
+	table.insert(out, { id = id, name = Creatures.Names[id], kind = if string.find(id, "boss") then "boss" else "animal", shapes = shapes, looks = looks, joints = joints, move = spec.kind, coat = spec.coat })
 end
 fs.writeDir("build")
 fs.writeFile("build/sculpts.json", serde.encode("json", out))

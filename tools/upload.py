@@ -61,8 +61,10 @@ link = lambda p: f"rbxassetid://{p['asset']}" if p['kind'] == 'Image' else f"rbx
 with open('src/shared/Art.luau', 'w') as f:
     f.write('-- Uploaded pictures by name, written by tools/upload.py. Anything missing falls back to an emoji or a plain colour.\nreturn {\n' + ''.join(f'\t{k} = "{link(v)}",\n' for k, v in sorted(pictures.items())) + '}\n')
 
-# The stud material lives in the project file, because Roblox won't let scripts change it while the game runs.
+# Materials live in the project file, because Roblox won't let scripts change them while the game runs.
 if 'studmap' in pictures and 'studnormal' in pictures:
-    project = json.load(open('default.project.json')); look = project['tree']['MaterialService']['Studs']['$properties']
+    project = json.load(open('default.project.json')); shelf = project['tree']['MaterialService']; look = shelf['Studs']['$properties']
     look['ColorMap'], look['NormalMap'] = link(pictures['studmap']), link(pictures['studnormal'])
+    for coat in ('fur', 'scale', 'feather', 'stone', 'sleek'):
+        if all(k in pictures for k in (f'coat_{coat}', f'coat_{coat}_n', 'coat_rough')): shelf[coat.title()]['$properties'].update(ColorMap=link(pictures[f'coat_{coat}']), NormalMap=link(pictures[f'coat_{coat}_n']), RoughnessMap=link(pictures['coat_rough']))
     json.dump(project, open('default.project.json', 'w'), indent=2)

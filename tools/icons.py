@@ -73,6 +73,7 @@ if __name__=='__main__':
     import tempfile
     d=tempfile.mkdtemp()
     for k,(svg,w,h) in S.items():
+        if k=='crate': continue # the egg picture is rendered by petart.py
         open(f'{d}/{k}.html','w').write(f'<body style="margin:0;background:transparent">{svg}')
         subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--default-background-color=00000000',f'--window-size={w},{h}',f'--screenshot={os.path.abspath("assets/art")}/{k}.png',f'file://{d}/{k}.html'],capture_output=True)
     # Normal map for the stud material: raised squares with bevelled edges.

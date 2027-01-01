@@ -28,7 +28,9 @@ def sync(label, section, base, listing, id_name):
         if not token: break
     ids, prices = {}, {}
     for key, name, price, blurb in wanted:
-        item = have.get(name)
+        item = have.get(name) or have.get(name.replace('Egg', 'Crate')) # the eggs used to be called crates
+        if item and item['name'] != name:
+            status, _ = call('PATCH', f'{base}/{item[id_name]}', {'name': name}); print(f"renamed {item['name']} to {name}" if status < 300 else f'::warning::Rename {item["name"]} to {name} on Roblox by hand ({status})')
         if not item:
             status, item = call('POST', base, {'name': name, 'description': blurb, 'isForSale': 'true', 'price': price})
             for wait in (10, 30, 60): # Roblox limits how fast items can be made

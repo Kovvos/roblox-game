@@ -24,6 +24,12 @@ function ModelLibrary.move(id: string): string
 	return if Shapes[id] then Shapes[id].move else "quad"
 end
 
+-- True once the detailed mesh of a model has arrived on this machine.
+function ModelLibrary.ready(id: string): boolean
+	local folder = ReplicatedStorage:FindFirstChild("Models")
+	return folder ~= nil and folder:GetAttribute("Ready") == true and folder:FindFirstChild(id) ~= nil
+end
+
 -- Moving parts of a model and the point each one turns around.
 function ModelLibrary.joints(id: string): { [string]: { number } }
 	return (Shapes[id] or Voxels[id]).joints
@@ -100,6 +106,9 @@ function ModelLibrary.build(id: string, options: Options?): Model
 	local function keep(part: BasePart, name: string)
 		part.Name = name
 		dress(part, o)
+		if coat and part.Material ~= Enum.Material.Neon and not string.find(name, "_face$") then
+			part.Material, part.MaterialVariant = Enum.Material.Plastic, coat
+		end
 		local size = part.Size
 		local volume = size.X * size.Y * size.Z * (if string.sub(name, 1, 2) == "M_" then 10 else 1)
 		if volume > bulk then
@@ -108,17 +117,20 @@ function ModelLibrary.build(id: string, options: Options?): Model
 		part.Parent = model
 	end
 
+	-- A matte coat of fur, scales, feathers or stone. Without it one colour looks like rubber.
+	local coat = if Shapes[id] then string.gsub(Shapes[id].coat or "fur", "^%l", string.upper) else nil
 	local mutation = if o.mutation and o.mutation > 1 then Config.Mutations[o.mutation] else nil
 	-- A mutation recolours the body. Faces keep their own colours, and runes and gems keep most of theirs so they stand out.
 	local function repaint(part: BasePart, role: string, glow: boolean, tag: string)
 		if not mutation or role == "face" then
 			return
 		end
-		part.Color = if glow then (ModelLibrary.look(id, role)):Lerp(mutation.glow, 0.3) elseif role == "accent" then mutation.color:Lerp(mutation.glow, 0.42) else mutation.color
+		part.Color = if glow then (ModelLibrary.look(id, role)):Lerp(mutation.glow, 0.3) elseif role == "accent" then mutation.color:Lerp(mutation.glow, 0.42) else mutation.color:Lerp(Color3.new(0, 0, 0), 0.06)
 		if mutation.name == "Rainbow" and not glow then
 			part.Color = Color3.fromHSV(((RAINBOW[tag] or 0) + (if role == "accent" then 0.14 else 0)) % 1, 0.75, 1)
 		end
-		part.Material = if glow then Enum.Material.Neon elseif mutation.name == "Golden" then Enum.Material.Foil elseif mutation.name == "Frosted" then Enum.Material.Ice else Enum.Material.SmoothPlastic
+		part.Material = if glow then Enum.Material.Neon else Enum.Material.Plastic
+		part.Reflectance = if not glow and mutation.name == "Golden" then 0.06 else 0
 	end
 	local folder = ReplicatedStorage:FindFirstChild("Models")
 	local template = folder and folder:GetAttribute("Ready") and folder:FindFirstChild(id)
@@ -132,7 +144,14 @@ function ModelLibrary.build(id: string, options: Options?): Model
 			local tag, role = ModelLibrary.split(source.Name)
 			if mutation and role ~= "face" then
 				part.TextureID = ""
+				local skin = part:FindFirstChildOfClass("SurfaceAppearance")
+				if skin then
+					skin:Destroy()
+				end
 				repaint(part, role, role ~= "solid" and role ~= "accent", tag)
+				if coat and (role == "solid" or role == "accent") then
+					part.MaterialVariant = coat
+				end
 			end
 		end
 	elseif Shapes[id] then
@@ -189,6 +208,7 @@ function ModelLibrary.build(id: string, options: Options?): Model
 	end
 	model:SetAttribute("Scale", scale)
 	model:SetAttribute("Look", id)
+	model:SetAttribute("Plain", if Shapes[id] and not template then true else nil)
 	model:SetAttribute("Mutation", if mutation then o.mutation else nil)
 	local core = main :: BasePart
 	model.PrimaryPart = core

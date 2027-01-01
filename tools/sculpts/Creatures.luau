@@ -684,7 +684,7 @@ local function quad(colors: any, o: any): any
 	for i = 0, 4 do
 		back[i + 1] = v(0, bodyY + W * (0.5 - math.abs(i - 1.6) * 0.035), -L * 0.3 + i * L * 0.2)
 	end
-	b.info = { ankles = b.ankles, kind = if (o.leg or 1.1) == 0 then "fins" else "quad", head = head, R = R, top = head + v(0, R * 0.9, 0), brow = head + v(0, R * 0.62, -R * 0.78), back = back, chest = front + v(0, -W * 0.12, -L * 0.33), center = v(0, bodyY, 0), W = W, L = L, shoulder = v(W * 0.46, bodyY + W * 0.3, -L * 0.3), wingAt = v(W * 0.3, bodyY + W * 0.4, -L * 0.1),
+	b.info = { face = o.face, ankles = b.ankles, kind = if (o.leg or 1.1) == 0 then "fins" else "quad", head = head, R = R, top = head + v(0, R * 0.9, 0), brow = head + v(0, R * 0.62, -R * 0.78), back = back, chest = front + v(0, -W * 0.12, -L * 0.33), center = v(0, bodyY, 0), W = W, L = L, shoulder = v(W * 0.46, bodyY + W * 0.3, -L * 0.3), wingAt = v(W * 0.3, bodyY + W * 0.4, -L * 0.1),
 		flank = function(s: number, u: number, a: number): Vector3
 			local k = math.sqrt(math.max(0, 1 - u * u))
 			return v(s * math.sin(a) * W * 0.5 * k, bodyY + math.cos(a) * W * 0.475 * k, L * 0.12 + u * L * 0.5)
@@ -865,7 +865,7 @@ local function biped(colors: any, o: any): any
 		end
 	end)
 	b.tag = ""
-	b.info = { kind = "biped", head = head, R = 0.95 * S, top = head + v(0, 0.85, 0) * S, brow = head + v(0, 0.55, -0.72) * S, back = { v(0, 3, 0.85) * S, v(0, 2.45, 1.02) * S, v(0, 1.9, 1.02) * S }, chest = v(0, 2.45, -1.05) * S, center = v(0, 2, 0) * S, W = 2.3 * S, L = 2 * S, shoulder = v(1.05, 2.95, 0) * S, wingAt = v(0.6, 2.7, 0.8) * S,
+	b.info = { face = o.face, kind = "biped", head = head, R = 0.95 * S, top = head + v(0, 0.85, 0) * S, brow = head + v(0, 0.55, -0.72) * S, back = { v(0, 3, 0.85) * S, v(0, 2.45, 1.02) * S, v(0, 1.9, 1.02) * S }, chest = v(0, 2.45, -1.05) * S, center = v(0, 2, 0) * S, W = 2.3 * S, L = 2 * S, shoulder = v(1.05, 2.95, 0) * S, wingAt = v(0.6, 2.7, 0.8) * S,
 		flank = function(s: number, u: number, a: number): Vector3
 			local k = math.sqrt(math.max(0, 1 - u * u))
 			return v(s * math.cos(a - 1.1) * 1.16 * k, 1.95 + u * 1.25, math.sin(a - 1.1) * 1.01 * k) * S
@@ -1040,6 +1040,12 @@ local THEMES: { [string]: Theme } = {
 	z7 = { gem = rgb(255, 208, 50), trim = rgb(255, 206, 60), a = rgb(226, 40, 54), b = rgb(36, 150, 76), iris = rgb(40, 150, 90), motif = "winter" },
 	bo = { gem = rgb(80, 226, 255), trim = rgb(206, 232, 255), a = rgb(120, 206, 255), b = rgb(240, 252, 255), iris = rgb(60, 190, 255), motif = "ice" },
 }
+
+-- What the skin is made of. Decides the pattern painted on it.
+local COATS: { [string]: string } = { dragon = "scale", wide = "scale", turtle = "scale", tube = "scale", skull = "stone", lava = "stone", cookie = "stone", seal = "sleek", whale = "sleek" }
+local function coatOf(info: any): string
+	return if info.kind == "bird" then "feather" elseif info.kind == "serpent" or info.kind == "bug" then "scale" elseif info.kind == "floaty" then "sleek" else COATS[info.face or ""] or "fur"
+end
 
 local function adorn(b: any, id: string)
 	local theme, i = THEMES[string.sub(id, 1, 2)], b.info
@@ -1333,7 +1339,7 @@ function Creatures.get(id: string): Spec
 				error(`{id} has no colour for {shape.group}`)
 			end
 		end
-		spec = { id = id, name = Creatures.Names[id], shapes = made.shapes, looks = made.looks, joints = made.joints, height = top, kind = made.info.kind } :: any
+		spec = { id = id, name = Creatures.Names[id], shapes = made.shapes, looks = made.looks, joints = made.joints, height = top, kind = made.info.kind, coat = coatOf(made.info) } :: any
 		cache[id] = spec
 	end
 	return spec

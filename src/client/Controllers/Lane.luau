@@ -67,8 +67,24 @@ local function drawWall()
 	wall = Instance.new("Model")
 	wall.Name = "RangeWall"
 	local z = -reach
-	Fx.part(v(110, 46, 0.3), v(0, 23, z), rgb(255, 20, 50), { Transparency = 0.78, Parent = wall })
-	Fx.part(v(110, 0.7, 1), v(0, 0.5, z), rgb(255, 70, 90), { Parent = wall })
+	-- A curtain of light that fades out as it rises, held by two pylons.
+	for i = 0, 7 do
+		Fx.part(v(106, 4, 0.3), v(0, 2 + i * 4, z), rgb(255, 20 + i * 8, 60 + i * 8), { Transparency = 0.62 + i * 0.05, Parent = wall })
+	end
+	for i, y in { 5, 10, 15 } do
+		Fx.part(v(106, 0.35, 0.4), v(0, y, z + 0.2), C.White, { Transparency = 0.25 + i * 0.1, Parent = wall })
+	end
+	for _, s in { -1, 1 } do
+		Fx.part(v(4, 30, 4), v(s * 53, 15, z), rgb(60, 34, 60), { Material = Enum.Material.SmoothPlastic, Parent = wall })
+		Fx.part(v(4.6, 1.4, 4.6), v(s * 53, 30.6, z), rgb(255, 70, 100), { Parent = wall })
+		Fx.part(v(0.8, 27, 0.8), v(s * 50.8, 14.5, z + 1.8), rgb(255, 70, 100), { Parent = wall })
+	end
+	for k = 1, 4 do -- chevrons on the floor, pointing back to you
+		for _, s in { -1, 1 } do
+			Fx.part(v(26, 0.15, 2.2), cf(s * 11, 0.35, z + 3 + k * 5) * ang(0, s * 0.42, 0), rgb(255, 70, 90), { Transparency = 0.35 + k * 0.13, Parent = wall })
+		end
+	end
+	Fx.part(v(106, 0.7, 1), v(0, 0.5, z), rgb(255, 70, 90), { Parent = wall })
 	local sign = Fx.part(v(60, 12, 0.2), v(0, 13, z + 0.6), C.White, { Transparency = 1, Parent = wall })
 	local gui = make("SurfaceGui", { Face = Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 16, LightInfluence = 0, Parent = sign })
 	Kit.text("MAX RANGE", 130, { Size = UDim2.fromScale(1, 0.72), TextColor3 = rgb(255, 50, 70), Parent = gui }, 12)

@@ -109,11 +109,11 @@ Config.Potions = {
 	{ key = "power", name = "Power Potion", blurb = "x2 power for 10 minutes", cost = 4, seconds = 600, icon = "power", color = rgb(255, 84, 84) },
 	{ key = "cash", name = "Cash Potion", blurb = "x2 cash for 10 minutes", cost = 4, seconds = 600, icon = "cash", color = rgb(255, 206, 60) },
 	{ key = "punch", name = "Lucky Punch", blurb = "Adds 3 extra reels to one punch", cost = 8, icon = "lucky", color = rgb(190, 90, 255) },
-	{ key = "crate", name = "Snowglobe Crate", blurb = "One limited winter animal", cost = 20, icon = "crate", color = rgb(90, 190, 255) },
+	{ key = "crate", name = "Snowglobe Egg", blurb = "One limited winter animal", cost = 20, icon = "crate", color = rgb(90, 190, 255) },
 }
 
 Config.Crate = {
-	name = "SNOWGLOBE CRATE",
+	name = "SNOWGLOBE EGG",
 	list = { { id = "z7r1", chance = 40 }, { id = "z7r2", chance = 25 }, { id = "z7r3", chance = 18 }, { id = "z7r4", chance = 11 }, { id = "z7r5", chance = 5 }, { id = "z7r6", chance = 1 } },
 }
 
@@ -130,9 +130,9 @@ Config.Passes = {
 } :: { { key: string, name: string, price: number, blurb: string, icon: string, color: Color3 } }
 Config.Products = {
 	{ key = "frostpack", name = "Frost Pack", price = 29, blurb = "Big Frosted Frost Fox, cash, power and 3 Lucky Punches", section = "Starter" },
-	{ key = "crate1", name = "1 Snowglobe Crate", price = 99, blurb = "One limited winter animal", section = "Crate", count = 1 },
-	{ key = "crate3", name = "3 Snowglobe Crates", price = 249, blurb = "Three limited winter animals", section = "Crate", count = 3 },
-	{ key = "crate10", name = "10 Snowglobe Crates", price = 799, blurb = "Ten limited winter animals", section = "Crate", count = 10 },
+	{ key = "crate1", name = "1 Snowglobe Egg", price = 99, blurb = "One limited winter animal", section = "Crate", count = 1 },
+	{ key = "crate3", name = "3 Snowglobe Eggs", price = 249, blurb = "Three limited winter animals", section = "Crate", count = 3 },
+	{ key = "crate10", name = "10 Snowglobe Eggs", price = 799, blurb = "Ten limited winter animals", section = "Crate", count = 10 },
 	{ key = "lucky3", name = "3 Lucky Punches", price = 49, blurb = "3 extra reels, three times", section = "Lucky", count = 3 },
 	{ key = "lucky10", name = "10 Lucky Punches", price = 129, blurb = "3 extra reels, ten times", section = "Lucky", count = 10 },
 	{ key = "lucky50", name = "50 Lucky Punches", price = 499, blurb = "3 extra reels, fifty times", section = "Lucky", count = 50 },

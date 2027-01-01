@@ -50,6 +50,25 @@ end
 rig.step(2)
 local canvas = me.PlayerGui.Game.Canvas
 
+-- Two-tone floors and walls are one textured part in the game. Previews draw the squares.
+local function squares(o, out)
+	local t = o:FindFirstChildOfClass("Texture")
+	if not t then
+		return
+	end
+	local top = tostring(t.Face):find("Top") ~= nil
+	local w, d = t.StudsPerTileU / 2, t.StudsPerTileV / 2
+	local high = if top then o.Size.Z else o.Size.Y
+	for i = 0, math.floor(o.Size.X / w + 0.5) - 1 do
+		for j = 0, math.floor(high / d + 0.5) - 1 do
+			if (i + j) % 2 == 0 then
+				local x, y = -o.Size.X / 2 + (i + 0.5) * w, -high / 2 + (j + 0.5) * d
+				local at = o.CFrame * (if top then roblox.CFrame.new(x, o.Size.Y / 2, y) else roblox.CFrame.new(x, y, -o.Size.Z / 2))
+				table.insert(out, { s = if top then { w, 0.08, d } else { w, d, 0.2 }, m = { at:GetComponents() }, c = { t.Color3.R, t.Color3.G, t.Color3.B }, k = "box", n = false, t = 0, v = true })
+			end
+		end
+	end
+end
 local function rgb(c)
 	return { math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5) }
 end
@@ -142,6 +161,9 @@ local function world()
 			local shape = tostring(rawget(o, "_props").Shape or "")
 			table.insert(out.parts, { s = { o.Size.X, o.Size.Y, o.Size.Z }, m = { o.CFrame:GetComponents() }, c = { o.Color.R, o.Color.G, o.Color.B }, k = if o:FindFirstChildOfClass("SpecialMesh") or shape:find("Ball") then "ball" elseif shape:find("Cylinder") then "disc" else "box", n = tostring(o.Material):find("Neon") ~= nil, t = o.Transparency, v = o.MaterialVariant == "Studs" })
 		end
+		if o:IsA("BasePart") then
+			squares(o, out.parts)
+		end
 		for _, c in o:GetChildren() do
 			walk(c)
 		end
@@ -166,6 +188,24 @@ end
 fail("start")
 fs.writeDir("build")
 rig.workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(-18, 17, 66), roblox.Vector3.new(-130, 22, 50))
+local Cinema = rig.require(rig.client.Controllers.Cinematic)
+-- Waits for a scene to finish by itself. Afterwards the player must be free to move again.
+local function settle(where)
+	local n = 0
+	repeat
+		rig.step(0.5)
+		n += 1
+	until (not Cinema.playing() and n > 1) or n > 60
+	rig.step(0.6)
+	assert(not Cinema.playing(), `{where} never ended`)
+	assert(canvas.Hud.Visible, `no HUD after {where}`)
+	assert(not me.Character.HumanoidRootPart.Anchored, `stuck after {where}`)
+	fail(where)
+end
+assert(Cinema.playing(), "no welcome flyover")
+rig.step(0.9)
+shot("welcome", true)
+settle("welcome")
 shot("hud", true)
 do -- what somebody sees the first time they join
 	local d = a.data
@@ -251,6 +291,24 @@ assert(not me:GetAttribute("Boxing"), "a catch should end at home")
 shot("home", true)
 fail("exit")
 assert(canvas.Hud.Visible, "HUD did not come back")
+-- The scenes around the game, each with a picture at its best moment.
+local function film(name, args, times)
+	remotes.Fx:FireClient(me, table.unpack(args))
+	for i, seconds in times do
+		rig.step(seconds)
+		fail(name)
+		assert(Cinema.playing(), `{name} did not play`)
+		shot(`{name}{i}`, true)
+	end
+end
+film("zone", { "zone", 3 }, { 1.9 })
+settle("zone")
+film("glove", { "glove", 9 }, { 1.6 })
+settle("glove")
+film("rebirth", { "rebirth", 2 }, { 1.7, 1.3 })
+settle("rebirth")
+film("hatch", { "crate", { { a = "z7r5", s = 1, m = 1, income = 5000, isNew = true }, { a = "z7r1", s = 1, m = 1, income = 50, isNew = true } } }, { 2.9, 0.9, 0.35, 2.2 })
+settle("hatch")
 -- Every message once, so a typo in a rare one can't hide.
 for _, e in {
 	{ "banner", "BLIZZARD RUSH", "Every catch is at least Frosted!", roblox.Color3.new(0.5, 0.8, 1) }, { "zone", 4 }, { "upgrade", "BAG LEVEL 3" }, { "sold", 500, 2 }, { "reward", "FREE GIFT", "+$500" }, { "offline", 5e5, 5000 }, { "rebirth", 2 }, { "raidLost" }, { "raidWon", 12, true }, { "caught", "Kovvos", "z3r8", 4, 6, 3.2e6, 1 },
@@ -262,11 +320,9 @@ end
 rig.step(0.6)
 shot("banner")
 remotes.Toast:FireClient(me, "You need $500 more", "bad")
-remotes.Fx:FireClient(me, "crate", { { a = "z7r5", s = 1, m = 1, income = 5000, isNew = true } })
-rig.step(2.2)
-fail("crate")
-shot("crate")
-rig.step(25)
+settle("messages")
+settle("messages")
+settle("messages")
 -- Raid
 rig.moveTo(me, roblox.Vector3.new(0, 4, 100))
 for _ = 1, 500 do
@@ -282,6 +338,11 @@ rig.step(1)
 assert(me:GetAttribute("Raiding"), "portal did not work")
 rig.moveTo(me, Config.Raid.Center + roblox.Vector3.new(0, 3, 14))
 local crystals = a.data.crystals
+rig.step(1.2)
+assert(Cinema.playing(), "no boss entrance")
+shot("boss", true)
+rig.step(6)
+assert(not Cinema.playing(), "the boss entrance never ended")
 rig.workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(Config.Raid.Center + roblox.Vector3.new(8, 16, 42), Config.Raid.Center + roblox.Vector3.new(0, 8, 0))
 for i = 1, 800 do
 	canvas.Raid.Punch.InputBegan:Fire({ UserInputType = E.UserInputType.Touch })

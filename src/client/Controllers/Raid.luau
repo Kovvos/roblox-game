@@ -13,6 +13,8 @@ local Input = require(script.Parent.Input)
 local Rig = require(script.Parent.Rig)
 local Sound = require(script.Parent.Sound)
 local World = require(script.Parent.World)
+local Cinematic = require(script.Parent.Cinematic)
+local Hud = require(script.Parent.Parent.UI.Hud)
 local Raid = {}
 local make, C, rgb = Kit.make, Kit.Color, Color3.fromRGB
 local player = Players.LocalPlayer
@@ -101,6 +103,7 @@ function Raid.knockout()
 	Sound.play("win", 1, 0.6)
 end
 
+local met = false -- seen its entrance this visit
 function Raid.start()
 	task.spawn(function()
 		while true do
@@ -119,20 +122,30 @@ function Raid.start()
 	task.spawn(function()
 		while true do
 			task.wait(5)
-			if boss and not falling and player:GetAttribute("Raiding") then
+			if boss and not falling and not Cinematic.playing() and player:GetAttribute("Raiding") then
 				slam()
 			end
 		end
 	end)
 	RunService.RenderStepped:Connect(function()
 		local raiding = player:GetAttribute("Raiding") == true
-		ui.Visible = raiding
+		ui.Visible = raiding and not Cinematic.playing()
 		local hp, most = workspace:GetAttribute("BossHealth") or 0, math.max(1, workspace:GetAttribute("BossMax") or 1)
 		if raiding then
 			health.Text = `{Format.number(hp)} / {Format.number(most)}`
 			fill(hp / most)
 		end
-		if boss and raiding then
+		if raiding and boss and not met then
+			met = true
+			task.spawn(function()
+				Hud.show(false)
+				Cinematic.boss(boss, at, 32)
+				Hud.show(true)
+			end)
+		elseif not raiding then
+			met = false
+		end
+		if boss and raiding and not boss.scene then
 			local now = os.clock()
 			local root = rootPart()
 			local toward = if root then Vector3.new(root.Position.X, 0, root.Position.Z) else at + Vector3.new(0, 0, 10)

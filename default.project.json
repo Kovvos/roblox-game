@@ -62,7 +62,7 @@
         "GlobalShadows": true,
         "EnvironmentDiffuseScale": 0.4,
         "EnvironmentSpecularScale": 0.35,
-        "Technology": "Future",
+        "Technology": "ShadowMap",
         "ShadowSoftness": 0.15,
         "ExposureCompensation": 0.12
       },
@@ -129,6 +129,61 @@
           "MaterialPattern": "Regular",
           "ColorMap": "",
           "NormalMap": ""
+        }
+      },
+      "Fur": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "StudsPerTile": 5,
+          "MaterialPattern": "Regular",
+          "ColorMap": "",
+          "NormalMap": "",
+          "RoughnessMap": ""
+        }
+      },
+      "Scale": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "StudsPerTile": 5,
+          "MaterialPattern": "Regular",
+          "ColorMap": "",
+          "NormalMap": "",
+          "RoughnessMap": ""
+        }
+      },
+      "Feather": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "StudsPerTile": 5,
+          "MaterialPattern": "Regular",
+          "ColorMap": "",
+          "NormalMap": "",
+          "RoughnessMap": ""
+        }
+      },
+      "Stone": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "StudsPerTile": 5,
+          "MaterialPattern": "Regular",
+          "ColorMap": "",
+          "NormalMap": "",
+          "RoughnessMap": ""
+        }
+      },
+      "Sleek": {
+        "$className": "MaterialVariant",
+        "$properties": {
+          "BaseMaterial": "Plastic",
+          "StudsPerTile": 5,
+          "MaterialPattern": "Regular",
+          "ColorMap": "",
+          "NormalMap": "",
+          "RoughnessMap": ""
         }
       }
     }

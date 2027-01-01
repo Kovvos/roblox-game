@@ -48,7 +48,10 @@ for m in d['models']:
             if key not in cache:
                 me2=me.copy(); M=bpy.data.materials.new('mu'); M.use_nodes=True; b=M.node_tree.nodes['Principled BSDF']; c=co if ro=='solid' else [x+(y-x)*.42 for x,y in zip(co,gl)] if ro=='accent' else [x*.7+y*.3 for x,y in zip([(((v)**(1/2.4))*1.055-.055) if v>.0031308 else v*12.92 for v in me.materials[0].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value[:3]],gl)]
                 if na=='Rainbow' and ro in('solid','accent'): import colorsys; c=colorsys.hsv_to_rgb(({'M':0,'H':.12,'FL':.55,'FR':.62,'BL':.72,'BR':.8,'T':.35,'WL':.45,'WR':.45}.get(nm.split('_')[0],0)+(.14 if ro=='accent' else 0))%1,.75,1)
-                b.inputs['Base Color'].default_value=(*lin(c),1); b.inputs['Roughness'].default_value=.35
+                b.inputs['Base Color'].default_value=(*lin(c),1); b.inputs['Roughness'].default_value=.8
+                if ro in('solid','accent'):
+                    import re as _re; ct=_re.search(r'\t%s = \{ move = "\w+", coat = "(\w+)"'%m['id'],open('src/shared/Shapes.luau').read()); ct=ct.group(1) if ct else 'fur'; T=M.node_tree; tc=T.nodes.new('ShaderNodeTexCoord'); sc=T.nodes.new('ShaderNodeVectorMath'); sc.operation='SCALE'; sc.inputs[3].default_value=m['s']/5; im=T.nodes.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.path.abspath(f'assets/art/coat_{ct}.png')); im.projection='BOX'; mx=T.nodes.new('ShaderNodeVectorMath'); mx.operation='MULTIPLY'; mx.inputs[0].default_value=lin(c)
+                    T.links.new(tc.outputs['Object'],sc.inputs[0]); T.links.new(sc.outputs[0],im.inputs[0]); T.links.new(im.outputs[0],mx.inputs[1]); T.links.new(mx.outputs[0],b.inputs['Base Color'])
                 if ro not in('solid','accent'): b.inputs['Emission Color'].default_value=(*lin(c),1); b.inputs['Emission Strength'].default_value=.6
                 me2.materials.clear(); me2.materials.append(M); cache[key]=me2
             me=cache[key]

@@ -83,12 +83,27 @@ Sky.start()
 
 -- News from the server. "hit" is handled by Train.
 local waiting = {}
+local function free()
+	return not Lane.active and not Cinematic.playing() and not player:GetAttribute("Raiding")
+end
 local function later(fn) -- don't talk over a cinematic
-	if Lane.active then
+	if not free() then
 		table.insert(waiting, fn)
 	else
 		fn()
 	end
+end
+-- Plays a scene with the menus out of the way, as soon as nothing else is going on.
+local function show(name, ...)
+	local args = table.pack(...)
+	later(function()
+		task.spawn(function()
+			Kit.closeAll()
+			Hud.show(false)
+			Cinematic[name](table.unpack(args, 1, args.n))
+			Hud.show(true)
+		end)
+	end)
 end
 local news = {
 	banner = function(title, words, color)
@@ -99,8 +114,10 @@ local news = {
 		Hud.banner(`{if userId == player.UserId then "YOU" else string.upper(name)} CAUGHT`, string.upper(Rules.title({ a = id, s = size, m = mutation })), `1 in {Format.number(oneIn)}`, Config.Rarities[require(Shared.Animals).ById[id].rarity].color, tier.name)
 	end,
 	zone = function(zone)
-		Hud.pop(Config.Zones[zone].name, "NEW ZONE IN RANGE!", Config.Zones[zone].top)
-		Sound.play("win", 1, 0.5)
+		show("zone", zone)
+	end,
+	glove = function(tier)
+		show("glove", tier)
 	end,
 	upgrade = function(words)
 		Hud.pop(words, "UPGRADED!", Kit.Color.Gold)
@@ -124,19 +141,10 @@ local news = {
 		Sound.chime(5, 1)
 	end,
 	rebirth = function(count)
-		Hud.pop(`REBIRTH {count}!`, "Everything earns faster now", Kit.Color.Gold)
-		Sound.play("win", 0.9, 0.6)
-		Kit.closeAll()
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if root then
-			Fx.confetti(root.Position + Vector3.new(0, 3, 0), 70)
-			Fx.ring(root.Position - Vector3.new(0, 2.6, 0), Kit.Color.Gold, 40, 1, nil, 4)
-		end
+		show("rebirth", count)
 	end,
 	crate = function(list)
-		later(function()
-			task.spawn(Cinematic.crates, list)
-		end)
+		show("hatch", list)
 	end,
 	raidWon = function(crystals, drop)
 		Raid.knockout()
@@ -155,7 +163,7 @@ Net.listen("Toast", Hud.toast)
 task.spawn(function()
 	while true do
 		task.wait(0.3)
-		if not Lane.active and #waiting > 0 then
+		if #waiting > 0 and free() then
 			table.remove(waiting, 1)()
 		end
 	end
@@ -174,6 +182,14 @@ end
 
 Hud.act.Train, Hud.act.Box = Train.go, Lane.go
 State.start()
+task.spawn(function()
+	-- Everyone gets the flyover once they have a body and a pen.
+	while not (player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player:GetAttribute("Plot")) do
+		task.wait(0.1)
+	end
+	task.wait(0.4)
+	show("welcome")
+end)
 Music.start()
 World.start(open, Panels.made)
 Lane.start()

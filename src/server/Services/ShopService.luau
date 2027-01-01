@@ -32,7 +32,7 @@ function ShopService.buy(session, key: string)
 		if DataService.spend(session, Config.Gloves[data.gloves + 1].cost) then
 			data.gloves += 1
 			data.glove = data.gloves
-			NetServer.send(session.player, "Fx", "upgrade", string.upper(Config.Gloves[data.gloves].name))
+			NetServer.send(session.player, "Fx", "glove", data.gloves)
 		end
 	end
 	session.dirty = true

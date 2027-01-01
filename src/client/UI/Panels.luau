@@ -111,7 +111,7 @@ local function shop(gui, open)
 	end
 
 	section("Featured", heading("FEATURED", 1, rgb(255, 250, 120), rgb(255, 190, 30)))
-	-- Snowglobe Crate
+	-- Snowglobe Egg
 	local crate = Kit.card(UDim2.new(1, -8, 0, 292), rgb(28, 116, 214), rgb(14, 40, 120), { Name = "Crate", LayoutOrder = 2, Parent = scroll })
 	Kit.rays(crate, rgb(150, 220, 255), 9)
 	for i = 1, 26 do -- falling snow
@@ -124,7 +124,7 @@ local function shop(gui, open)
 	Kit.rainbow().Parent = tag
 	Kit.text("WINTER", 22, { Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = tag })
 	Kit.text(Config.Crate.name, 34, { Position = UDim2.fromOffset(150, 30), Size = UDim2.fromOffset(420, 42), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, Parent = crate }, 4)
-	Kit.text("One random winter animal in each crate", 17, { Position = UDim2.fromOffset(152, 70), Size = UDim2.fromOffset(420, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(196, 234, 255), Parent = crate })
+	Kit.text("One random winter animal in each egg", 17, { Position = UDim2.fromOffset(152, 70), Size = UDim2.fromOffset(420, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(196, 234, 255), Parent = crate })
 	Kit.icon("crate", { Position = UDim2.fromOffset(12, 96), Size = UDim2.fromOffset(120, 126), Parent = crate })
 	for i, item in Config.Crate.list do
 		local w = 74 + i * 5
@@ -140,9 +140,9 @@ local function shop(gui, open)
 		b.root.Position = UDim2.fromOffset(({ 38, 300, 532 })[i], 232)
 		b.root.Parent = crate
 		cheapest = b.root -- the list runs from 10 crates down to 1
-		Kit.text(if item.count == 1 then "1 crate" else `{item.count} crates`, 14, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -3), ZIndex = 3, Parent = b.root })
+		Kit.text(if item.count == 1 then "1 egg" else `{item.count} eggs`, 14, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -3), ZIndex = 3, Parent = b.root })
 	end
-	local blocked = Kit.text("Crates aren't sold in your region. Win crystals in the Frost Cavern and trade them for crates instead!", 19, { Name = "Blocked", LayoutOrder = 2, Size = UDim2.new(1, -40, 0, 50), TextWrapped = true, TextColor3 = rgb(170, 224, 255), Visible = false, Parent = scroll })
+	local blocked = Kit.text("Eggs aren't sold in your region. Win crystals in the Frost Cavern and trade them for eggs instead!", 19, { Name = "Blocked", LayoutOrder = 2, Size = UDim2.new(1, -40, 0, 50), TextWrapped = true, TextColor3 = rgb(170, 224, 255), Visible = false, Parent = scroll })
 
 	-- Frost Pack
 	local pack = Kit.card(UDim2.new(1, -8, 0, 188), rgb(214, 34, 60), rgb(118, 10, 40), { Name = "FrostPack", LayoutOrder = 3, Parent = scroll })
@@ -573,7 +573,7 @@ end
 
 local function describe(reward): (string, string)
 	if reward.crate then
-		return "crate", `{reward.crate} Crate`
+		return "crate", `{reward.crate} Egg`
 	elseif reward.crystals then
 		return "crystal", `{reward.crystals} Crystals`
 	elseif reward.lucky then

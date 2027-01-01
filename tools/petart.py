@@ -11,7 +11,7 @@ def ink(M):
 only=sys.argv[1:]
 for f in sorted(glob.glob('assets/models/*.glb')):
     k=os.path.basename(f)[:-4]
-    if not (k.startswith('z') or k=='boss3') or (only and k not in only): continue
+    if not (k.startswith('z') or k in ('boss3','egg')) or (only and k not in only): continue
     old=set(bpy.data.objects); bpy.ops.import_scene.gltf(filepath=f); new=[o for o in bpy.data.objects if o not in old]; P=[]
     for o in new:
         if o.type!='MESH': continue
@@ -22,5 +22,5 @@ for f in sorted(glob.glob('assets/models/*.glb')):
                 b=M.node_tree.nodes['Principled BSDF']; b.inputs['Emission Color'].default_value=b.inputs['Base Color'].default_value; b.inputs['Emission Strength'].default_value=.9
     d=mathutils.Vector((.62,1,.34)).normalized() # animals look toward +Y here
     q=d.to_track_quat('Z','Y'); R=q.to_matrix().transposed(); L=np.array([R@p for p in P]); lo,hi=L.min(0),L.max(0); mid=q.to_matrix()@mathutils.Vector((lo+hi)/2); cam.ortho_scale=max(hi[0]-lo[0],hi[1]-lo[1])*1.08; C.rotation_euler=q.to_euler(); C.location=mid+d*60; cam.clip_end=200
-    S.render.filepath=os.path.abspath(f'assets/art/pet_{k}.png'); bpy.ops.render.render(write_still=True)
+    S.render.filepath=os.path.abspath('assets/art/crate.png' if k=='egg' else f'assets/art/pet_{k}.png'); bpy.ops.render.render(write_still=True)
     for o in new: bpy.data.objects.remove(o)

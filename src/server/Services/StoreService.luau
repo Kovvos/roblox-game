@@ -104,7 +104,7 @@ function StoreService.receipt(info): Enum.ProductPurchaseDecision
 	if not table.find(receipts, info.PurchaseId) then
 		local got = GRANTS[key](session)
 		if not got then -- no room for crate animals yet; Roblox asks again later
-			NetServer.toast(player, "Sell some animals to make room, then rejoin to get your crates.", "bad")
+			NetServer.toast(player, "Sell some animals to make room, then rejoin to get your eggs.", "bad")
 			return Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 		table.insert(receipts, info.PurchaseId)

@@ -5,6 +5,7 @@ local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Gloves = require(Shared.Gloves)
 local ModelLibrary = require(Shared.ModelLibrary)
+local Art = require(Shared.Art)
 
 local MapBuilder = {}
 local v, rgb, cf, ang = Vector3.new, Color3.fromRGB, CFrame.new, CFrame.Angles
@@ -90,7 +91,7 @@ end
 
 -- A glowing circle on the floor.
 local function ring(parent, at, radius, color, floor)
-	local n = 36
+	local n = 24
 	for i = 1, n do
 		local a = i / n * math.pi * 2
 		part(parent, v(2 * math.pi * radius / n + 0.12, 0.22, 0.42), cf(at) * ang(0, a, 0) * cf(0, 0.14, radius), color:Lerp(SNOW, 0.35), NEON)
@@ -108,6 +109,7 @@ local function ring(parent, at, radius, color, floor)
 	sparkle.Parent = motes
 	local light = Instance.new("PointLight")
 	light.Color, light.Range, light.Brightness = color, radius * 2.2, 1.4
+	light.Shadows = false
 	light.Parent = motes
 end
 MapBuilder.ring = ring
@@ -124,11 +126,22 @@ end
 MapBuilder.billboard = billboard
 
 -- Checkered ground: one slab, with every other tile laid on top.
+-- Two-tone squares as one picture on one part, instead of hundreds of thin tiles.
+local function checker(p, face, color, across, down)
+	local texture = Instance.new("Texture")
+	texture.Texture, texture.Face, texture.Color3, texture.Transparency = Art.checker, face, color, 0.15
+	texture.StudsPerTileU, texture.StudsPerTileV = across * 2, down * 2
+	texture.Parent = p
+end
 local function ground(parent, x0, x1, z0, z1, a, b)
 	local size = v(x1 - x0, 4, z1 - z0)
-	part(parent, size, v((x0 + x1) / 2, -2, (z0 + z1) / 2), a)
+	local slab = part(parent, size, v((x0 + x1) / 2, -2, (z0 + z1) / 2), a)
 	local nx, nz = math.floor(size.X / TILE + 0.5), math.floor(size.Z / TILE + 0.5)
 	local w, d = size.X / nx, size.Z / nz
+	if Art.checker then
+		checker(slab, Enum.NormalId.Top, b, w, d)
+		return
+	end
 	for i = 0, nx - 1 do
 		for j = 0, nz - 1 do
 			if (i + j) % 2 == 0 then
@@ -140,19 +153,24 @@ end
 
 -- Dirt cliff with ragged grass hanging over the edge. The cliff's face looks along -Z of `at`.
 local function cliff(parent, at, length, look, snowy)
-	part(parent, v(length, H, 12), at * cf(0, H / 2, 6), look.wall)
+	local slab = part(parent, v(length, H, 12), at * cf(0, H / 2, 6), look.wall)
 	local cols = math.max(1, math.floor(length / 10 + 0.5))
 	local rows = math.floor(H / 10 + 0.5)
 	local w = length / cols
-	for i = 0, cols - 1 do
+	if Art.checker then
+		checker(slab, Enum.NormalId.Front, look.wall2, w, H / rows)
+	end
+	for i = 0, if Art.checker then -1 else cols - 1 do
 		for j = 0, rows - 1 do
 			if (i + j) % 2 == 0 then
 				part(parent, v(w, H / rows, 0.3), at * cf(-length / 2 + (i + 0.5) * w, (j + 0.5) * H / rows, -0.1), look.wall2, FLAT)
 			end
 		end
 	end
-	local n = math.max(1, math.floor(length / 7 + 0.5))
+	local n = math.max(1, math.floor(length / 9 + 0.5))
 	local step = length / n
+	-- Land carries on behind the edge, so the world never looks sliced off.
+	part(parent, v(length + 24, 4, 150), at * cf(0, H - 1 - random:NextNumber(0, 0.7), 84), look.top, { CanQuery = false, CastShadow = false })
 	for i = 0, n - 1 do
 		local drop = 12 + ({ 0, 9, 4, 20, 13, 2, 26, 8 })[(i + random:NextInteger(0, 2)) % 8 + 1] + random:NextNumber(0, 4)
 		local x = -length / 2 + (i + 0.5) * step
@@ -255,6 +273,79 @@ local function scatter(parent, id, at)
 	end
 end
 
+-- A stone arch in the colours of the zone behind it, covering the seam where two zones meet.
+local function gate(parent, z, zone)
+	for _, s in { -1, 1 } do
+		part(parent, v(9, 50, 9), v(s * (W - 2.5), 25, z), zone.wall)
+		part(parent, v(11, 4, 11), v(s * (W - 2.5), 2, z), zone.wall2)
+		part(parent, v(11, 4, 11), v(s * (W - 2.5), 50, z), zone.top)
+		part(parent, v(1, 34, 1.2), v(s * (W - 2.5), 25, z + 4.6), zone.top, NEON)
+		for i = 0, 2 do -- banners of the zone's grass hanging from the corners
+			part(parent, v(5, 15 - i * 4, 2), v(s * (W - 9 - i * 5), 53 - (15 - i * 4) / 2, z), if i % 2 == 0 then zone.top else zone.top2, DECOR)
+		end
+	end
+	part(parent, v(W * 2 - 2, 6, 8), v(0, 55, z), zone.wall)
+	part(parent, v(W * 2, 3, 10), v(0, 59, z), zone.top)
+	part(parent, v(W * 2 - 16, 0.8, 1), v(0, 52.4, z + 4), zone.top, NEON)
+end
+
+-- The way in: a raised boxing ring with corner posts, ropes and a big sign.
+local function entrance(parent)
+	local corners = { { RED, -1, 1 }, { rgb(40, 110, 255), 1, 1 }, { SNOW, -1, -1 }, { SNOW, 1, -1 } }
+	local x, z0, z1 = W - 2, 1.2, 15.6
+	for _, c in corners do
+		local at = v(c[2] * x, 0, if c[3] == 1 then z1 else z0)
+		part(parent, v(2.6, 15, 2.6), at + v(0, 7.5, 0), c[1])
+		part(parent, v(3.4, 1.2, 3.4), at + v(0, 15.4, 0), GOLD)
+		for _, y in { 4.5, 8.3, 12.1 } do -- turnbuckle pads
+			part(parent, v(3.3, 1.9, 3.3), at + v(0, y, 0), if c[1] == SNOW then RED else SNOW)
+		end
+	end
+	for _, s in { -1, 1 } do -- ropes down both sides, and a short way across the front
+		for i, y in { 4.5, 8.3, 12.1 } do
+			local color = ({ RED, SNOW, rgb(40, 110, 255) })[i]
+			part(parent, v(0.55, 0.55, z1 - z0), v(s * x, y, (z0 + z1) / 2), color, DECOR)
+			part(parent, v(13, 0.55, 0.55), v(s * (x - 6.5), y, z1), color, DECOR)
+		end
+		part(parent, v(1.8, 11, 1.8), v(s * (x - 13), 7, z1), GOLD)
+		part(parent, v(3, 46, 3), v(s * (x + 0.5), 23, z1 + 3.2), rgb(70, 78, 104))
+		for k = 1, 4 do
+			part(parent, v(3.4, 0.7, 3.4), v(s * (x + 0.5), k * 10, z1 + 3.2), GOLD, DECOR)
+		end
+		-- Spotlights on the crossbar.
+		for k = 0, 2 do
+			local lamp = part(parent, v(4, 4, 5), cf(s * (16 + k * 13), 42.5, z1 + 3.2) * ang(-0.75, 0, 0), rgb(50, 54, 74))
+			part(parent, v(3.2, 3.2, 0.4), lamp.CFrame * cf(0, 0, -2.6), rgb(255, 244, 190), NEON)
+			part(parent, v(0.1, 26, 4), lamp.CFrame * cf(0, 0, -18) * ang(math.pi / 2, 0, 0), rgb(255, 246, 200), { Material = Enum.Material.Neon, MaterialVariant = "", Transparency = 0.96, CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
+		end
+	end
+	part(parent, v(W * 2, 3, 3), v(0, 45, z1 + 3.2), rgb(70, 78, 104))
+	part(parent, v(W * 2 - 4, 0.7, 3.4), v(0, 46.8, z1 + 3.2), GOLD, NEON)
+	part(parent, v(64, 15, 1.6), v(0, 47, z1 + 4.8), GOLD)
+	local face = part(parent, v(61, 12.4, 1), v(0, 47, z1 + 5.6), RED)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face, gui.SizingMode, gui.PixelsPerStud, gui.LightInfluence = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 20, 0
+	gui.Parent = face
+	text(gui, "PUNCH ZONE", UDim2.fromScale(0.94, 0.8), SNOW, { Position = UDim2.fromScale(0.03, 0.1) })
+	for _, s in { -1, 1 } do
+		local glove = Gloves.build(if s < 0 then 3 else 5, 4.6)
+		glove:PivotTo(cf(s * 39, 47, z1 + 6) * ang(0, s * math.pi / 2, 0))
+		glove.Parent = parent
+	end
+end
+
+-- A sealed gate with a swirl of light behind it.
+local function nextWorld(parent, at)
+	for i = 0, 10 do
+		local a = i / 10 * math.pi
+		part(parent, v(7 + i % 2 * 2, 5.6, 7), at * cf(math.cos(a) * 14, 4 + math.sin(a) * 15, 0) * ang(0, 0, a), if i % 2 == 0 then rgb(90, 80, 130) else rgb(118, 104, 164))
+	end
+	for i, k in { 1, 0.74, 0.48, 0.22 } do
+		part(parent, v(0.4, 24 * k, 24 * k), at * cf(0, 8, 1.6 - i * 0.5) * ang(0, math.pi / 2, 0), rgb(120, 70, 255):Lerp(rgb(255, 190, 255), i / 4), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, MaterialVariant = "", CanCollide = false, CastShadow = false })
+	end
+	billboard(parent, v(0, 25, 0), "NEXT WORLD COMING SOON", rgb(220, 180, 255), 30, 4)
+end
+
 local function lane(map)
 	local folder = Instance.new("Folder")
 	folder.Name = "Lane"
@@ -265,20 +356,25 @@ local function lane(map)
 		local home = Instance.new("Folder")
 		home.Name = `Zone{n}`
 		home.Parent = folder
+		-- Small scenery is kept apart, so each device can hide what is too far away to see.
+		local extra = Instance.new("Folder")
+		extra.Name = "Details"
+		extra:SetAttribute("Z", (z0 + z1) / 2)
+		extra.Parent = home
 		ground(home, -W, W, z0, z1, zone.floor, zone.floor2)
 		for _, side in { -1, 1 } do
 			local face = CFrame.lookAt(v(side * W, 0, (z0 + z1) / 2), v(0, 0, (z0 + z1) / 2))
 			cliff(home, face, L, zone, n == 1 or n == 3)
 			for k = 0, 1 do
-				burrow(home, face * cf(-L / 4 + k * L / 2 + 6, 0, 0), if n >= 5 then zone.top2 else rgb(140, 220, 255))
+				burrow(extra, face * cf(-L / 4 + k * L / 2 + 6, 0, 0), if n >= 5 then zone.top2 else rgb(140, 220, 255))
 			end
 			for k = 1, 5 do
 				local list = PROPS[n].low
-				scatter(home, list[(k + side) % #list + 1], v(side * random:NextNumber(38, 47), 0, z1 - (k - 0.5) * L / 5 + random:NextNumber(-7, 7)))
+				scatter(extra, list[(k + side) % #list + 1], v(side * random:NextNumber(38, 47), 0, z1 - (k - 0.5) * L / 5 + random:NextNumber(-7, 7)))
 			end
 			for k = 1, 2 do
 				local list = PROPS[n].high
-				scatter(home, list[k % #list + 1], v(side * (W + 6), H + 2, z1 - (k - 0.4) * L / 2))
+				scatter(extra, list[k % #list + 1], v(side * (W + 6), H + 2, z1 - (k - 0.4) * L / 2))
 			end
 		end
 		if n == 5 then
@@ -287,23 +383,33 @@ local function lane(map)
 			end
 		elseif n <= 4 and n ~= 2 then
 			for k = 1, 5 do
-				drift(home, v((k % 2 * 2 - 1) * random:NextNumber(44, 52), 0.3, z1 - k * 27), random:NextNumber(7, 12))
+				drift(extra, v((k % 2 * 2 - 1) * random:NextNumber(44, 52), 0.3, z1 - k * 27), random:NextNumber(7, 12))
 			end
 		end
 		-- The bright line you cross into the next zone.
 		part(home, v(W * 2, 0.5, 0.9), v(0, 0.3, z1), rgb(255, 255, 255), NEON)
 		if n > 1 then
-			local label = billboard(home, v(0, 36, z1), zone.name, zone.top, 60, 9)
+			gate(home, z1, zone)
+			local label = billboard(home, v(0, 47, z1 + 4), zone.name, zone.top, 60, 9)
 			label.Name = "ZoneName"
 			label.Parent.MaxDistance = 420
 			label.Size = UDim2.fromScale(1, 0.62)
 			text(label.Parent, `{Format.number(zone.need)} POWER`, UDim2.fromScale(1, 0.36), SNOW, { Position = UDim2.fromScale(0, 0.64), Name = "Need" })
 		end
 	end
+	-- The far end: mountains, and a sealed gate to whatever comes next.
+	local last = Config.Zones[#Config.Zones]
 	local finish = -#Config.Zones * L
-	cliff(folder, CFrame.lookAt(v(0, 0, finish), v(0, 0, 0)), W * 2, Config.Zones[#Config.Zones], false)
+	cliff(folder, CFrame.lookAt(v(0, 0, finish), v(0, 0, 0)), W * 2, last, false)
+	for i = -4, 4 do
+		local tall = 150 + (i * 37 % 5) * 16 - math.abs(i) * 9
+		part(folder, v(78, tall, 78), cf(i * 62, H - 30, finish - 140 - (i * 53 % 4) * 18) * ang(0, i, 0) * ang(math.rad(38), 0, math.rad(45)), if i % 2 == 0 then last.wall else last.wall2, FLAT)
+		part(folder, v(30, tall * 0.4, 30), cf(i * 62, H - 30 + tall * 0.44, finish - 140 - (i * 53 % 4) * 18) * ang(0, i, 0) * ang(math.rad(38), 0, math.rad(45)), SNOW, FLAT)
+	end
+	scaled(folder, cf(0, 0, finish + 9) * ang(0, math.pi, 0), 2.1, "NextWorld", function(group)
+		nextWorld(group, CFrame.identity)
+	end)
 end
-
 local function stall(parent, at, words, stripe, goods)
 	for _, s in { -1, 1 } do
 		for _, z in { -3.5, 3.5 } do
@@ -442,13 +548,7 @@ local function hub(map)
 		end
 	end
 	part(folder, v(W * 2, 0.7, 0.9), v(0, 0.3, 15.8), rgb(255, 255, 255), NEON)
-	billboard(folder, v(0, 17, 8), "STEP UP TO BOX!", GOLD, 46, 7)
-	for _, s in { -1, 1 } do
-		cane(folder, cf(s * 52, 0, 17), 14)
-		lights(folder, v(s * W, 42, 2), v(s * 8, 34, 2), 12, 5)
-	end
-	lights(folder, v(-8, 34, 2), v(8, 34, 2), 5, -2)
-
+	entrance(folder)
 	scaled(folder, cf(-92, 0, 34), 1, "Tree", function(group)
 		bigTree(group, Vector3.zero)
 	end)
@@ -489,6 +589,17 @@ local function hub(map)
 	scaled(folder, cf(-68, 0, 26) * ang(0, math.pi, 0), 1.1, "Snowman", function(group)
 		snowman(group, CFrame.identity)
 	end)
+	-- The egg stand, which opens the shop.
+	local nest = v(138, 0, 26)
+	part(folder, v(2, 22, 22), cf(nest + v(0, 1, 0)) * ang(0, 0, math.pi / 2), rgb(44, 110, 230), { Shape = Enum.PartType.Cylinder })
+	part(folder, v(1.2, 18, 18), cf(nest + v(0, 2.4, 0)) * ang(0, 0, math.pi / 2), SNOW, { Shape = Enum.PartType.Cylinder })
+	part(folder, v(0.5, 23, 23), cf(nest + v(0, 1.9, 0)) * ang(0, 0, math.pi / 2), GOLD, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, MaterialVariant = "", CanCollide = false })
+	local egg = ModelLibrary.build("egg", { scale = 7.5 })
+	egg.Name = "StandEgg"
+	egg:PivotTo(cf(nest + v(0, 3, 0)))
+	egg.Parent = folder
+	billboard(folder, nest + v(0, 29, 0), "HATCH EGGS", rgb(140, 226, 255), 26, 5)
+	station(stations, nest + v(0, 0, 25), 10, rgb(90, 190, 255), "Shop")
 	scaled(folder, cf(Config.Hub.Portal + v(8, 0, 0)) * ang(0, math.pi / 2, 0), 1.5, "Portal", function(group)
 		portal(group, CFrame.identity, "FROST CAVERN", rgb(70, 80, 118), rgb(90, 214, 255))
 	end)

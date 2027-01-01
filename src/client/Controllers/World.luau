@@ -323,7 +323,9 @@ local function pens()
 			end
 			for uid, body in shown do
 				local item = want[uid]
-				if item and math.abs(item.k / body.k - 1) < 0.02 then
+				-- Swaps the simple stand-in for the real thing if its mesh turned up late.
+				local better = body.rig.model:GetAttribute("Plain") and ModelLibrary.ready(body.rig.model.Name)
+				if item and not better and math.abs(item.k / body.k - 1) < 0.02 then
 					body.home = Vector2.new(item.at.X, item.at.Z)
 					body.gui:GetChildren()[3].Text = `{Format.cash(item.owned[5])}/s`
 				else
@@ -488,6 +490,29 @@ function World.arrive(since: number)
 	return first
 end
 
+-- Scenery far down the lane is taken out until the camera gets near it.
+local function cull()
+	local lane = workspace:WaitForChild("Map"):WaitForChild("Lane")
+	local far = {}
+	for _, zone in lane:GetChildren() do
+		local details = zone:FindFirstChild("Details")
+		if details then
+			table.insert(far, { home = zone, details = details, z = details:GetAttribute("Z") })
+		end
+	end
+	while true do
+		local z = workspace.CurrentCamera.CFrame.Position.Z
+		local sight = if State.setting("fast") then 190 elseif Kit.compact then 260 else 360
+		for _, item in far do
+			local want = if math.abs(z - item.z) < sight then item.home else nil
+			if item.details.Parent ~= want then
+				item.details.Parent = want
+			end
+		end
+		task.wait(0.25)
+	end
+end
+
 local swings = {}
 -- Gives a punching bag a shove. Local -Z of the plot is where the boxer stands.
 function World.knock(plot: number, power: number)
@@ -561,6 +586,7 @@ function World.start(open, panels)
 	pens()
 	bags()
 	stations(open, panels)
+	task.spawn(cull)
 	for _, who in Players:GetPlayers() do
 		task.spawn(dress, who)
 	end
