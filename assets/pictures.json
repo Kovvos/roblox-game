@@ -24,6 +24,11 @@
   "hash": "dc6da2e2be39a654",
   "kind": "Image"
  },
+ "burst": {
+  "asset": 75505705126808,
+  "hash": "fd9c8eb1eb8cf3e0",
+  "kind": "Image"
+ },
  "cash": {
   "asset": 78671607872820,
   "hash": "394f6ca44f4c4e59",
@@ -32,6 +37,11 @@
  "checker": {
   "asset": 101895456300634,
   "hash": "db3df1905b3f0177",
+  "kind": "Image"
+ },
+ "clover": {
+  "asset": 72341980812713,
+  "hash": "ce08c017b02840e0",
   "kind": "Image"
  },
  "coat_feather": {
@@ -120,63 +130,68 @@
   "kind": "Image"
  },
  "glove1": {
-  "asset": 118717805736318,
-  "hash": "89c1957bf2238833",
+  "asset": 138539310407172,
+  "hash": "e35937d2984d078b",
   "kind": "Image"
  },
  "glove10": {
-  "asset": 136799598945531,
-  "hash": "75c29186c7b779e8",
+  "asset": 72737029286973,
+  "hash": "966c67d61a43583c",
   "kind": "Image"
  },
  "glove11": {
-  "asset": 90403214037837,
-  "hash": "cd19bdde6354a82e",
+  "asset": 82440186632181,
+  "hash": "20f124b2ea45aea9",
   "kind": "Image"
  },
  "glove12": {
-  "asset": 73587950292739,
-  "hash": "6f026f81792728ca",
+  "asset": 89069205810417,
+  "hash": "bd0d2c50a1f48518",
   "kind": "Image"
  },
  "glove2": {
-  "asset": 98418642718530,
-  "hash": "c8e21b71c171fe1e",
+  "asset": 137267043768900,
+  "hash": "6e1b36501cbf1873",
   "kind": "Image"
  },
  "glove3": {
-  "asset": 103487093501161,
-  "hash": "db26bb97ecb75b35",
+  "asset": 95449193043668,
+  "hash": "e7cb6f76ceb0999d",
   "kind": "Image"
  },
  "glove4": {
-  "asset": 72299420865128,
-  "hash": "47ae652a18f77ebf",
+  "asset": 85804573904958,
+  "hash": "6d9d6eb8739664fb",
   "kind": "Image"
  },
  "glove5": {
-  "asset": 138584737511224,
-  "hash": "62e766ca9a39c40c",
+  "asset": 111167476080832,
+  "hash": "e00a860db39ec7af",
   "kind": "Image"
  },
  "glove6": {
-  "asset": 131462037187555,
-  "hash": "a6bd7e3cddd88368",
+  "asset": 107335494389061,
+  "hash": "da395c3804f135c1",
   "kind": "Image"
  },
  "glove7": {
-  "asset": 85723941280994,
-  "hash": "960af8cfcd4e1481",
+  "asset": 138663624950569,
+  "hash": "15a94b62377bf931",
   "kind": "Image"
  },
  "glove8": {
-  "asset": 138109881434952,
-  "hash": "f6e8ce639437d71e",
+  "asset": 93245436013936,
+  "hash": "2ff33aa6f37bb910",
   "kind": "Image"
  },
  "glove9": {
-  "asset": 132135269708807,
-  "hash": "e94c7038bf064423",
+  "asset": 121168931615254,
+  "hash": "660693b2378e1867",
+  "kind": "Image"
+ },
+ "glow": {
+  "asset": 80144413156473,
+  "hash": "e2f07e1d76dd3086",
   "kind": "Image"
  },
  "halo": {
@@ -529,6 +544,11 @@
   "hash": "387356836d3e1c29",
   "kind": "Image"
  },
+ "rush": {
+  "asset": 112698847122243,
+  "hash": "5954d66faa92d218",
+  "kind": "Image"
+ },
  "settings": {
   "asset": 84892287640490,
   "hash": "11476975fe16a620",
@@ -622,6 +642,11 @@
  "triple": {
   "asset": 98088988660763,
   "hash": "4831e4062a43f238",
+  "kind": "Image"
+ },
+ "vignette": {
+  "asset": 120739491947707,
+  "hash": "17d61a67c1d9d026",
   "kind": "Image"
  }
 }
