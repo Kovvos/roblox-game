@@ -159,6 +159,11 @@
   "hash": "e94c7038bf064423",
   "kind": "Image"
  },
+ "halo": {
+  "asset": 112037262148472,
+  "hash": "dc0a77b8a1f70da6",
+  "kind": "Image"
+ },
  "index": {
   "asset": 104554482494099,
   "hash": "8bb1e8944668dd88",
@@ -167,6 +172,11 @@
  "lock": {
   "asset": 108109714043781,
   "hash": "14b7f5dbcc31a789",
+  "kind": "Image"
+ },
+ "logo": {
+  "asset": 76892861467254,
+  "hash": "7708aed2a4d53931",
   "kind": "Image"
  },
  "luck": {

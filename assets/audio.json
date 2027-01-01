@@ -1,1 +1,18 @@
-{}
+{
+ "effects": {
+  "asset": 108635191624271,
+  "hash": "b4183b60ef277bdc"
+ },
+ "music_boss": {
+  "asset": 102952982998575,
+  "hash": "dbfa06a479d05575"
+ },
+ "music_hub": {
+  "asset": 96504680444621,
+  "hash": "95580a2e6ebdfa1f"
+ },
+ "music_punch": {
+  "asset": 100334607040783,
+  "hash": "269548c3d11f4072"
+ }
+}
