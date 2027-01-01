@@ -14,7 +14,7 @@ def call(method, url, fields=None):
         edge = uuid.uuid4().hex; head['Content-Type'] = f'multipart/form-data; boundary={edge}'
         body = (''.join(f'--{edge}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n' for k, v in fields.items()) + f'--{edge}--\r\n').encode()
     try:
-        with urllib.request.urlopen(urllib.request.Request(url, data=body, method=method, headers=head), timeout=60) as f: return f.status, json.load(f)
+        with urllib.request.urlopen(urllib.request.Request(url, data=body, method=method, headers=head), timeout=60) as f: text = f.read(); return f.status, json.loads(text) if text.strip() else {} # an edit answers with nothing
     except urllib.error.HTTPError as e: return e.code, e.read().decode(errors='replace')[:300]
 
 def sync(label, section, base, listing, id_name):
