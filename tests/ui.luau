@@ -269,7 +269,7 @@ do -- hits the bag does by itself must not count as taps; tapping the glove must
 	local most = 0
 	for _ = 1, 30 do rig.step(0.1); most = math.max(most, a.taps) end
 	assert(most == 0, "automatic hits are counted as taps")
-	canvas.Hud.Glove.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Touch })
+	canvas.Hud.Bar.Glove.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Touch })
 	assert(a.taps == 1, "tapping the glove did not count")
 end
 shot("train", true)
@@ -321,7 +321,7 @@ canvas.Aim.Options.Auto.Activated:Fire()
 rig.step(12)
 fail("quick cinematic")
 assert(canvas.Hud.Visible, "a catch should end at home")
-canvas.Hud.Glove.InputBegan:Fire({ UserInputType = roblox.Enum and roblox.Enum.UserInputType.Touch }) -- throws a punch into thin air
+canvas.Hud.Bar.Glove.InputBegan:Fire({ UserInputType = roblox.Enum and roblox.Enum.UserInputType.Touch }) -- throws a punch into thin air
 awaken()
 rig.moveTo(me, roblox.Vector3.new(0, 4, 8))
 rig.step(4)
@@ -334,7 +334,7 @@ for u in a.wild do
 end
 local id = a.wild[wildId].a
 remotes.Caught:FireClient(me, { u = wildId, reels = { 5, 4, 20, 6, 3, 4 }, base = 5, luck = 144000, results = { { a = id, s = 6, m = 6, oneIn = 48e9, isNew = true, placed = false, income = 5e9 }, { a = id, s = 1, m = 1, oneIn = 4, placed = true, income = 5 }, { a = id, s = 2, m = 1, oneIn = 48, placed = true, income = 5 } } })
-for i, t in { 0.5, 1.2, 1.4, 0.75, 0.6, 2.2, 2.4, 1, 0.8, 1.6, 1.4 } do
+for i, t in { 0.5, 1.2, 0.9, 0.5, 1.3, 1.3, 1.5, 2.4, 1, 0.8, 1.6, 1.4 } do
 	rig.step(t)
 	fail("cinematic " .. i)
 	shot("cine" .. i, true)
@@ -344,6 +344,18 @@ rig.step(1)
 fail("cinematic end")
 rig.step(6)
 assert(not me:GetAttribute("Boxing"), "a catch should end at home")
+do -- the pads draw their own label, and tapping it buys
+	local prompt = rig.workspace.Map:FindFirstChild("Plot" .. tostring(me:GetAttribute("Plot")), true):FindFirstChild("BagPad", true):FindFirstChildOfClass("ProximityPrompt")
+	local service = rig.game:GetService("ProximityPromptService")
+	local level = a.data.bag
+	service.PromptShown:Fire(prompt, roblox.Enum.ProximityPromptInputType.Touch)
+	local tap = me.PlayerGui.Prompts.Prompt.Tap
+	tap.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Touch })
+	assert(a.data.bag == level + 1, "tapping the upgrade label did nothing")
+	rig.step(0.6)
+	service.PromptHidden:Fire(prompt)
+	assert(not me.PlayerGui.Prompts:FindFirstChild("Prompt"), "the upgrade label stayed")
+end
 shot("home", true)
 fail("exit")
 assert(canvas.Hud.Visible, "HUD did not come back")

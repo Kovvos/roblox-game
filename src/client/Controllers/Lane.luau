@@ -345,8 +345,7 @@ function Lane.build(gui)
 	Kit.text("FAR", 18, { Position = UDim2.new(0, 0, 0, -46), Parent = slider })
 	Kit.text("NEAR", 18, { Position = UDim2.new(0, 0, 1, 26), Parent = slider })
 
-	-- Your own glove is the punch button
-	local big = Hud.glove({ Name = "Box", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -26), Size = UDim2.fromOffset(212, 212), Parent = ui }, function()
+	local big = Hud.punchButton({ Name = "Box", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -26), Size = UDim2.fromOffset(212, 212), Parent = ui }, function()
 		punch()
 	end)
 

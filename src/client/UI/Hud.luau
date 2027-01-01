@@ -7,6 +7,7 @@ local Format = require(Shared.Format)
 local Rules = require(Shared.Rules)
 local Net = require(Shared.Net)
 local Gloves = require(Shared.Gloves)
+local ModelLibrary = require(Shared.ModelLibrary)
 local Art = require(Shared.Art)
 local State = require(script.Parent.Parent.Controllers.State)
 local Sound = require(script.Parent.Parent.Controllers.Sound)
@@ -49,56 +50,83 @@ function Hud.press(button, pad, key, fn)
 	Input.bind("hub", pad, key, fn)
 end
 
--- Your glove, resting on a tilted ring of light. Every punch button in the game is one of these.
-local gloves, jab = {}, -10
+local punches, jab = {}, -10
 function Hud.jab()
 	jab = os.clock()
 end
-function Hud.glove(props, strike)
-	props.Text, props.AutoButtonColor, props.BackgroundTransparency = "", false, 1
-	local button = make("TextButton", props)
-	local halo = make("ImageLabel", { Name = "Halo", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.7), Position = UDim2.fromScale(0.5, 0.78), Size = UDim2.fromScale(1.16, 0.62), Image = Art.halo or "", Parent = button })
-	local hand = make("Frame", { Name = "Hand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.83, 0.83), SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundTransparency = 1, ZIndex = 3, Parent = button }, { make("UIScale", {}) })
-	local label = Kit.text("", 17, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(260, 22), ZIndex = 4, Parent = button }, 3)
+local function picture(parent, name, model)
+	if Art[name] then
+		return make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art[name], ScaleType = Enum.ScaleType.Fit, ZIndex = 3, Parent = parent })
+	end
+	return Kit.viewport(model(), { ZIndex = 3, Parent = parent }, 212, 12)
+end
+local function tapped(button, fn)
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			fn()
+		end
+	end)
+end
+-- Shows the glove you are wearing inside `hand`, and swaps it when you change.
+local function wearing(hand, after)
 	local worn
-	local function wear(data)
+	State.onChange(function(data)
 		if data.glove == worn then
 			return
 		end
 		worn = data.glove
-		local info, art = Config.Gloves[worn], Art["glove" .. worn]
 		for _, old in hand:GetChildren() do
 			if not old:IsA("UIScale") then
 				old:Destroy()
 			end
 		end
-		if art then
-			make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = art, ScaleType = Enum.ScaleType.Fit, ZIndex = 3, Parent = hand })
-		else
-			Kit.viewport(Gloves.build(worn), { ZIndex = 3, Parent = hand }, 212, 12)
-		end
-		label.Text, label.TextColor3 = string.upper(info.name), info.trim:Lerp(C.White, 0.35)
-		halo.ImageColor3 = info.trim:Lerp(C.White, 0.25)
+		picture(hand, "glove" .. worn, function()
+			return (Gloves.build(worn))
+		end)
 		hand.UIScale.Scale = 0.3
 		Kit.tween(hand.UIScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
-	end
-	State.onChange(wear)
-	button.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-			Hud.jab()
-			strike()
+		if after then
+			after(Config.Gloves[worn])
 		end
 	end)
-	table.insert(gloves, { hand = hand, halo = halo })
+end
+
+-- A small see-through square in the bar at the bottom.
+function Hud.slot(name, number, class, parent)
+	local slot = make(class, { Name = name, LayoutOrder = number, Size = UDim2.fromOffset(60, 60), BackgroundColor3 = rgb(0, 0, 0), BackgroundTransparency = 0.5, Parent = parent }, { Kit.corner(7), make("UIStroke", { Thickness = 2, Color = rgb(0, 0, 0), Transparency = 0.45, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }) })
+	if class == "TextButton" then
+		slot.Text, slot.AutoButtonColor = "", false
+	end
+	local hand = make("Frame", { Name = "Item", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.53), Size = UDim2.fromScale(0.82, 0.82), BackgroundTransparency = 1, ZIndex = 3, Parent = slot }, { make("UIScale", {}) })
+	Kit.text(tostring(number), 13, { Name = "Number", Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(16, 16), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4, Parent = slot }, 1.5)
+	return slot, hand
+end
+
+-- The big round red button you punch with in the zone.
+function Hud.punchButton(props, strike)
+	props.Text, props.AutoButtonColor, props.BackgroundTransparency = "", false, 1
+	local button = make("TextButton", props)
+	local face = make("Frame", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = button }, { make("UIScale", {}) })
+	if Art.punch then
+		make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art.punch, ScaleType = Enum.ScaleType.Fit, Parent = face })
+	else
+		make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Red, Parent = face }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.stroke(6, rgb(90, 8, 16)) })
+	end
+	local hand = make("Frame", { Name = "Hand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 3, Parent = face }, { make("UIScale", {}) })
+	Kit.text("PUNCH", 26, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.77), Size = UDim2.fromScale(0.9, 0.16), ZIndex = 4, Parent = face }, 3.5)
+	wearing(hand)
+	tapped(button, function()
+		Hud.jab()
+		strike()
+	end)
+	table.insert(punches, { hand = hand, scale = face.UIScale, big = true })
 	return button
 end
 game:GetService("RunService").RenderStepped:Connect(function()
-	local now = os.clock()
-	local hit = math.sin(math.clamp((now - jab) / 0.26, 0, 1) * math.pi)
-	for _, one in gloves do
-		one.hand.Position = UDim2.fromScale(0.5, 0.4 + math.sin(now * 2.2) * 0.022 - hit * 0.2)
-		one.hand.Rotation = -14 + math.sin(now * 1.5) * 4 + hit * 26
-		one.halo.Size = UDim2.fromScale(1.16 + hit * 0.32, 0.62 + hit * 0.17)
+	local hit = math.sin(math.clamp((os.clock() - jab) / 0.24, 0, 1) * math.pi)
+	for _, one in punches do
+		one.hand.Rotation = hit * 24
+		one.scale.Scale = 1 + hit * (if one.big then -0.1 else 0.12)
 	end
 end)
 
@@ -130,12 +158,45 @@ function Hud.build(gui, open)
 			Hud.act.Swing()
 		end
 	end
-	local fist = Hud.glove({ Name = "Glove", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(190, 176), Parent = root }, strike)
+	-- The bar: your glove, then the best animal you own.
+	local bar = make("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(126, 60), BackgroundTransparency = 1, Parent = root }, { Kit.list(6, true, Enum.HorizontalAlignment.Center), make("UIScale", {}) })
+	local fist, hand = Hud.slot("Glove", 1, "TextButton", bar)
+	wearing(hand)
+	table.insert(punches, { hand = hand, scale = make("UIScale", { Parent = fist }) })
+	tapped(fist, function()
+		Hud.jab()
+		strike()
+	end)
+	local second, pet = Hud.slot("Best", 2, "Frame", bar)
+	local shownPet
+	State.onChange(function(data)
+		local best, most = nil, -1
+		for _, owned in data.animals do
+			local worth = Rules.income(data, owned)
+			if worth > most then
+				best, most = owned.a, worth
+			end
+		end
+		second.Visible = best ~= nil
+		if best ~= shownPet then
+			shownPet = best
+			for _, old in pet:GetChildren() do
+				if not old:IsA("UIScale") then
+					old:Destroy()
+				end
+			end
+			if best then
+				picture(pet, "pet_" .. best, function()
+					return ModelLibrary.build(best)
+				end)
+			end
+		end
+	end)
 	Hud.press(fist, K.ButtonR2, K.Z, strike)
-	Kit.hint(fist, "train", K.ButtonR2, { Position = UDim2.fromScale(0.06, 0.2), Size = 48 })
+	Kit.hint(fist, "train", K.ButtonR2, { Position = UDim2.fromOffset(4, 4), Size = 34 })
 
 	-- One short line above your glove, only when there is something to explain. The arrows on the ground do the rest.
-	local goal = Kit.text("", 21, { Name = "Goal", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -184), Size = UDim2.fromOffset(700, 30), Parent = root }, 3.5)
+	local goal = Kit.text("", 21, { Name = "Goal", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -76), Size = UDim2.fromOffset(700, 30), Parent = root }, 3.5)
 	local function nextGoal(data)
 		local power = player:GetAttribute("Power") or 0
 		local punches = data.stats.punches
@@ -202,8 +263,7 @@ function Hud.build(gui, open)
 		end
 		left.Position = if compact then UDim2.new(0, 14, 0, 114) else UDim2.new(0, 14, 0.44, 0)
 		stats.UIScale.Scale = if compact then 0.82 else 1
-		fist.Size = if compact then UDim2.fromOffset(148, 137) else UDim2.fromOffset(190, 176)
-		goal.Position = UDim2.new(0.5, 0, 1, if compact then -146 else -184)
+		bar.UIScale.Scale = if compact then 0.9 else 1
 		boosts.Position = if compact then UDim2.new(1, -100, 0, 158) else UDim2.new(1, -14, 1, -190)
 	end)
 
@@ -374,7 +434,7 @@ function Hud.build(gui, open)
 				local training = player:GetAttribute("Training") == true
 				local words, what = nextGoal(data)
 				goal.Text = words
-				goal.Visible, fist.Visible = not training and not root:FindFirstChild("Offer1") and not root:FindFirstChild("Offer2"), not player:GetAttribute("Raiding")
+				goal.Visible, bar.Visible = not training and not root:FindFirstChild("Offer1") and not root:FindFirstChild("Offer2"), not player:GetAttribute("Raiding")
 				left.Visible, right.Visible = not training, not training -- at the bag it is just you and your glove
 				Hud.goal = what
 				for key, chip in chips do

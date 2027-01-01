@@ -639,39 +639,39 @@ local function hub(map)
 	spawnAt.Parent = folder
 end
 
--- An upgrade: a gold-framed sign by the fence, and a round pad to stand on in front of it.
-local function upgrade(parent, at, name, color)
-	local face = part(parent, v(0.8, 9, 9), at * cf(0, 0.2, -7) * ang(0, 0, math.pi / 2), color, { Shape = Enum.PartType.Cylinder, Name = name, CanCollide = false })
-	part(parent, v(0.5, 9.8, 9.8), at * cf(0, 0.15, -7) * ang(0, 0, math.pi / 2), color:Lerp(rgb(80, 30, 10), 0.5), { Shape = Enum.PartType.Cylinder, CanCollide = false })
-	for i = -1, 1 do -- waffle lines
-		for _, turn in { 0, math.pi / 2 } do
-			part(parent, v(if i == 0 then 8.4 else 7, 0.12, 0.35), at * cf(0, 0.62 + turn * 0.01, -7) * ang(0, turn, 0) * cf(0, 0, i * 2.5), color:Lerp(rgb(80, 30, 10), 0.3), FLAT)
-		end
-	end
-	local tilt = at * cf(0, 4.6, 0) * ang(0.22, 0, 0)
-	for _, s in { -1, 1 } do
-		part(parent, v(0.8, 4, 0.8), at * cf(s * 3.4, 1.6, 0.6), rgb(90, 96, 116))
-	end
-	part(parent, v(13.4, 7.4, 0.7), tilt * cf(0, 0, 0.2), GOLD)
-	local board = part(parent, v(12.2, 6.2, 0.6), tilt * cf(0, 0, -0.1), BOARD)
+-- An upgrade: a round gold pad to stand on, with a black and gold price sign on a post behind it.
+local function upgrade(parent, at, name, what)
+	local upright = ang(0, 0, math.pi / 2)
+	local face = part(parent, v(0.5, 6.4, 6.4), at * cf(0, 0.42, -5.6) * upright, rgb(255, 176, 30), { Shape = Enum.PartType.Cylinder, Name = name, CanCollide = false })
+	part(parent, v(0.5, 7.4, 7.4), at * cf(0, 0.25, -5.6) * upright, rgb(52, 32, 104), { Shape = Enum.PartType.Cylinder, CanCollide = false })
+	local lean = at * cf(0, 4.5, 0) * ang(0.14, 0, 0)
+	part(parent, v(2.6, 0.4, 2), at * cf(0, 0.2, 0.5), rgb(30, 30, 42))
+	part(parent, v(0.7, 2.6, 0.7), at * cf(0, 1.3, 0.5), rgb(160, 170, 190))
+	part(parent, v(9.6, 5.4, 0.6), lean * cf(0, 0, 0.16), GOLD)
+	local board = part(parent, v(8.7, 4.5, 0.5), lean * cf(0, 0, -0.06), rgb(8, 9, 20))
 	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Gui"
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 34
+	gui.PixelsPerStud = 46
 	gui.LightInfluence = 0
 	gui.Parent = board
-	text(gui, "", UDim2.fromScale(0.94, 0.28), SNOW, { Name = "Title", Position = UDim2.fromScale(0.03, 0.04) })
-	text(gui, "", UDim2.fromScale(0.94, 0.24), rgb(150, 255, 110), { Name = "Level", Position = UDim2.fromScale(0.03, 0.33) })
-	text(gui, "", UDim2.fromScale(0.94, 0.38), rgb(255, 224, 70), { Name = "Cost", Position = UDim2.fromScale(0.03, 0.58) })
+	local slant = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
+	text(gui, "", UDim2.fromScale(0.92, 0.3), rgb(96, 240, 70), { Name = "Level", Position = UDim2.fromScale(0.04, 0.12), FontFace = slant })
+	text(gui, "", UDim2.fromScale(0.92, 0.46), SNOW, { Name = "Cost", Position = UDim2.fromScale(0.04, 0.45), FontFace = slant })
+	-- A red mark over the sign when you can pay. Each player's own game turns it on.
+	local _, alert = billboard(parent, lean * cf(0, 4.4, 0), "!", rgb(255, 40, 44), 3, 3.4)
+	alert.Name, alert.Enabled, alert.Parent.Name = "Alert", false, name .. "Alert"
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Upgrade"
-	prompt.ObjectText = ""
+	prompt.ObjectText = what
+	prompt.Style = Enum.ProximityPromptStyle.Custom -- drawn by Prompts
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
 	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = face
+	board.Name = name .. "Sign"
 	return { face = face, prompt = prompt, gui = gui }
 end
 
@@ -851,8 +851,8 @@ local function plot(map, index)
 	local train = (at * cf(33, 0, front - 16)).Position
 	ring(folder, train, 7.5, rgb(255, 255, 255))
 	local slots, level
-	slots = upgrade(folder, at * cf(-27, 0, front - 4), "PenPad", rgb(255, 170, 40))
-	level = upgrade(folder, at * cf(17.5, 0, front - 4), "BagPad", rgb(255, 170, 40))
+	slots = upgrade(folder, at * cf(-27, 0, front - 4), "PenPad", "Bigger Pen")
+	level = upgrade(folder, at * cf(17.5, 0, front - 4), "BagPad", "Better Bag")
 	return { index = index, map = map, cf = at, folder = folder, owner = owner, income = income, slots = slots, level = level, train = train, spawn = at * cf(0, 4, front - 26) }
 end
 

@@ -444,10 +444,12 @@ local function pens()
 end
 
 -- Everyone wears the gloves they have equipped.
+local spinning = {} -- [glove] = the function that moves its circling parts
 local function dress(who)
 	local worn = {}
 	local function put()
 		for _, glove in worn do
+			spinning[glove] = nil
 			glove:Destroy()
 		end
 		worn = {}
@@ -455,16 +457,12 @@ local function dress(who)
 		if not character then
 			return
 		end
-		for _, hand in { "RightHand", "LeftHand", "Right Arm", "Left Arm" } do
-			local limb = character:FindFirstChild(hand)
+		for name, side in { RightHand = 1, LeftHand = -1, ["Right Arm"] = 1, ["Left Arm"] = -1 } do
+			local limb = character:FindFirstChild(name)
 			if limb then
-				local glove = Gloves.build(who:GetAttribute("Glove") or 1, 0.78, true)
-				local drop = if string.find(hand, "Arm") then -1.1 else -0.35
-				glove:PivotTo(limb.CFrame * cf(0, drop, 0) * ang(-math.pi / 2, 0, 0) * (if string.sub(hand, 1, 1) == "L" then ang(0, 0, math.pi) else CFrame.identity))
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0, weld.Part1, weld.Parent = limb, glove.PrimaryPart, glove
-				glove.Name = "WornGlove"
+				local glove, spin = Gloves.wear(limb, who:GetAttribute("Glove") or 1, side)
 				glove.Parent = character
+				spinning[glove] = spin
 				table.insert(worn, glove)
 			end
 		end
@@ -474,9 +472,40 @@ local function dress(who)
 		character:WaitForChild("Humanoid", 10)
 		task.wait(0.3)
 		put()
+		-- The avatar is resized once its looks arrive, so fit the gloves again.
+		local limb = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
+		local size = limb and limb.Size
+		for _ = 1, 12 do
+			task.wait(0.5)
+			if not limb or not limb.Parent then
+				return
+			end
+			if (limb.Size - size).Magnitude > 0.02 then
+				size = limb.Size
+				put()
+			end
+		end
 	end)
 	put()
 end
+Players.PlayerRemoving:Connect(function(who)
+	for glove in spinning do
+		if not glove.Parent or glove.Parent == who.Character then
+			spinning[glove] = nil
+		end
+	end
+end)
+RunService.RenderStepped:Connect(function()
+	local eye, now = workspace.CurrentCamera.CFrame.Position, os.clock()
+	for glove, spin in spinning do
+		local fist = glove.PrimaryPart
+		if not fist or not glove.Parent then
+			spinning[glove] = nil
+		elseif (fist.Position - eye).Magnitude < 70 then
+			spin(now)
+		end
+	end
+end)
 
 -- Drops the animals caught since `since` into the player's own pen. Returns where the first one lands.
 function World.arrive(since: number)

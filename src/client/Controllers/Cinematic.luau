@@ -186,89 +186,213 @@ local REEL = { [2] = rgb(120, 255, 80), [3] = rgb(90, 190, 255), [4] = rgb(255, 
 
 -- The slot reels. Returns a step function driven by the flight.
 local function reels(result)
-	local holder = make("Frame", { Name = "Reels", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.57), Size = UDim2.fromOffset(#result.reels * 134, 300), BackgroundTransparency = 1, ZIndex = 33, Parent = stage }, { Kit.list(18, true, Enum.HorizontalAlignment.Center), make("UIScale", { Scale = Kit.k }) })
-	local title = make("Frame", { Name = "Luck", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.19), Size = UDim2.fromOffset(900, 90), BackgroundTransparency = 1, ZIndex = 34, Parent = stage })
-	local label = Kit.text(`Luck x{Format.commas(math.max(1, result.base))}`, 66 * Kit.k, { Size = UDim2.fromScale(1, 1), TextColor3 = rgb(130, 255, 80), ZIndex = 35, Parent = title }, 7)
+	local Art = require(Shared.Art)
+	local K = Kit.k
+	local count = #result.reels
+	local WIDE, TALL, GAP, ROW = 126, 315, 22, 84
+	-- The world goes a shade darker so the machine stands out.
+	local shade = make("Frame", { Name = "Shade", Size = UDim2.new(1, 4000, 1, 4000), Position = UDim2.fromOffset(-2000, -2000), BackgroundColor3 = rgb(10, 4, 30), BackgroundTransparency = 1, ZIndex = 31, Parent = stage })
+	Kit.tween(shade, 0.3, { BackgroundTransparency = 0.62 })
+	local holder = make("Frame", { Name = "Reels", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1.5), Size = UDim2.fromOffset(count * (WIDE + GAP), TALL), BackgroundTransparency = 1, ZIndex = 33, Parent = stage }, { make("UIScale", { Scale = K }) })
+	Kit.tween(holder, 0.35, { Position = UDim2.fromScale(0.5, 0.62) }, Enum.EasingStyle.Back)
+	-- Title: clovers with turning beams on both sides of the luck.
+	local title = make("Frame", { Name = "Luck", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.15), Size = UDim2.fromOffset(860 * K, 110 * K), BackgroundTransparency = 1, ZIndex = 34, Parent = stage })
+	local label = Kit.text(`Luck x{Format.commas(math.max(1, result.base))}`, 80 * K, { Name = "Value", Size = UDim2.fromScale(1, 1), TextColor3 = rgb(138, 232, 92), ZIndex = 36, Parent = title }, 9 * K)
 	local titleScale = make("UIScale", { Parent = title })
-	for i, x in { 0.08, 0.92 } do
-		Kit.icon("luck", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.5), Size = UDim2.fromOffset(100, 100), Rotation = if i == 1 then -14 else 14, ZIndex = 35, Parent = title })
+	local clovers = {}
+	for i = 1, 2 do
+		local spot = make("Frame", { Name = "Clover" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.fromOffset(112 * K, 112 * K), BackgroundTransparency = 1, ZIndex = 34, Parent = title })
+		local beams = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(2.7, 2.7), Image = Art.beams or "", ImageColor3 = rgb(190, 255, 150), ImageTransparency = 0.35, ZIndex = 34, Parent = spot })
+		local leaf = Kit.icon("luck", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), ZIndex = 36, Parent = spot })
+		local stars = {}
+		for s = 1, 3 do
+			stars[s] = make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(26 * K, 26 * K), Image = Art.star4 or "", ImageColor3 = rgb(236, 255, 190), ZIndex = 37, Parent = spot })
+		end
+		clovers[i] = { spot = spot, beams = beams, leaf = leaf, stars = stars, side = if i == 1 then -1 else 1 }
+	end
+	local function spread() -- the clovers sit right beside the words, however long they get
+		local half = (#label.Text * 0.3 * 80 + 84) * K
+		for _, c in clovers do
+			c.spot.Position = UDim2.new(0.5, c.side * half, 0.5, 0)
+		end
+	end
+	spread()
+	local function glossy(cell, value)
+		cell.TextColor3 = REEL[value]
+		local mine = cell:FindFirstChild("Rainbow")
+		if value >= 6 and not mine then
+			local paint = Kit.rainbow(20)
+			paint.Name, paint.Parent = "Rainbow", cell
+			if cell:FindFirstChild("Light") then
+				cell.Light.Enabled = false
+			end
+			cell.TextColor3 = C.White
+		elseif value >= 6 then
+			cell.TextColor3 = C.White
+		elseif mine then
+			mine:Destroy()
+			if cell:FindFirstChild("Light") then
+				cell.Light.Enabled = true
+			end
+		end
 	end
 	local columns = {}
 	for i, value in result.reels do
 		local bonus = i > 3
-		local frame = make("Frame", { LayoutOrder = i, Size = UDim2.fromOffset(112, 280), BackgroundColor3 = rgb(16, 16, 24), BackgroundTransparency = 0.12, ClipsDescendants = false, ZIndex = 33, Parent = holder }, { Kit.corner(20), Kit.stroke(7, if bonus then C.Cyan else C.Orange) })
-		make("Frame", { Size = UDim2.new(1, -14, 1, -14), Position = UDim2.fromOffset(7, 7), BackgroundTransparency = 1, ZIndex = 33, Parent = frame }, { Kit.corner(15), Kit.stroke(2.5, if bonus then rgb(200, 255, 250) else rgb(255, 232, 160)) })
-		local window = make("Frame", { Size = UDim2.new(1, 0, 1, -20), Position = UDim2.fromOffset(0, 10), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 34, Parent = frame })
-		local cells = {}
-		for k = 1, 4 do
-			cells[k] = Kit.text("", 38, { Size = UDim2.new(1, 0, 0, 86), ZIndex = 34, Parent = window }, 4)
+		local metal = if bonus then rgb(67, 217, 200) else rgb(255, 166, 60)
+		local x = (i - 0.5) * (WIDE + GAP)
+		local frame = make("Frame", { Name = "Reel" .. i, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, x, 0.5, 0), Size = UDim2.fromOffset(WIDE, TALL), BackgroundTransparency = 1, ZIndex = 32, Parent = holder })
+		-- A soft glow behind, the barrel, the numbers, then the metal frame and its glass on top.
+		for g = 1, 3 do
+			make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, g * 14 - 12, 1, g * 14 - 12), BackgroundColor3 = metal, BackgroundTransparency = 0.8, ZIndex = 32, Parent = frame }, { Kit.corner(28 + g * 5) })
 		end
-		Kit.text("<", 34, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 14, 0.5, 0), Size = UDim2.fromOffset(28, 40), TextColor3 = C.Red, ZIndex = 35, Parent = frame }, 4)
-		columns[i] = { frame = frame, cells = cells, value = value, stopAt = 0.75 + i * 0.3, done = false, scale = make("UIScale", { Parent = frame }) }
+		if Art.barrel then
+			make("ImageLabel", { Name = "Barrel", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art.barrel, ImageColor3 = metal:Lerp(C.White, 0.45), ZIndex = 33, Parent = frame })
+		else
+			make("Frame", { Name = "Barrel", Size = UDim2.new(1, -20, 1, -20), Position = UDim2.fromOffset(10, 10), BackgroundColor3 = rgb(16, 16, 24), ZIndex = 33, Parent = frame }, { Kit.corner(20) })
+		end
+		local window = make("Frame", { Name = "Window", Size = UDim2.new(1, -28, 1, -32), Position = UDim2.fromOffset(14, 16), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 34, Parent = frame })
+		local cells, bursts = {}, {}
+		for k = 1, 5 do
+			cells[k] = Kit.text("", 42, { Name = "Cell" .. k, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.new(1, 0, 0, 50), ZIndex = 35, Parent = window }, 4.5)
+			bursts[k] = make("ImageLabel", { Name = "Burst", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(92, 92), BackgroundTransparency = 1, Image = Art.star4 or "", Visible = false, ZIndex = 34, Parent = window }, { Kit.rainbow(60) })
+		end
+		if Art.reel1 then
+			make("ImageLabel", { Name = "Metal", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = if bonus then Art.reel2 else Art.reel1, ZIndex = 36, Parent = frame })
+		else
+			make("Frame", { Name = "Metal", Size = UDim2.new(1, -14, 1, -14), Position = UDim2.fromOffset(7, 7), BackgroundTransparency = 1, ZIndex = 36, Parent = frame }, { Kit.corner(22), Kit.stroke(8, metal) })
+		end
+		local gleam = make("Frame", { Name = "Gleam", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, -0.2), Size = UDim2.new(1, 0, 0, 26), BackgroundColor3 = C.White, BackgroundTransparency = 0.55, Visible = false, ZIndex = 36, Parent = window }, { make("UIGradient", { Rotation = 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
+		local arrow = make("ImageLabel", { Name = "Arrow", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, -20, 0.5, 0), Size = UDim2.fromOffset(44, 33), Image = Art.arrow or "", ZIndex = 38, Parent = frame })
+		columns[i] = { frame = frame, cells = cells, bursts = bursts, value = value, stopAt = 0.85 + i * 0.3, done = false, arrow = arrow, gleam = gleam, scale = make("UIScale", { Parent = frame }), click = -1 }
 	end
-	local product = math.max(1, result.base)
-	local options = Config.Reels
-	local ticks = 0
+	local base = math.max(1, result.base)
+	local product, options, ticks = base, Config.Reels, 0
+	local last = columns[count].stopAt
+	local total, totalScale = nil, nil
+	local merged = false
 	return {
-		length = 0.75 + #result.reels * 0.3 + 0.55,
+		length = last + 1.25,
 		step = function(t)
-			-- The reels tick, climbing the scale as they slow down.
-			if t * 11 > ticks and t < columns[#columns].stopAt then
+			local now = os.clock()
+			if t * 11 > ticks and t < last then
 				ticks = math.floor(t * 11) + 1
-				Sound.play("tick", 2 ^ (({ 0, 3, 5, 7, 10, 12, 15, 17 })[math.min(8, math.floor(t / columns[#columns].stopAt * 8) + 1)] / 12), 0.42)
+				Sound.play("tick", 2 ^ (({ 0, 3, 5, 7, 10, 12, 15, 17 })[math.min(8, math.floor(t / last * 8) + 1)] / 12), 0.42)
+			end
+			for _, c in clovers do
+				c.beams.Rotation = now * 26 * c.side
+				c.leaf.Rotation = c.side * 12 + math.sin(now * 3 + c.side) * 9
+				for s, star in c.stars do
+					local life = (now * 0.9 + s * 0.37 + (if c.side > 0 then 0.2 else 0)) % 1
+					local a = s * 2.1 + math.floor(now * 0.9 + s * 0.37) * 1.9
+					star.Position = UDim2.fromScale(0.5 + math.cos(a) * 0.62, 0.5 + math.sin(a) * 0.55)
+					star.Size = UDim2.fromOffset(34 * K * math.sin(life * math.pi), 34 * K * math.sin(life * math.pi))
+				end
 			end
 			for i, column in columns do
 				local left = math.max(0, column.stopAt - t)
 				local roll = left * (9 + i) -- slows into place
 				if left > 0.18 then
-					roll += (t * 3)
+					roll += t * 3
 				else
 					roll = left / 0.18 * 0.5
 				end
 				for k, cell in column.cells do
-					local row = k - 2 + roll % 1
-					cell.Position = UDim2.new(0, 0, 0.5, -43 + row * 84)
-					local pick = if left <= 0.18 and k == 2 then column.value else options[(math.floor(roll) * 7 + k * 5 + i * 3) % #options + 1].value
-					cell.Text, cell.TextColor3 = `x{pick}`, REEL[pick]
-					cell.TextTransparency = if math.abs(row) > 0.6 then 0.55 else 0
+					local row = k - 3 + roll % 1
+					cell.Position = UDim2.new(0.5, 0, 0.5, row * ROW)
+					local pick = if left <= 0.18 and k == 3 then column.value else options[(math.floor(roll) * 7 + k * 5 + i * 3) % #options + 1].value
+					cell.Text = `x{pick}`
+					glossy(cell, pick)
+					local burst = column.bursts[k]
+					burst.Visible, burst.Position = pick == 20, cell.Position
+					local far = math.abs(row)
+					cell.TextTransparency = if far < 0.45 then 0 else math.clamp(0.25 + far * 0.25, 0, 0.8)
+					burst.ImageTransparency = 0.15 + cell.TextTransparency * 0.6
 				end
+				-- The arrow ticks against every number that passes.
+				if math.floor(roll) ~= column.click and left > 0 then
+					column.click = math.floor(roll)
+					column.arrow.Rotation = -22
+				end
+				column.arrow.Rotation *= 0.8
 				if left <= 0 and not column.done then
 					column.done = true
 					product *= column.value
-					column.scale.Scale = 1.18
-					Kit.tween(column.scale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
-					-- The number leaps out of the reel into the total.
-					local fly, pop = words(`x{column.value}`, 74, 0.5, REEL[column.value], { Position = UDim2.new(0.5, (i - (#columns + 1) / 2) * 130 * Kit.k, 0.57, 0), ZIndex = 38 })
-					pop(1.7, 0.16)
-					Kit.tween(fly, 0.3, { Position = UDim2.fromScale(0.5, 0.21) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
-					local shownProduct = product
-					task.delay(0.3, function()
+					column.scale.Scale, column.frame.Rotation = 1.16, if i % 2 == 0 then 5 else -5
+					Kit.tween(column.scale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+					Kit.tween(column.frame, 0.3, { Rotation = 0 }, Enum.EasingStyle.Back)
+					column.gleam.Visible, column.gleam.Position = true, UDim2.fromScale(0.5, -0.1)
+					Kit.tween(column.gleam, 0.45, { Position = UDim2.fromScale(0.5, 1.1) })
+					-- The number leaps out of the reel, then drops into the running total.
+					local from = (i - (count + 1) / 2) * (WIDE + GAP) * K
+					local fly = Kit.text(`x{column.value}`, 124 * K, { Name = "Fly", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, from, 0.62, 0), Size = UDim2.fromOffset(300 * K, 130 * K), ZIndex = 40, Parent = stage }, 13 * K)
+					glossy(fly, column.value)
+					local grow = make("UIScale", { Scale = 0.35, Parent = fly })
+					Kit.tween(grow, 0.14, { Scale = 1 }, Enum.EasingStyle.Back)
+					task.delay(0.16, function()
+						Kit.tween(fly, 0.2, { Position = UDim2.fromScale(0.5, 0.33) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+						Kit.tween(grow, 0.2, { Scale = 0.6 })
+					end)
+					local so = math.floor(product / base + 0.5)
+					task.delay(0.36, function()
 						fly:Destroy()
-						if label.Parent then
-							label.Text = `Luck x{Format.commas(shownProduct)}`
-							titleScale.Scale = 1.25
-							Kit.tween(titleScale, 0.25, { Scale = 1 }, Enum.EasingStyle.Back)
-							if shownProduct >= 200 then
-								label.TextColor3 = C.White
-								if not label:FindFirstChildOfClass("UIGradient") then
-									Kit.rainbow().Parent = label
-								end
-							end
+						if not title.Parent or merged then
+							return
 						end
+						if not total then
+							total = Kit.text("", 74 * K, { Name = "Total", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.33), Size = UDim2.fromOffset(700 * K, 80 * K), ZIndex = 39, Parent = stage }, 9 * K)
+							totalScale = make("UIScale", { Parent = total })
+						end
+						total.Text = `x{Format.commas(so)}`
+						glossy(total, if so >= 60 then 20 elseif so >= 20 then 5 elseif so >= 6 then 4 else 3)
+						totalScale.Scale = 1.35
+						Kit.tween(totalScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
 					end)
 					Sound.play("lock", 2 ^ (({ 0, 3, 5, 7, 10, 12, 15 })[i] / 12), 0.6)
 				end
 			end
-			local shine = label:FindFirstChildOfClass("UIGradient")
+			-- At the end the total slams into the title and the whole line turns rainbow.
+			if not merged and t > last + 0.62 then
+				merged = true
+				if total then
+					local gone = total
+					Kit.tween(gone, 0.14, { Position = UDim2.fromScale(0.5, 0.16) }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+					task.delay(0.15, function()
+						gone:Destroy()
+					end)
+				end
+				task.delay(0.14, function()
+					if not title.Parent then
+						return
+					end
+					label.Text = `Luck x{Format.commas(product)}`
+					glossy(label, if product >= 200 then 20 elseif product >= 40 then 5 else 2)
+					spread()
+					for c = 1, 2 do
+						clovers[c].beams.ImageColor3, clovers[c].beams.ImageTransparency = rgb(140, 230, 255), 0.1
+					end
+					titleScale.Scale = 1.4
+					Kit.tween(titleScale, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+					Sound.chime(6, 1)
+					Fx.shake(0.5, 0.2)
+				end)
+			end
+			local shine = merged and label:FindFirstChild("Rainbow")
 			if shine then
-				shine.Offset = Vector2.new(math.sin(os.clock() * 2.4) * 0.35, 0)
+				shine.Offset = Vector2.new(math.sin(now * 2.4) * 0.35, 0)
 			end
 		end,
 		fold = function()
-			Kit.tween(holder, 0.22, { Position = UDim2.fromScale(0.5, 1.4) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			merged = true
+			Kit.tween(shade, 0.25, { BackgroundTransparency = 1 })
+			Kit.tween(holder, 0.22, { Position = UDim2.fromScale(0.5, 1.5) }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+			if total then
+				total:Destroy()
+			end
 			task.delay(0.8, function()
 				holder:Destroy()
 				title:Destroy()
+				shade:Destroy()
 			end)
 		end,
 	}
@@ -384,7 +508,11 @@ function Cinematic.play(result, target, quick: boolean?)
 		end
 		if now > swirl then
 			swirl = now + 0.3
-			Fx.swirl(at, C.White, 4.4, 1)
+			local worn = State.data.glove
+			Fx.swirl(at, if worn >= 5 then Config.Gloves[worn].trim else C.White, 4.4, 1)
+			if worn >= 5 then -- better gloves throw sparks in their own colour
+				Fx.burst(at, { Config.Gloves[worn].trim, C.White }, worn - 2, 12, 1)
+			end
 			Sound.play("swing", 1.4, 0.16)
 		end
 	end)

@@ -16,6 +16,7 @@ local Panels = require(UI.Panels)
 local Cinematic = require(Controllers.Cinematic)
 local Fx = require(Controllers.Fx)
 local Guide = require(Controllers.Guide)
+local Prompts = require(Controllers.Prompts)
 local Input = require(Controllers.Input)
 local Lane = require(Controllers.Lane)
 local Music = require(Controllers.Music)
@@ -100,7 +101,7 @@ local function curtain()
 		end
 	end)
 	for _, d in workspace:GetDescendants() do
-		if d:IsA("BillboardGui") and d.Name ~= "Number" then
+		if d:IsA("BillboardGui") and d.Name ~= "Number" and d.Name ~= "Alert" then
 			d.Enabled = on
 		end
 	end
@@ -277,3 +278,4 @@ Train.start()
 Raid.start()
 Night.start()
 Guide.start()
+Prompts.start()

@@ -26,10 +26,7 @@ local arm, punchAt = 0, -10
 function Train.build(gui)
 	ui = make("Frame", { Name = "Train", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
 	-- No buttons: walk in to start, walk out to stop. Just a slim bar towards the next zone, over your glove.
-	local base = make("Frame", { Name = "Progress", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -186), Size = UDim2.fromOffset(340, 46), BackgroundTransparency = 1, Parent = ui })
-	Kit.onLayout(function(compact)
-		base.Position = UDim2.new(0.5, 0, 1, if compact then -148 else -186)
-	end)
+	local base = make("Frame", { Name = "Progress", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -76), Size = UDim2.fromOffset(340, 46), BackgroundTransparency = 1, Parent = ui })
 	nextLabel = Kit.text("", 18, { Italic = true, Size = UDim2.new(1, 0, 0, 22), Parent = base }, 3)
 	local bar
 	bar, fill = Kit.bar(UDim2.new(1, 0, 0, 20), C.Red)
@@ -91,6 +88,11 @@ function Train.start()
 				Fx.number(at + Vector3.new(0, 4, 0), `+{Format.number(amount)}`, rgb(255, 176, 30), math.min(44, 28 + hits * 4))
 				local look = Config.Bags[Rules.bagTier(State.data.bag)]
 				Fx.burst(at, { C.White, look.glow }, 3 + hits, 13 + Rules.bagTier(State.data.bag) * 2, 0.55)
+				local worn = Config.Gloves[State.data.glove]
+				if State.data.glove >= 5 then
+					Fx.burst(at, { worn.trim }, math.floor(State.data.glove / 2), 20, 0.7)
+					Fx.ring(CFrame.new(at), worn.trim, 3 + State.data.glove * 0.4, 0.28, CFrame.Angles(math.pi / 2, 0, 0), 0.5)
+				end
 				Fx.shake(0.1 + hits * 0.04, 0.12)
 			end
 			Sound.punch(math.min(0.5, 0.15 + hits * 0.08))
@@ -98,6 +100,11 @@ function Train.start()
 	end)
 	UserInputService.InputBegan:Connect(function(input, taken)
 		if Train.active and not taken and input.UserInputType == Enum.UserInputType.MouseButton1 then
+			Train.swing()
+		end
+	end)
+	UserInputService.TouchTapInWorld:Connect(function(_, taken) -- on a phone, tap anywhere
+		if Train.active and not taken then
 			Train.swing()
 		end
 	end)

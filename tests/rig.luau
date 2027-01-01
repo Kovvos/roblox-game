@@ -78,7 +78,7 @@ function Signal:Fire(...)
 end
 
 local EVENTS = {}
-for _, name in { "Triggered", "PromptButtonHoldBegan", "InputBegan", "InputEnded", "Activated", "Changed", "Touched", "PlayerAdded", "PlayerRemoving", "CharacterAdded", "Died", "OnServerEvent", "OnClientEvent", "Heartbeat", "RenderStepped", "PreSimulation", "TouchTapInWorld", "PromptShown", "PromptTriggered", "JumpRequest", "ChildAdded", "Destroying", "MouseButton1Down", "LastInputTypeChanged", "GamepadDisconnected", "InputChanged", "ChildRemoved", "PromptGamePassPurchaseFinished" } do
+for _, name in { "Triggered", "PromptButtonHoldBegan", "InputBegan", "InputEnded", "Activated", "Changed", "Touched", "PlayerAdded", "PlayerRemoving", "CharacterAdded", "Died", "OnServerEvent", "OnClientEvent", "Heartbeat", "RenderStepped", "PreSimulation", "TouchTapInWorld", "PromptShown", "PromptHidden", "PromptTriggered", "JumpRequest", "ChildAdded", "Destroying", "MouseButton1Down", "LastInputTypeChanged", "GamepadDisconnected", "InputChanged", "ChildRemoved", "PromptGamePassPurchaseFinished" } do
 	EVENTS[name] = true
 end
 local COMPUTED = { SelectedObject = true, SelectionImageObject = true, TouchControlsEnabled = true, AutoSelectGuiEnabled = true, GamepadEnabled = true, EvaluateStateMachine = true, LocalTransparencyModifier = true, FontFace = true, WorldPosition = true, OnIncomingMessage = true, ProcessReceipt = true, IsPlaying = true, PivotOffset = true, HipHeight = true, RigType = true, Health = true, Font = true, AbsoluteSize = true, AbsolutePosition = true, ViewportSize = true, Character = true, LocalPlayer = true, UserId = true, DisplayName = true, TouchEnabled = true, MouseEnabled = true, CharacterAutoLoads = true, WorldPosition = true, UserInputState = true, AssemblyLinearVelocity = true, AssemblyAngularVelocity = true, Transform = true, CurrentCamera = true, CanvasPosition = true, Adornee = true, TextFits = true }
@@ -399,6 +399,10 @@ rig.owned, rig.prompted, rig.assets = {}, {}, {}
 function M:UserOwnsGamePassAsync(_, id)
 	return rig.owned[id] == true
 end
+function M:InputHoldBegin() -- a prompt with no hold time goes off at once
+	self.Triggered:Fire(rig.game:GetService("Players").LocalPlayer)
+end
+function M:InputHoldEnd() end
 function M:PromptGamePassPurchase(_, id)
 	table.insert(rig.prompted, id)
 end
@@ -772,7 +776,7 @@ function M:LoadCharacterAsync()
 	local root = Object.new("Part", c)
 	root.Name, root.Size, root.CFrame = "HumanoidRootPart", V3.new(2, 2, 1), CF.new(0, 4, 156)
 	local hand = Object.new("Part", c)
-	hand.Name, hand.CFrame = "RightHand", CF.new(1.5, 3, 156)
+	hand.Name, hand.Size, hand.CFrame = "RightHand", V3.new(1, 0.3, 1), CF.new(1.5, 3, 156)
 	local humanoid = Object.new("Humanoid")
 	humanoid.MoveDirection = roblox.Vector3.zero
 	humanoid.Health = 100
