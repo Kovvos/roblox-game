@@ -24,7 +24,13 @@ function State.start()
 			task.spawn(listener, snapshot.data)
 		end
 	end)
-	Net.fire("Ready")
+	-- Keep asking until the save arrives. Loading it can take the server a while.
+	task.spawn(function()
+		while not State.data do
+			Net.fire("Ready")
+			task.wait(1.5)
+		end
+	end)
 end
 
 return State

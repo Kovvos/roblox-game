@@ -69,6 +69,8 @@ function DataService.load(player: Player): Session?
 	end
 	repair(profile.Data)
 	local session = Sessions.create(player, profile)
+	session.ready = NetServer.isReady(player)
+	session.dirty = true
 	profile.OnSessionEnd:Connect(function()
 		if Sessions.get(player) == session then
 			player:Kick("Your save was opened on another server. Please rejoin.")

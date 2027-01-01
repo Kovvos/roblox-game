@@ -28,6 +28,16 @@ function Music.start()
 		local sound = Instance.new("Sound")
 		sound.Name, sound.SoundId, sound.Looped, sound.Volume, sound.Parent = "Music_" .. name, `rbxassetid://{AudioIds[track.file] or track.spare}`, true, 0, SoundService
 		sounds[name] = sound
+		if AudioIds[track.file] then
+			task.delay(10, function() -- Roblox won't play ours, so use the spare
+				if not sound.IsLoaded then
+					sound.SoundId = `rbxassetid://{track.spare}`
+					if pick() == name then
+						sound:Play()
+					end
+				end
+			end)
+		end
 	end
 	task.spawn(function()
 		local current, ducked = "", false

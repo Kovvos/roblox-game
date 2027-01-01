@@ -28,6 +28,38 @@ local Train = require(Controllers.Train)
 local World = require(Controllers.World)
 
 local player = Players.LocalPlayer
+-- If Roblox won't show our pictures, forget them all, so every icon uses its built-in stand-in instead of a blank.
+do
+	local Art = require(Shared.Art)
+	local sample, good, bad, done = {}, 0, 0, false
+	for _, name in { "shop", "cash", "glove1" } do
+		if Art[name] then
+			table.insert(sample, Art[name])
+		end
+	end
+	if #sample > 0 then
+		task.spawn(function()
+			pcall(function()
+				game:GetService("ContentProvider"):PreloadAsync(sample, function(_, status)
+					if status == Enum.AssetFetchStatus.Success then
+						good += 1
+					elseif status == Enum.AssetFetchStatus.Failure then
+						bad += 1
+					end
+				end)
+			end)
+			done = true
+		end)
+		local began = os.clock()
+		while not done and good == 0 and os.clock() - began < 4 do
+			task.wait()
+		end
+		if bad > 0 and good == 0 then
+			warn("[Art] Roblox refused our pictures, so the built-in icons are in use")
+			table.clear(Art)
+		end
+	end
+end
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 local gui = Kit.make("ScreenGui", { Name = "Game", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, ClipToDeviceSafeArea = false, Parent = player:WaitForChild("PlayerGui") })
 -- One canvas, scaled to fit any screen from a small phone to a 4K TV.

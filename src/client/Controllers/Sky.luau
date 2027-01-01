@@ -9,11 +9,11 @@ local Sky = {}
 local rgb = Color3.fromRGB
 
 local MOODS = {
-	day = { sky = "day", clock = 14, ambient = rgb(168, 166, 178), outdoor = rgb(178, 178, 190), bright = 1.9, air = rgb(96, 160, 255), density = 0.1, tint = rgb(255, 255, 255), aurora = 0 },
-	night = { sky = "night", clock = 14, ambient = rgb(150, 144, 196), outdoor = rgb(156, 150, 206), bright = 1.4, air = rgb(90, 50, 190), density = 0.12, tint = rgb(236, 238, 255), aurora = 0.75 },
-	frost = { sky = "day", clock = 14, ambient = rgb(160, 168, 200), outdoor = rgb(168, 180, 212), bright = 1.8, air = rgb(150, 200, 255), density = 0.16, tint = rgb(236, 246, 255), aurora = 0.5 },
-	ember = { sky = "night", clock = 14, ambient = rgb(186, 128, 116), outdoor = rgb(190, 126, 112), bright = 1.6, air = rgb(130, 30, 20), density = 0.2, tint = rgb(255, 232, 220), aurora = 0 },
-	galaxy = { sky = "night", clock = 14, ambient = rgb(168, 140, 214), outdoor = rgb(176, 142, 224), bright = 1.8, air = rgb(104, 34, 196), density = 0.16, tint = rgb(246, 232, 255), aurora = 1 },
+	day = { sky = "day", clock = 14, ambient = rgb(168, 166, 178), outdoor = rgb(178, 178, 190), bright = 1, air = rgb(96, 160, 255), density = 0.1, tint = rgb(255, 255, 255), aurora = 0 },
+	night = { sky = "night", clock = 14, ambient = rgb(150, 144, 196), outdoor = rgb(156, 150, 206), bright = 0.8, air = rgb(90, 50, 190), density = 0.12, tint = rgb(236, 238, 255), aurora = 0.75 },
+	frost = { sky = "day", clock = 14, ambient = rgb(160, 168, 200), outdoor = rgb(168, 180, 212), bright = 0.9, air = rgb(150, 200, 255), density = 0.16, tint = rgb(236, 246, 255), aurora = 0.5 },
+	ember = { sky = "night", clock = 14, ambient = rgb(186, 128, 116), outdoor = rgb(190, 126, 112), bright = 0.9, air = rgb(130, 30, 20), density = 0.2, tint = rgb(255, 232, 220), aurora = 0 },
+	galaxy = { sky = "night", clock = 14, ambient = rgb(168, 140, 214), outdoor = rgb(176, 142, 224), bright = 0.9, air = rgb(104, 34, 196), density = 0.16, tint = rgb(246, 232, 255), aurora = 1 },
 }
 local forced, ribbons, snow = nil, {}, nil
 

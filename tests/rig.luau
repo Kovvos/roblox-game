@@ -487,6 +487,13 @@ end
 local game = Object.new("DataModel")
 rig.game = game
 local services = {}
+function M:PreloadAsync(list, fn) -- rig.refuse makes Roblox turn every picture down
+	for _, item in list do
+		if fn then
+			fn(item, if rig.refuse then roblox.Enum.AssetFetchStatus.Failure else roblox.Enum.AssetFetchStatus.Success)
+		end
+	end
+end
 function M:GetService(name)
 	if not services[name] then
 		local s = Object.new(name, game)
@@ -622,7 +629,7 @@ local fakeStore = {
 		local store = {}
 		store.Mock = store
 		function store:StartSessionAsync(key)
-			task.wait(0.2)
+			task.wait(rig.loadDelay or 0.2)
 			local data = copy(rig.saves[key]) or copy(template)
 			for k, v in copy(template) do
 				if data[k] == nil then

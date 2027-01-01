@@ -5,6 +5,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Rules = require(Shared.Rules)
+local Gloves = require(Shared.Gloves)
 local Art = require(Shared.Art)
 local State = require(script.Parent.Parent.Controllers.State)
 local Sound = require(script.Parent.Parent.Controllers.Sound)
@@ -73,7 +74,7 @@ function Hud.glove(props, strike)
 		if art then
 			make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = art, ScaleType = Enum.ScaleType.Fit, ZIndex = 3, Parent = hand })
 		else
-			Kit.icon("glove", { Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = hand })
+			Kit.viewport(Gloves.build(worn), { ZIndex = 3, Parent = hand }, 212, 12)
 		end
 		label.Text, label.TextColor3 = string.upper(info.name), info.trim:Lerp(C.White, 0.35)
 		halo.ImageColor3 = info.trim:Lerp(C.White, 0.25)

@@ -77,3 +77,26 @@ if 'studmap' in pictures and 'studnormal' in pictures:
     for coat in ('fur', 'scale', 'feather', 'stone', 'sleek'):
         if all(k in pictures for k in (f'coat_{coat}', f'coat_{coat}_n', 'coat_rough')): shelf[coat.title()]['$properties'].update(ColorMap=link(pictures[f'coat_{coat}']), NormalMap=link(pictures[f'coat_{coat}_n']), RoughnessMap=link(pictures['coat_rough']))
     json.dump(project, open('default.project.json', 'w'), indent=2)
+
+# New accounts' pictures and every sound are private, even to their owner's own game, and naming them in a script isn't enough.
+# Keeping one of each inside the place file ties them to the game when it is published.
+project = json.load(open('default.project.json')); tree = project['tree']
+shelf = {k: {'$className': 'ImageLabel', '$properties': {'Image': f"rbxassetid://{v['asset']}"}} for k, v in sorted(pictures.items())}
+shelf |= {k: {'$className': 'Sound', '$properties': {'SoundId': f"rbxassetid://{v['asset']}"}} for k, v in sorted(sounds.items())}
+tree['ReplicatedStorage']['Media'] = {'$className': 'Folder', **shelf}
+if 'sky_day1' in pictures and 'sky_day_up' in pictures:
+    sky = tree['Lighting']['Sky']['$properties']; sky['CelestialBodiesShown'] = False
+    for side, name in {'Bk': '1', 'Lf': '2', 'Ft': '3', 'Rt': '4', 'Up': '_up', 'Dn': '_dn'}.items(): sky['Skybox' + side] = link(pictures['sky_day' + name])
+json.dump(project, open('default.project.json', 'w'), indent=2)
+
+# And ask Roblox outright. This needs the asset-permissions write scope on the key.
+UNIVERSE = os.environ.get('UNIVERSE_ID', '')
+if KEY and UNIVERSE:
+    ids = [v['asset'] for v in pictures.values()] + [v['asset'] for v in sounds.values()] + list(models.values()); fine, problems = 0, []
+    for i in range(0, len(ids), 50):
+        body = {'subjectType': 'Universe', 'subjectId': UNIVERSE, 'action': 'Use', 'requests': [{'assetId': a} for a in ids[i:i + 50]]}
+        status, reply = call('PATCH', f'{API}/asset-permissions-api/v1/assets/permissions', json.dumps(body).encode(), 'application/json')
+        if status == 200 and isinstance(reply, dict): fine += len(reply.get('successAssetIds') or []); problems += reply.get('errors') or []
+        else: problems.append({'status': status, 'reply': reply}); break
+    print(f'permission for the game: {fine} of {len(ids)} granted')
+    if problems: print(f'::warning::Asset permission: {json.dumps(problems)[:600]}')

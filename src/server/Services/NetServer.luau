@@ -6,6 +6,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Sessions = require(script.Parent.Sessions)
 
 local NetServer = {}
+local early: { [Player]: boolean } = {} -- clients that were ready before their save had loaded
 local folder = Instance.new("Folder")
 folder.Name = "Remotes"
 local buckets: { [Player]: { [string]: { tokens: number, at: number } } } = {}
@@ -72,8 +73,14 @@ function NetServer.on(name: string, types: { string }, perSecond: number, burst:
 		local session = Sessions.get(player)
 		if session then
 			handler(session, ...)
+		elseif name == "Ready" then
+			early[player] = true
 		end
 	end)
+end
+
+function NetServer.isReady(player: Player): boolean
+	return early[player] == true
 end
 
 function NetServer.send(player: Player, name: string, ...: any)
@@ -90,6 +97,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	buckets[player] = nil
+	early[player] = nil
 end)
 
 return NetServer

@@ -778,7 +778,7 @@ function MapBuilder.bag(plot, level: number)
 		motes.Rate = tier * 5
 		motes.Parent = core
 		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness, light.Shadows = look.glow, 9 + tier * 2, 0.6 + tier * 0.15, false
+		light.Color, light.Range, light.Brightness, light.Shadows = look.glow, 7 + tier, 0.25 + tier * 0.05, false
 		light.Parent = core
 	end
 	stand:SetAttribute("Tier", tier)
