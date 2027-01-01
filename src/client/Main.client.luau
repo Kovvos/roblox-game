@@ -26,7 +26,7 @@ local World = require(Controllers.World)
 
 local player = Players.LocalPlayer
 StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
-local gui = Kit.make("ScreenGui", { Name = "Game", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, Parent = player:WaitForChild("PlayerGui") })
+local gui = Kit.make("ScreenGui", { Name = "Game", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, ClipToDeviceSafeArea = false, Parent = player:WaitForChild("PlayerGui") })
 -- One canvas, scaled to fit any screen from a small phone to a 4K TV.
 local canvas = Kit.make("Frame", { Name = "Canvas", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Parent = gui })
 local scale = Kit.make("UIScale", { Parent = canvas })

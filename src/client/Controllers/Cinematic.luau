@@ -28,10 +28,7 @@ local skipped, listening = false, false
 
 function Cinematic.build(gui)
 	stage = make("Frame", { Name = "Cinema", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 30, Parent = gui })
-	black = make("Frame", { Name = "Black", Size = UDim2.new(1, 600, 1, 600), Position = UDim2.fromOffset(-300, -300), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, ZIndex = 30, Parent = stage })
-	for i, name in { "BarTop", "BarBottom" } do
-		make("Frame", { Name = name, AnchorPoint = Vector2.new(0.5, i - 1), Position = UDim2.new(0.5, 0, i - 1, if i == 1 then -270 else 270), Size = UDim2.new(1, 600, 0, 262), BackgroundColor3 = Color3.new(0, 0, 0), ZIndex = 31, Parent = stage })
-	end
+	black = make("Frame", { Name = "Black", Size = UDim2.new(1, 4000, 1, 4000), Position = UDim2.fromOffset(-2000, -2000), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, ZIndex = 30, Parent = stage })
 	skipLabel = Kit.text("TAP TO SKIP", 22, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), ZIndex = 40, Parent = stage })
 	Kit.hint(skipLabel, "cinema", Enum.KeyCode.ButtonA, { Position = UDim2.new(0.5, -158, 0.5, 0), Size = 38 })
 	UserInputService.InputBegan:Connect(function(input)
@@ -71,11 +68,6 @@ function Cinematic.playing(): boolean
 	return stage ~= nil and stage.Visible
 end
 
-local function bars(on)
-	for i, name in { "BarTop", "BarBottom" } do
-		Kit.tween(stage[name], 0.25, { Position = UDim2.new(0.5, 0, i - 1, (if on then (if Kit.compact then 214 else 188) else 270) * (if i == 1 then -1 else 1)) })
-	end
-end
 local function words(text, size, y, color, props)
 	size *= Kit.k
 	local label = Kit.text(text, size, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, y), Size = UDim2.new(1, 0, 0, size + 10), TextColor3 = color, ZIndex = 36, Parent = stage }, math.max(4, size / 10))
@@ -323,7 +315,6 @@ function Cinematic.play(result, target, quick: boolean?)
 	stage.Visible, skipped, listening = true, false, true
 	skipLabel.Visible = true
 	ask("SKIP")
-	bars(true)
 	Music.ducked = true
 	local trash = {}
 
@@ -607,7 +598,6 @@ function Cinematic.play(result, target, quick: boolean?)
 		end
 	end
 	flash:Destroy()
-	bars(false)
 	stage.Visible = false
 	Music.ducked = false
 	workspace.CurrentCamera.FieldOfView = 70

@@ -277,7 +277,7 @@ for _ = 1, 500 do
 end
 fail("long idle")
 assert(rig.workspace:GetAttribute("RaidOpen"), "raid never opened")
-rig.moveTo(me, roblox.Vector3.new(0, 4, Config.Hub.Length - 14))
+rig.moveTo(me, Config.Hub.Portal + roblox.Vector3.new(0, 4, 0))
 rig.step(1)
 assert(me:GetAttribute("Raiding"), "portal did not work")
 rig.moveTo(me, Config.Raid.Center + roblox.Vector3.new(0, 3, 14))

@@ -10,9 +10,11 @@ local MapBuilder = {}
 local v, rgb, cf, ang = Vector3.new, Color3.fromRGB, CFrame.new, CFrame.Angles
 local random = Random.new(7)
 local W, L, H = Config.Lane.HalfWidth, Config.Lane.ZoneLength, Config.Lane.WallHeight
--- Room for everyone the server can hold. The hub grows by a row for every two extra pens.
+-- The pens stand in one row along the back wall, straight across from the boxing lane.
+-- The hub is as wide as that row, with a pen for everyone the server can hold.
 local PLOTS = math.clamp(game:GetService("Players").MaxPlayers or 4, Config.MaxPlayers, 8)
-Config.Hub.Length = 102 + math.ceil(PLOTS / 2) * 94
+Config.Hub.HalfWidth = math.ceil(PLOTS / 2) * 92
+Config.Hub.Portal = Vector3.new(Config.Hub.HalfWidth - 14, 0, 54)
 local HW, HL = Config.Hub.HalfWidth, Config.Hub.Length
 local BOARD = rgb(38, 96, 196)
 local SNOW, WOOD, DARK, GOLD, RED = rgb(248, 252, 255), rgb(150, 74, 40), rgb(34, 30, 46), rgb(255, 196, 40), rgb(228, 36, 48)
@@ -447,7 +449,7 @@ local function hub(map)
 	end
 	lights(folder, v(-8, 34, 2), v(8, 34, 2), 5, -2)
 
-	scaled(folder, cf(0, 0, HL - 130), 1.2, "Tree", function(group)
+	scaled(folder, cf(-92, 0, 34), 1, "Tree", function(group)
 		bigTree(group, Vector3.zero)
 	end)
 	local stations = Instance.new("Folder")
@@ -466,85 +468,95 @@ local function hub(map)
 		end)
 		station(stations, (at * cf(0, 0, -17)).Position, 10, stripe, panel)
 	end
-	shop(cf(-46, 0, HL - 62) * ang(0, -0.5, 0), "SELL", RED, function(group, at)
+	shop(cf(-(HW - 18), 0, 36) * ang(0, -math.pi / 2, 0), "SELL", RED, function(group, at)
 		for i = -1, 1 do
 			part(group, v(3, 0.6, 1.7), at * cf(i * 3.8, 0.3, 0), rgb(60, 190, 80))
 			part(group, v(0.7, 0.7, 1.8), at * cf(i * 3.8, 0.3, 0), rgb(255, 246, 210))
 		end
 	end, "z3r3", "Sell")
-	shop(cf(46, 0, HL - 62) * ang(0, 0.5, 0), "GLOVE SHOP", rgb(50, 170, 255), function(group, at)
+	shop(cf(-(HW - 18), 0, 84) * ang(0, -math.pi / 2, 0), "GLOVE SHOP", rgb(50, 170, 255), function(group, at)
 		for i, tier in { 3, 5, 9 } do
 			local glove = Gloves.build(tier, 0.9)
 			glove:PivotTo(at * cf((i - 2) * 4.2, 1.1, 0) * ang(0.2, 0.5, 0))
 			glove.Parent = group
 		end
 	end, "z1r3", "Gloves")
-	scaled(folder, cf(48, 0, 96), 1.5, "Champion", function(group)
+	scaled(folder, cf(92, 0, 28), 1.4, "Champion", function(group)
 		champion(group, CFrame.identity)
 		billboard(group, v(0, 33, 0), "REBIRTH", GOLD, 18, 4.4)
 	end)
-	station(stations, v(26, 0, 96), 10, rgb(255, 214, 40), "Rebirth")
-	scaled(folder, cf(-48, 0, 96) * ang(0, -1.2, 0), 1.5, "Snowman", function(group)
+	station(stations, v(92, 0, 55), 10, rgb(255, 214, 40), "Rebirth")
+	scaled(folder, cf(-68, 0, 26) * ang(0, math.pi, 0), 1.1, "Snowman", function(group)
 		snowman(group, CFrame.identity)
 	end)
-	scaled(folder, cf(0, 0, HL - 8), 1.7, "Portal", function(group)
+	scaled(folder, cf(Config.Hub.Portal + v(8, 0, 0)) * ang(0, math.pi / 2, 0), 1.5, "Portal", function(group)
 		portal(group, CFrame.identity, "FROST CAVERN", rgb(70, 80, 118), rgb(90, 214, 255))
 	end)
 	local boards = Instance.new("Folder")
 	boards.Name = "Leaderboards"
 	boards.Parent = map
-	scaled(boards, CFrame.lookAt(v(-96, 34, 4), v(-96, 34, 40)), 0.95, "EarnedBoard", function(group)
+	scaled(boards, CFrame.lookAt(v(-138, 34, 4), v(-138, 34, 40)), 0.95, "EarnedBoard", function(group)
 		board(group, CFrame.identity, "Earned", "TOP CASH", rgb(90, 255, 100))
 	end)
-	scaled(boards, CFrame.lookAt(v(96, 34, 4), v(96, 34, 40)), 0.95, "RarestBoard", function(group)
+	scaled(boards, CFrame.lookAt(v(138, 34, 4), v(138, 34, 40)), 0.95, "RarestBoard", function(group)
 		board(group, CFrame.identity, "Rarest", "RAREST CATCH", rgb(255, 120, 246))
 	end)
 	for i = 1, 16 do
-		drift(folder, v((i % 2 * 2 - 1) * random:NextNumber(30, 68), 0.2, if i <= 8 then random:NextNumber(HL - 16, HL - 4) else random:NextNumber(HL - 160, HL - 90)), random:NextNumber(8, 15))
+		drift(folder, v((i % 2 * 2 - 1) * random:NextNumber(70, HW - 12), 0.2, random:NextNumber(4, 10)), random:NextNumber(8, 15))
 	end
 	local spawnAt = Instance.new("SpawnLocation")
 	spawnAt.Anchored, spawnAt.Transparency, spawnAt.CanCollide, spawnAt.Neutral = true, 1, false, true
-	spawnAt.Size, spawnAt.CFrame = v(10, 1, 10), cf(0, 1, 100)
+	spawnAt.Size, spawnAt.CFrame = v(10, 1, 10), cf(0, 1, 80)
 	spawnAt.Parent = folder
 end
 
--- One player's corner: a pen, a punching bag and two upgrade pads. Local -Z faces the hub.
--- A pad is a bright circle on the grass with its price floating above it.
+-- An upgrade: a gold-framed sign by the fence, and a round pad to stand on in front of it.
 local function upgrade(parent, at, name, color)
-	part(parent, v(0.5, 11, 11), at * cf(0, 0.1, 0) * ang(0, 0, math.pi / 2), SNOW, { Shape = Enum.PartType.Cylinder, CanCollide = false })
-	local face = part(parent, v(0.7, 9.4, 9.4), at * cf(0, 0.1, 0) * ang(0, 0, math.pi / 2), color, { Shape = Enum.PartType.Cylinder, Name = name, CanCollide = false })
-	for _, turn in { 0, math.pi / 2 } do -- a plus sign
-		part(parent, v(5, 0.3, 1.6), at * cf(0, 0.5 + turn * 0.03, 0) * ang(0, turn, 0), SNOW, FLAT)
+	local face = part(parent, v(0.8, 9, 9), at * cf(0, 0.2, -7) * ang(0, 0, math.pi / 2), color, { Shape = Enum.PartType.Cylinder, Name = name, CanCollide = false })
+	part(parent, v(0.5, 9.8, 9.8), at * cf(0, 0.15, -7) * ang(0, 0, math.pi / 2), color:Lerp(rgb(80, 30, 10), 0.5), { Shape = Enum.PartType.Cylinder, CanCollide = false })
+	for i = -1, 1 do -- waffle lines
+		for _, turn in { 0, math.pi / 2 } do
+			part(parent, v(if i == 0 then 8.4 else 7, 0.12, 0.35), at * cf(0, 0.62 + turn * 0.01, -7) * ang(0, turn, 0) * cf(0, 0, i * 2.5), color:Lerp(rgb(80, 30, 10), 0.3), FLAT)
+		end
 	end
-	local anchor = part(parent, v(0.2, 0.2, 0.2), at * cf(0, 7, 0), color, { Transparency = 1, CanCollide = false, CanQuery = false })
-	local gui = Instance.new("BillboardGui")
+	local tilt = at * cf(0, 4.6, 0) * ang(0.22, 0, 0)
+	for _, s in { -1, 1 } do
+		part(parent, v(0.8, 4, 0.8), at * cf(s * 3.4, 1.6, 0.6), rgb(90, 96, 116))
+	end
+	part(parent, v(13.4, 7.4, 0.7), tilt * cf(0, 0, 0.2), GOLD)
+	local board = part(parent, v(12.2, 6.2, 0.6), tilt * cf(0, 0, -0.1), BOARD)
+	local gui = Instance.new("SurfaceGui")
 	gui.Name = "Gui"
-	gui.Size = UDim2.fromScale(12, 6.4)
-	gui.MaxDistance = 75
+	gui.Face = Enum.NormalId.Front
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 34
 	gui.LightInfluence = 0
-	gui.Parent = anchor
-	text(gui, "", UDim2.fromScale(1, 0.34), SNOW, { Name = "Title" })
-	text(gui, "", UDim2.fromScale(1, 0.26), color:Lerp(SNOW, 0.45), { Name = "Level", Position = UDim2.fromScale(0, 0.35) })
-	text(gui, "", UDim2.fromScale(1, 0.38), rgb(120, 255, 90), { Name = "Cost", Position = UDim2.fromScale(0, 0.62) })
+	gui.Parent = board
+	text(gui, "", UDim2.fromScale(0.94, 0.28), SNOW, { Name = "Title", Position = UDim2.fromScale(0.03, 0.04) })
+	text(gui, "", UDim2.fromScale(0.94, 0.24), rgb(150, 255, 110), { Name = "Level", Position = UDim2.fromScale(0.03, 0.33) })
+	text(gui, "", UDim2.fromScale(0.94, 0.38), rgb(255, 224, 70), { Name = "Cost", Position = UDim2.fromScale(0.03, 0.58) })
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Upgrade"
 	prompt.ObjectText = ""
 	prompt.KeyboardKeyCode = Enum.KeyCode.E
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonX
-	prompt.MaxActivationDistance = 9
+	prompt.MaxActivationDistance = 8
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = face
 	return { face = face, prompt = prompt, gui = gui }
 end
 
+-- One player's pen, with its punching bag and upgrades out front. Local -Z faces the boxing lane.
 local function plot(map, index)
+	-- The first two are in the middle, the rest fill outward.
 	local side = if index % 2 == 1 then -1 else 1
-	local row = (index - 1) // 2
-	local z = 54 + row * 94
-	local at = CFrame.lookAt(v(side * (HW - PD / 2 - 1), 0, z), v(0, 0, z))
+	local at = cf(side * (46 + (index - 1) // 2 * 92), 0, HL - PD / 2 - 1)
 	local folder = Instance.new("Folder")
 	folder.Name = `Plot{index}` -- PlotService puts it in the world when somebody moves in
-	-- Fence
+	-- The fence is always there, so the row of pens looks complete. Extra pens on big servers appear when needed.
+	local yard = Instance.new("Folder")
+	yard.Name = `Fence{index}`
+	yard.Parent = if index <= Config.MaxPlayers then map else folder
 	local rope, band = rgb(176, 74, 34), rgb(92, 34, 20)
 	local upright = ang(0, 0, math.pi / 2)
 	local function fence(a, b, joined) -- joined: another fence already has the first post
@@ -553,11 +565,11 @@ local function plot(map, index)
 		for i = 0, n do
 			local p = a + d * (i / n)
 			if i > 0 or not joined then
-				part(folder, v(8.4, 2.3, 2.3), at * cf(p + v(0, 4.2, 0)) * upright, WOOD, { Shape = Enum.PartType.Cylinder })
+				part(yard, v(8.4, 2.3, 2.3), at * cf(p + v(0, 4.2, 0)) * upright, WOOD, { Shape = Enum.PartType.Cylinder })
 				for _, y in { 5.6 } do
-					part(folder, v(0.6, 2.6, 2.6), at * cf(p + v(0, y, 0)) * upright, band, { Shape = Enum.PartType.Cylinder, CanCollide = false })
+					part(yard, v(0.6, 2.6, 2.6), at * cf(p + v(0, y, 0)) * upright, band, { Shape = Enum.PartType.Cylinder, CanCollide = false })
 				end
-				part(folder, v(1.1, 2.7, 2.7), at * cf(p + v(0, 8.7, 0)) * upright, SNOW, { Shape = Enum.PartType.Cylinder, CanCollide = false })
+				part(yard, v(1.1, 2.7, 2.7), at * cf(p + v(0, 8.7, 0)) * upright, SNOW, { Shape = Enum.PartType.Cylinder, CanCollide = false })
 			end
 			if i < n then
 				local q = a + d * ((i + 1) / n)
@@ -565,38 +577,33 @@ local function plot(map, index)
 					local last = p + v(0, y, 0)
 					for k = 1, 3 do
 						local spot = p:Lerp(q, k / 3) + v(0, y - math.sin(k / 3 * math.pi) * 0.9, 0)
-						part(folder, v(0.42, 0.42, (spot - last).Magnitude + 0.1), at * CFrame.lookAt((spot + last) / 2, spot), rope, DECOR)
+						part(yard, v(0.42, 0.42, (spot - last).Magnitude + 0.1), at * CFrame.lookAt((spot + last) / 2, spot), rope, DECOR)
 						last = spot
 					end
 				end
 			end
 		end
-		part(folder, v(1.6, 1.2, d.Magnitude), at * CFrame.lookAt(a + d / 2 + v(0, 0.5, 0), b + v(0, 0.5, 0)), rgb(112, 48, 26))
+		part(yard, v(1.6, 1.2, d.Magnitude), at * CFrame.lookAt(a + d / 2 + v(0, 0.5, 0), b + v(0, 0.5, 0)), rgb(112, 48, 26))
 	end
 	local x0, z0 = PW / 2 - 1.5, PD / 2
-	fence(v(-x0, 0, -z0), v(x0, 0, -z0))
+	-- Open in the middle, so you can walk in among your animals.
+	fence(v(-x0, 0, -z0), v(-11, 0, -z0))
+	fence(v(11, 0, -z0), v(x0, 0, -z0))
+	part(yard, v(22, 0.5, 2.6), at * cf(0, 0.2, -z0), rgb(112, 48, 26))
 	fence(v(-x0, 0, -z0), v(-x0, 0, z0 - 1), true)
 	fence(v(x0, 0, -z0), v(x0, 0, z0 - 1), true)
-	lights(folder, at * v(-x0, 9.4, -z0), at * v(0, 9.4, -z0), 12, 2.6)
-	lights(folder, at * v(0, 9.4, -z0), at * v(x0, 9.4, -z0), 12, 2.6)
-	-- Name sign, up on the cliff behind the pen
-	local sign = part(folder, v(40, 9, 1), at * cf(0, 60, PD / 2), WOOD)
-	part(folder, v(41.6, 10.6, 0.6), at * cf(0, 60, PD / 2 + 0.4), GOLD)
-	for i = 0, 7 do
-		part(folder, v(5.4, random:NextNumber(1.2, 2.8), 2), at * cf(-18.2 + i * 5.2, 65, PD / 2 - 0.2), SNOW, DECOR)
-	end
-	lights(folder, at * v(-20, 55.4, PD / 2 - 0.8), at * v(20, 55.4, PD / 2 - 0.8), 10, 2.4)
-	local gui = Instance.new("SurfaceGui")
-	gui.Face = Enum.NormalId.Front
-	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	gui.PixelsPerStud = 26
+	-- The owner's name floats over the pen.
+	local post = part(folder, v(1, 1, 1), at * cf(0, 58, 10), SNOW, { Transparency = 1, CanCollide = false, CanQuery = false })
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(46, 11)
+	gui.MaxDistance = 420
 	gui.LightInfluence = 0
-	gui.Parent = sign
-	local owner = text(gui, "EMPTY PEN", UDim2.fromScale(0.94, 0.56), SNOW, { Position = UDim2.fromScale(0.03, 0.02) })
-	local income = text(gui, "", UDim2.fromScale(0.94, 0.38), rgb(110, 255, 90), { Position = UDim2.fromScale(0.03, 0.58) })
+	gui.Parent = post
+	local owner = text(gui, "", UDim2.fromScale(1, 0.6), SNOW)
+	local income = text(gui, "", UDim2.fromScale(1, 0.4), rgb(110, 255, 90), { Position = UDim2.fromScale(0, 0.6) })
 	-- Punching bag. Built standing at the origin, then scaled up in its corner.
 	local front = -PD / 2
-	local bagAt = at * cf(26, 0, front - 8)
+	local bagAt = at * cf(30, 0, front - 8)
 	local swing
 	local up = ang(0, 0, math.pi / 2)
 	scaled(folder, bagAt, 1.45, "BagStand", function(bag)
@@ -617,11 +624,11 @@ local function plot(map, index)
 		swing.PrimaryPart = core
 	end)
 	swing.PrimaryPart.PivotOffset = swing.PrimaryPart.CFrame:Inverse() * bagAt * cf(0, 18, -0.6)
-	local train = (at * cf(26, 0, front - 16)).Position
+	local train = (at * cf(30, 0, front - 16)).Position
 	ring(folder, train, 7.5, rgb(255, 255, 255))
 	local slots, level
-	slots = upgrade(folder, at * cf(-28, 0, front - 12), "PenPad", rgb(255, 84, 160))
-	level = upgrade(folder, at * cf(3, 0, front - 12), "BagPad", rgb(255, 150, 20))
+	slots = upgrade(folder, at * cf(-35, 0, front - 4), "PenPad", rgb(255, 170, 40))
+	level = upgrade(folder, at * cf(-19, 0, front - 4), "BagPad", rgb(255, 170, 40))
 	return { index = index, map = map, cf = at, folder = folder, owner = owner, income = income, slots = slots, level = level, bag = swing, train = train, spawn = at * cf(0, 4, front - 26) }
 end
 

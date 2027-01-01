@@ -20,7 +20,7 @@ end
 local function send(session, home: boolean)
 	local character = session.player.Character
 	if character and Sessions.root(session) then
-		local spot = if home then CFrame.new(random:NextNumber(-10, 10), 5, Config.Hub.Length - 44) else CFrame.lookAt(R.Center + Vector3.new(random:NextNumber(-14, 14), 5, 46), R.Center + Vector3.new(0, 5, 0))
+		local spot = if home then CFrame.new(Config.Hub.Portal + Vector3.new(-32, 5, random:NextNumber(-8, 8))) else CFrame.lookAt(R.Center + Vector3.new(random:NextNumber(-14, 14), 5, 46), R.Center + Vector3.new(0, 5, 0))
 		character:PivotTo(spot)
 	end
 	if not home then
@@ -112,7 +112,7 @@ function RaidService.start(map)
 					continue
 				end
 				local at = root.Position
-				if open and hp > 0 and not inside[session] and math.abs(at.X) < 16 and at.Z > Config.Hub.Length - 20 then
+				if open and hp > 0 and not inside[session] and (at - Config.Hub.Portal).Magnitude < 13 then
 					send(session, false)
 				elseif inside[session] and (Vector3.new(at.X, 0, at.Z) - Vector3.new(exit.Position.X, 0, exit.Position.Z)).Magnitude < 6 then
 					send(session, true)

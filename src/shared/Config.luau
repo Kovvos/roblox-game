@@ -8,7 +8,7 @@ Config.MaxPlayers = 4 -- the workflow sets this as the server size too
 
 -- The boxing lane runs from z = 0 toward -Z. The hub sits on the +Z side.
 Config.Lane = { HalfWidth = 55, ZoneLength = 150, WallHeight = 84 }
-Config.Hub = { HalfWidth = 184, Length = 290 }
+Config.Hub = { HalfWidth = 184, Length = 214, Portal = Vector3.new(168, 0, 54) } -- MapBuilder widens it for bigger servers
 Config.PenSize = { Width = 88, Depth = 84 }
 
 Config.Zones = {
