@@ -15,7 +15,8 @@ function ShopService.buy(session, key: string)
 	if key == "bag" and data.bag < Config.Bag.MaxLevel then
 		if DataService.spend(session, Rules.bagCost(data.bag)) then
 			data.bag += 1
-			NetServer.send(session.player, "Fx", "upgrade", `BAG LEVEL {data.bag}`)
+			PlotService.refresh(session)
+			NetServer.send(session.player, "Fx", "bag", data.bag)
 		end
 	elseif key == "slots" and data.slots < Config.Pen.Max then
 		if DataService.spend(session, Rules.slotCost(data.slots)) then

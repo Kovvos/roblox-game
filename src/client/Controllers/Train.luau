@@ -34,29 +34,16 @@ function Train.build(gui)
 	bar, fill = Kit.bar(UDim2.new(1, 0, 0, 26), C.Red)
 	bar.Position, bar.Parent = UDim2.fromOffset(0, 66), top
 	gain = Kit.text("", 17, { Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = bar })
-	local big = make("TextButton", { Name = "Punch", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -150, 1, -100), Size = UDim2.fromOffset(150, 150), BackgroundColor3 = C.White, Parent = ui }, { Kit.corner(75), Kit.stroke(6), Kit.gradient(rgb(200, 110, 255), rgb(100, 20, 210)) })
-	Kit.icon("glove", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(84, 84), Parent = big })
-	Kit.text("HIT!", 27, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -12), Parent = big }, 4)
-	local scale = make("UIScale", { Parent = big })
-	big.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-			scale.Scale = 0.86
-			Kit.tween(scale, 0.18, { Scale = 1 }, Enum.EasingStyle.Back)
-			Net.fire("Tap")
-			Train.swing()
-		end
-	end)
-	local stop = Kit.button("STOP", C.Red, UDim2.fromOffset(170, 54), function()
+	local stop = Kit.button("STOP", C.Red, UDim2.fromOffset(112, 46), function()
 		Train.leave()
-	end, 26)
-	stop.root.Name, stop.root.AnchorPoint, stop.root.Position, stop.root.Parent = "Stop", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -24), ui
-	local double = Kit.button("x2 POWER", C.Orange, UDim2.fromOffset(190, 54), function()
+	end, 20)
+	stop.root.Name, stop.root.AnchorPoint, stop.root.Position, stop.root.Parent = "Stop", Vector2.new(0, 0), UDim2.fromOffset(0, 102), top
+	local double = Kit.button("x2 POWER", C.Orange, UDim2.fromOffset(170, 46), function()
 		Lane.pass("power2")
 	end, 21, "power")
-	double.root.Name, double.root.AnchorPoint, double.root.Position, double.root.Parent = "Double", Vector2.new(0.5, 1), UDim2.new(0.5, 196, 1, -24), ui
+	double.root.Name, double.root.AnchorPoint, double.root.Position, double.root.Parent = "Double", Vector2.new(1, 0), UDim2.new(1, 0, 0, 102), top
 	local K = Enum.KeyCode
 	Input.bind("train", K.ButtonR2, K.Space, function()
-		Net.fire("Tap")
 		Train.swing()
 	end)
 	Input.bind("train", K.ButtonB, K.Q, function()
@@ -67,7 +54,6 @@ function Train.build(gui)
 			Lane.pass("power2")
 		end
 	end)
-	Kit.hint(big, "train", K.ButtonR2, { Position = UDim2.fromScale(0.12, 0.14), Size = 48 })
 	Kit.hint(stop.root, "train", K.ButtonB)
 	Kit.hint(double.root, "train", K.ButtonY)
 	State.onChange(function(data)
@@ -75,9 +61,19 @@ function Train.build(gui)
 	end)
 end
 
-function Train.swing()
+local function jab() -- just the arm
 	punchAt = os.clock()
 	arm = 1 - arm
+	Hud.jab()
+end
+-- One punch, from the glove on screen or a button. At the bag it counts; anywhere else it's just for show.
+function Train.swing()
+	jab()
+	if Train.active then
+		Net.fire("Tap")
+	else
+		Sound.play("swing", 1.15, 0.3)
+	end
 end
 
 -- The TRAIN button: takes you to your own bag from anywhere.
@@ -120,12 +116,13 @@ function Train.start()
 		if kind == "hit" then
 			local bag = World.knock(player:GetAttribute("Plot") or 0, 3 + hits)
 			if os.clock() - punchAt > 0.25 then
-				Train.swing()
+				jab()
 			end
 			if bag then
 				local at = bag:GetPivot().Position - Vector3.new(0, 8, 0)
 				Fx.number(at + Vector3.new(0, 4, 0), `+{Format.number(amount)}`, rgb(255, 176, 30), math.min(44, 28 + hits * 4))
-				Fx.burst(at, { C.White, C.Gold }, 3 + hits, 13, 0.55)
+				local look = Config.Bags[Rules.bagTier(State.data.bag)]
+				Fx.burst(at, { C.White, look.glow }, 3 + hits, 13 + Rules.bagTier(State.data.bag) * 2, 0.55)
 				Fx.shake(0.1 + hits * 0.04, 0.12)
 			end
 			Sound.punch(math.min(0.5, 0.15 + hits * 0.08))
@@ -133,12 +130,11 @@ function Train.start()
 	end)
 	UserInputService.InputBegan:Connect(function(input, taken)
 		if Train.active and not taken and input.UserInputType == Enum.UserInputType.MouseButton1 then
-			Net.fire("Tap")
 			Train.swing()
 		end
 	end)
 	RunService.PreSimulation:Connect(function()
-		if Train.active and player.Character then
+		if (Train.active or os.clock() - punchAt < 0.24) and player.Character then
 			local t = math.clamp((os.clock() - punchAt) / 0.22, 0, 1)
 			local out = math.sin(t * math.pi) * 48
 			throw(player.Character, "Right", 44 + (if arm == 0 then out else 0))

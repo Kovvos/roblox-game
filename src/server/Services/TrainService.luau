@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Rules = require(Shared.Rules)
 local EventService = require(script.Parent.EventService)
+local NightService = require(script.Parent.NightService)
 local Grants = require(script.Parent.Grants)
 local NetServer = require(script.Parent.NetServer)
 local Sessions = require(script.Parent.Sessions)
@@ -30,7 +31,7 @@ function TrainService.step(session, dt: number)
 		hits += 1
 	end
 	if hits > 0 then
-		local gain = Rules.hit(session.data, os.time(), EventService.power()) * hits
+		local gain = Rules.hit(session.data, os.time(), EventService.power() * NightService.power()) * hits
 		Grants.power(session, gain)
 		NetServer.send(session.player, "Fx", "hit", gain, hits)
 	end

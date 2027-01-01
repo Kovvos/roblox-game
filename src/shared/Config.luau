@@ -12,12 +12,12 @@ Config.Hub = { HalfWidth = 184, Length = 214, Portal = Vector3.new(168, 0, 54) }
 Config.PenSize = { Width = 88, Depth = 84 }
 
 Config.Zones = {
-	{ name = "SNOWY MEADOW", need = 0, floor = rgb(24, 226, 20), floor2 = rgb(14, 200, 14), wall = rgb(98, 44, 24), wall2 = rgb(80, 33, 17), top = rgb(34, 238, 22), top2 = rgb(16, 208, 14), sky = "day" },
+	{ name = "SNOWY MEADOW", need = 0, floor = rgb(24, 226, 20), floor2 = rgb(14, 200, 14), wall = rgb(188, 114, 68), wall2 = rgb(166, 97, 56), top = rgb(34, 238, 22), top2 = rgb(16, 208, 14), sky = "day" },
 	{ name = "CLAY CANYON", need = 1500, floor = rgb(238, 190, 104), floor2 = rgb(226, 172, 84), wall = rgb(196, 96, 58), wall2 = rgb(178, 82, 48), top = rgb(246, 152, 88), top2 = rgb(230, 130, 72), sky = "day" },
 	{ name = "FROST HOLLOW", need = 150e3, floor = rgb(224, 242, 255), floor2 = rgb(202, 228, 250), wall = rgb(96, 150, 208), wall2 = rgb(82, 134, 194), top = rgb(246, 252, 255), top2 = rgb(222, 240, 255), sky = "frost" },
 	{ name = "CANDY CANE LANE", need = 12e6, floor = rgb(255, 176, 208), floor2 = rgb(255, 236, 244), wall = rgb(206, 44, 66), wall2 = rgb(244, 236, 240), top = rgb(255, 250, 252), top2 = rgb(255, 208, 226), sky = "frost" },
-	{ name = "EMBER RIFT", need = 1.5e9, floor = rgb(62, 38, 34), floor2 = rgb(50, 30, 28), wall = rgb(78, 34, 24), wall2 = rgb(64, 26, 20), top = rgb(255, 118, 30), top2 = rgb(226, 74, 20), sky = "ember" },
-	{ name = "COSMIC PEAK", need = 200e9, floor = rgb(136, 84, 232), floor2 = rgb(114, 64, 210), wall = rgb(58, 28, 122), wall2 = rgb(48, 22, 104), top = rgb(196, 122, 255), top2 = rgb(158, 90, 240), sky = "galaxy" },
+	{ name = "EMBER RIFT", need = 1.5e9, floor = rgb(62, 38, 34), floor2 = rgb(50, 30, 28), wall = rgb(128, 60, 46), wall2 = rgb(108, 48, 38), top = rgb(255, 118, 30), top2 = rgb(226, 74, 20), sky = "ember" },
+	{ name = "COSMIC PEAK", need = 200e9, floor = rgb(136, 84, 232), floor2 = rgb(114, 64, 210), wall = rgb(92, 54, 172), wall2 = rgb(76, 42, 150), top = rgb(196, 122, 255), top2 = rgb(158, 90, 240), sky = "galaxy" },
 }
 Config.FullPower = 20e12 -- power that reaches the far wall
 
@@ -85,6 +85,18 @@ Config.Gloves = {
 } :: { { name: string, cost: number, power: number, luck: number, main: Color3, trim: Color3, glow: boolean? } }
 
 Config.Bag = { MaxLevel = 40, Cost = 100, Growth = 2.35, Gain = 0.25 }
+-- How the punching bag looks. Each one is bigger and flashier than the last, and it grows a little every level.
+Config.Bags = {
+	{ level = 1, name = "CANVAS BAG", main = rgb(228, 36, 48), band = rgb(248, 252, 255), glow = rgb(255, 214, 90) },
+	{ level = 4, name = "STUDDED BAG", main = rgb(40, 96, 220), band = rgb(255, 196, 40), glow = rgb(255, 220, 110) },
+	{ level = 8, name = "SPIKED BAG", main = rgb(74, 80, 102), band = rgb(255, 70, 60), glow = rgb(255, 90, 80) },
+	{ level = 13, name = "FROST BAG", main = rgb(120, 206, 255), band = rgb(240, 252, 255), glow = rgb(110, 240, 255) },
+	{ level = 19, name = "LAVA BAG", main = rgb(92, 50, 46), band = rgb(255, 120, 24), glow = rgb(255, 130, 20) },
+	{ level = 26, name = "THUNDER BAG", main = rgb(72, 54, 170), band = rgb(255, 232, 60), glow = rgb(255, 240, 80) },
+	{ level = 34, name = "GALAXY BAG", main = rgb(96, 34, 190), band = rgb(255, 130, 250), glow = rgb(255, 110, 245) },
+}
+-- After a long day the punch zone shuts for a short night. Training counts double while it is closed.
+Config.Night = { Every = 420, Length = 35, Power = 2 }
 Config.Pen = { Start = 4, Max = 16, PassBonus = 4, Cost = 300, Growth = 6.5 }
 Config.Inventory = 80
 Config.Train = { AutoEvery = 0.5, TapsPerSecond = 5, Radius = 14 }

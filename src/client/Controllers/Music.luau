@@ -1,16 +1,17 @@
 --!nonstrict
--- Background music from the licensed tracks in Roblox's audio library, faded to suit the moment.
+-- Our own tracks (tools/sounds.py), faded to suit the moment.
 local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local State = require(script.Parent.State)
+local AudioIds = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared").AudioIds)
 local Music = { ducked = false }
--- All uploaded by APM Music, Roblox's production music partner.
+-- spare: a licensed APM track from Roblox's library, for when ours hasn't been uploaded.
 local TRACKS = {
-	home = { id = 1843403987, volume = 0.2 }, -- Happy Song
-	lane = { id = 1843324953, volume = 0.2 }, -- Night Out
-	raid = { id = 1843436418, volume = 0.32 }, -- Running
-	event = { id = 1846368080, volume = 0.22 }, -- Stadium Rave
+	home = { file = "music_hub", volume = 0.34, spare = 1843403987 }, -- Snowy Meadow
+	lane = { file = "music_punch", volume = 0.36, spare = 1843324953 }, -- Step In The Ring
+	raid = { file = "music_boss", volume = 0.42, spare = 1843436418 }, -- Frostmaw
+	event = { file = "music_punch", volume = 0.36, spare = 1846368080 },
 }
 
 local function pick(): string
@@ -18,14 +19,14 @@ local function pick(): string
 	if not State.setting("music") then
 		return ""
 	end
-	return if player:GetAttribute("Raiding") then "raid" elseif workspace:GetAttribute("Event") then "event" elseif player:GetAttribute("Boxing") or player:GetAttribute("Training") then "lane" else "home"
+	return if player:GetAttribute("Raiding") then "raid" elseif workspace:GetAttribute("Event") then "event" elseif player:GetAttribute("Boxing") then "lane" else "home"
 end
 
 function Music.start()
 	local sounds = {}
 	for name, track in TRACKS do
 		local sound = Instance.new("Sound")
-		sound.Name, sound.SoundId, sound.Looped, sound.Volume, sound.Parent = "Music_" .. name, `rbxassetid://{track.id}`, true, 0, SoundService
+		sound.Name, sound.SoundId, sound.Looped, sound.Volume, sound.Parent = "Music_" .. name, `rbxassetid://{AudioIds[track.file] or track.spare}`, true, 0, SoundService
 		sounds[name] = sound
 	end
 	task.spawn(function()

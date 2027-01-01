@@ -5,11 +5,30 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Rules = require(Shared.Rules)
+local Art = require(Shared.Art)
 local State = require(script.Parent.Parent.Controllers.State)
 local Sound = require(script.Parent.Parent.Controllers.Sound)
 local Input = require(script.Parent.Parent.Controllers.Input)
 local Kit = require(script.Parent.Kit)
-local Hud = { act = {}, goalAct = nil } -- Main fills in act.Train and act.Box
+-- Main fills in act (what the glove and the goal bar do) and quiet (true while a scene is playing).
+local Hud = { act = {}, goalAct = nil, goal = nil, quiet = function()
+	return false
+end }
+-- Messages that arrive during a scene wait until it is over.
+local function held(fn, ...)
+	if not Hud.quiet() then
+		return false
+	end
+	local args = table.pack(...)
+	task.spawn(function()
+		while Hud.quiet() do
+			task.wait(0.2)
+		end
+		task.wait(0.2)
+		fn(table.unpack(args, 1, args.n))
+	end)
+	return true
+end
 local make, C, rgb = Kit.make, Kit.Color, Color3.fromRGB
 local player = Players.LocalPlayer
 local K = Enum.KeyCode
@@ -27,6 +46,59 @@ function Hud.press(button, pad, key, fn)
 	Kit.hint(button, "hub", pad)
 	Input.bind("hub", pad, key, fn)
 end
+
+-- Your glove, resting on a tilted ring of light. Every punch button in the game is one of these.
+local gloves, jab = {}, -10
+function Hud.jab()
+	jab = os.clock()
+end
+function Hud.glove(props, strike)
+	props.Text, props.AutoButtonColor, props.BackgroundTransparency = "", false, 1
+	local button = make("TextButton", props)
+	local halo = make("ImageLabel", { Name = "Halo", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.7), Position = UDim2.fromScale(0.5, 0.78), Size = UDim2.fromScale(1.16, 0.62), Image = Art.halo or "", Parent = button })
+	local hand = make("Frame", { Name = "Hand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromScale(0.83, 0.83), SizeConstraint = Enum.SizeConstraint.RelativeYY, BackgroundTransparency = 1, ZIndex = 3, Parent = button }, { make("UIScale", {}) })
+	local label = Kit.text("", 17, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -2), Size = UDim2.fromOffset(260, 22), ZIndex = 4, Parent = button }, 3)
+	local worn
+	local function wear(data)
+		if data.glove == worn then
+			return
+		end
+		worn = data.glove
+		local info, art = Config.Gloves[worn], Art["glove" .. worn]
+		for _, old in hand:GetChildren() do
+			if not old:IsA("UIScale") then
+				old:Destroy()
+			end
+		end
+		if art then
+			make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = art, ScaleType = Enum.ScaleType.Fit, ZIndex = 3, Parent = hand })
+		else
+			Kit.icon("glove", { Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = hand })
+		end
+		label.Text, label.TextColor3 = string.upper(info.name), info.trim:Lerp(C.White, 0.35)
+		halo.ImageColor3 = info.trim:Lerp(C.White, 0.25)
+		hand.UIScale.Scale = 0.3
+		Kit.tween(hand.UIScale, 0.4, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+	State.onChange(wear)
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			Hud.jab()
+			strike()
+		end
+	end)
+	table.insert(gloves, { hand = hand, halo = halo })
+	return button
+end
+game:GetService("RunService").RenderStepped:Connect(function()
+	local now = os.clock()
+	local hit = math.sin(math.clamp((now - jab) / 0.26, 0, 1) * math.pi)
+	for _, one in gloves do
+		one.hand.Position = UDim2.fromScale(0.5, 0.4 + math.sin(now * 2.2) * 0.022 - hit * 0.2)
+		one.hand.Rotation = -14 + math.sin(now * 1.5) * 4 + hit * 26
+		one.halo.Size = UDim2.fromScale(1.16 + hit * 0.32, 0.62 + hit * 0.17)
+	end
+end)
 
 function Hud.build(gui, open)
 	root = make("Frame", { Name = "Hud", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = gui })
@@ -70,19 +142,14 @@ function Hud.build(gui, open)
 
 	Hud.press(details.root, K.ButtonR3, K.L, open.Odds)
 
-	-- The two things you do in this game, always one tap away.
-	local actions = make("Frame", { Name = "Actions", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(440, 84), BackgroundTransparency = 1, Parent = root }, { Kit.list(16, true, Enum.HorizontalAlignment.Center) })
-	local function action(name, words, color, icon, order, pad, key)
-		local function go()
-			Hud.act[name]()
+	local function strike()
+		if Hud.act.Swing then
+			Hud.act.Swing()
 		end
-		local button = Kit.button(words, color, UDim2.fromOffset(200, 80), go, 34, icon)
-		button.root.Name, button.root.LayoutOrder, button.root.Parent = name, order, actions
-		local glow = make("Frame", { Name = "Glow", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = button.root }, { Kit.corner(8) })
-		Hud.press(button.root, pad, key, go)
-		return make("UIStroke", { Name = "Pulse", ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.White, Thickness = 6, Transparency = 1, Parent = glow })
 	end
-	local pulses = { Train = action("Train", "TRAIN", C.Orange, "power", 1, K.ButtonL2, K.C), Box = action("Box", "BOX!", C.Red, "glove", 2, K.ButtonR2, K.Z) }
+	local fist = Hud.glove({ Name = "Glove", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.fromOffset(190, 176), Parent = root }, strike)
+	Hud.press(fist, K.ButtonR2, K.Z, strike)
+	Kit.hint(fist, "train", K.ButtonR2, { Position = UDim2.fromScale(0.06, 0.2), Size = 48 })
 
 	-- One goal at a time. Tapping it does it, or opens the right menu.
 	local goal = Kit.button("", rgb(40, 120, 240), UDim2.fromOffset(470, 50), function()
@@ -95,10 +162,12 @@ function Hud.build(gui, open)
 		local power, money = player:GetAttribute("Power") or 0, player:GetAttribute("Cash") or 0
 		local punches = data.stats.punches
 		local glove, zone = Config.Gloves[data.gloves + 1], Config.Zones[Rules.zones(power) + 1]
-		if punches < 1 then
-			return "Tap BOX! to catch your first animal", "Box"
+		if workspace:GetAttribute("Closed") then
+			return `Night: x2 training! Opens in {math.max(0, math.ceil((workspace:GetAttribute("OpensAt") or 0) - workspace:GetServerTimeNow()))}s`, "Train"
+		elseif punches < 1 then
+			return "Follow the arrows into the PUNCH ZONE!", "Box"
 		elseif power < 40 then
-			return `Tap TRAIN to get stronger: {Format.number(power)} / 40 power`, "Train"
+			return `Step up to your punching bag: {Format.number(power)} / 40 power`, "Train"
 		elseif punches < 3 then
 			return `Catch more animals: {punches} / 3`, "Box"
 		elseif money >= Rules.rebirthCost(data.rebirths) then
@@ -148,7 +217,7 @@ function Hud.build(gui, open)
 		boosts.Position = if compact then UDim2.new(1, -100, 0, 158) else UDim2.new(1, -14, 1, -190)
 	end)
 
-	toasts = make("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -112), Size = UDim2.fromOffset(700, 130), BackgroundTransparency = 1, ZIndex = 20, Parent = gui }, { Kit.list(4) })
+	toasts = make("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -194), Size = UDim2.fromOffset(700, 130), BackgroundTransparency = 1, ZIndex = 20, Parent = gui }, { Kit.list(4) })
 	toasts.UIListLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	banner = make("Frame", { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -190), Size = UDim2.fromOffset(620, 136), BackgroundColor3 = C.White, ZIndex = 21, Parent = gui }, { Kit.corner(12), Kit.stroke(5), Kit.gradient(rgb(120, 220, 255), rgb(230, 130, 255), 0) })
 	Kit.studs(banner, 30, 0.85)
@@ -200,12 +269,9 @@ function Hud.build(gui, open)
 				local training = player:GetAttribute("Training") == true
 				local words, what = nextGoal(data)
 				goal.set(words)
-				goal.root.Visible, actions.Visible = not training, not training and not player:GetAttribute("Raiding")
+				goal.root.Visible, fist.Visible = not training, not player:GetAttribute("Raiding")
 				event.Position = UDim2.new(0.5, 0, 0, if training then 6 else 64)
-				Hud.goalAct = Hud.act[what] or open[what]
-				for name, pulse in pulses do
-					Kit.tween(pulse, 0.24, { Transparency = if name == what and os.clock() % 1 < 0.5 then 0.1 else 1 })
-				end
+				Hud.goal, Hud.goalAct = what, Hud.act[what] or open[what]
 				for key, chip in chips do
 					local ends = (data.boosts[key] or 0) - State.time()
 					if key == "luck" and shared == 2 then
@@ -226,11 +292,14 @@ end
 
 local TONES = { good = rgb(130, 255, 90), bad = rgb(255, 84, 76), info = rgb(255, 255, 255) }
 function Hud.toast(words: string, tone: string?)
+	if held(Hud.toast, words, tone) then
+		return
+	end
 	local label = Kit.text(words, 23, { TextColor3 = TONES[tone or "info"] or C.White, ZIndex = 20, Parent = toasts }, 3)
 	local scale = make("UIScale", { Scale = 0.6, Parent = label })
 	Kit.tween(scale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
 	if tone == "bad" then
-		Sound.play("thud", 0.7, 0.3)
+		Sound.play("error", 1, 0.35)
 	end
 	local all = toasts:GetChildren()
 	if #all > 5 then
@@ -251,6 +320,9 @@ end
 local serial = 0
 -- The big card that drops from the top for rare catches and server events.
 function Hud.banner(top: string, middle: string, bottom: string, color: Color3?, tag: string?)
+	if held(Hud.banner, top, middle, bottom, color, tag) then
+		return
+	end
 	serial += 1
 	local mine = serial
 	banner.Top.Text, banner.Middle.Text, banner.Bottom.Text, banner.Tag.Text = top, middle, bottom, tag or ""
@@ -273,6 +345,9 @@ end
 
 -- Large words that pop in the middle: upgrades, new zones, rebirths.
 function Hud.pop(words: string, small: string?, color: Color3?)
+	if held(Hud.pop, words, small, color) then
+		return
+	end
 	local holder = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(900, 120), BackgroundTransparency = 1, ZIndex = 25, Parent = root.Parent })
 	local scale = make("UIScale", { Scale = 0.2, Parent = holder })
 	local big = Kit.text(words, 56, { Size = UDim2.new(1, 0, 0, 66), TextColor3 = color or C.Gold, Rotation = -2, ZIndex = 25, Parent = holder }, 6)

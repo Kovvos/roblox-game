@@ -519,7 +519,11 @@ function World.knock(plot: number, power: number)
 	local folder = workspace:FindFirstChild("Map") and workspace.Map:FindFirstChild(`Plot{plot}`)
 	local bag = folder and folder:FindFirstChild("BagStand") and folder.BagStand:FindFirstChild("Bag")
 	if bag then
-		local s = swings[plot] or { bag = bag, home = bag:GetPivot(), a = 0, w = 0 }
+		local s = swings[plot]
+		if s and s.bag ~= bag then -- it was upgraded while still swinging
+			s = nil
+		end
+		s = s or { bag = bag, home = bag:GetPivot(), a = 0, w = 0 }
 		s.w = math.min(9, s.w + power)
 		swings[plot] = s
 		return bag
@@ -537,6 +541,27 @@ local function bags()
 				s.bag:PivotTo(s.home)
 				swings[plot] = nil
 			end
+		end
+	end)
+	-- Whatever circles the better bags keeps turning.
+	task.spawn(function()
+		local list, looked = {}, 0
+		while true do
+			if os.clock() - looked > 1 then
+				list, looked = {}, os.clock()
+				for _, folder in workspace.Map:GetChildren() do
+					local orbit = folder:FindFirstChild("BagStand") and folder.BagStand:FindFirstChild("Orbit")
+					if orbit then
+						table.insert(list, { orbit = orbit, home = orbit:GetPivot().Position })
+					end
+				end
+			end
+			for i, item in list do
+				if item.orbit.Parent then
+					item.orbit:PivotTo(cf(item.home + v(0, math.sin(os.clock() * 1.6 + i) * 0.5, 0)) * ang(0, os.clock() * 1.5, 0))
+				end
+			end
+			RunService.Heartbeat:Wait()
 		end
 	end)
 	-- Other players' bags swing too while they train.

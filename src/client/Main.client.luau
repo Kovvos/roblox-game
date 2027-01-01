@@ -1,6 +1,7 @@
 --!nonstrict
 -- Builds the interface and starts the client controllers.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local StarterGui = game:GetService("StarterGui")
 local TextChatService = game:GetService("TextChatService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -14,9 +15,11 @@ local Hud = require(UI.Hud)
 local Panels = require(UI.Panels)
 local Cinematic = require(Controllers.Cinematic)
 local Fx = require(Controllers.Fx)
+local Guide = require(Controllers.Guide)
 local Input = require(Controllers.Input)
 local Lane = require(Controllers.Lane)
 local Music = require(Controllers.Music)
+local Night = require(Controllers.Night)
 local Raid = require(Controllers.Raid)
 local Sky = require(Controllers.Sky)
 local Sound = require(Controllers.Sound)
@@ -41,13 +44,37 @@ end
 gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
 fit()
 
-local open = Panels.build(canvas)
+-- Everything except cinematics sits on one sheet, so a scene can clear the whole screen at once.
+local screen = Kit.make("Frame", { Name = "Screen", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = canvas })
+local opened = false -- true once the opening scene has finished
+local open = Panels.build(screen)
 Panels.toast = Hud.toast
-Hud.build(canvas, open)
-Lane.build(canvas)
-Train.build(canvas)
-Raid.build(canvas)
+Hud.build(screen, open)
+Lane.build(screen)
+Train.build(screen)
+Raid.build(screen)
 Cinematic.build(canvas)
+Hud.quiet = function()
+	return not opened or Cinematic.playing()
+end
+-- Our own screens, Roblox's buttons, prompts and the floating names all disappear during a scene.
+local function curtain()
+	local on = not Hud.quiet()
+	screen.Visible = on
+	ProximityPromptService.Enabled = on
+	pcall(function()
+		for _, kind in { Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Chat, Enum.CoreGuiType.EmotesMenu, Enum.CoreGuiType.Health } do
+			StarterGui:SetCoreGuiEnabled(kind, on)
+		end
+	end)
+	for _, d in workspace:GetDescendants() do
+		if d:IsA("BillboardGui") and d.Name ~= "Number" then
+			d.Enabled = on
+		end
+	end
+end
+Cinematic.changed = curtain
+curtain()
 Fx.start()
 
 -- Which screen has the buttons right now. The topmost one wins.
@@ -84,7 +111,7 @@ Sky.start()
 -- News from the server. "hit" is handled by Train.
 local waiting = {}
 local function free()
-	return not Lane.active and not Cinematic.playing() and not player:GetAttribute("Raiding")
+	return opened and not Lane.active and not Cinematic.playing() and not player:GetAttribute("Raiding")
 end
 local function later(fn) -- don't talk over a cinematic
 	if not free() then
@@ -119,6 +146,21 @@ local news = {
 	glove = function(tier)
 		show("glove", tier)
 	end,
+	bag = function(level)
+		local tier = Rules.bagTier(level)
+		if tier > Rules.bagTier(level - 1) then
+			return show("bag", tier)
+		end
+		Hud.pop(`BAG LEVEL {level}`, "Bigger bag, more power!", Config.Bags[tier].glow)
+		Sound.play("level", 1, 0.7)
+		local bag = World.knock(player:GetAttribute("Plot") or 0, 6)
+		if bag then
+			local at = bag:GetPivot().Position - Vector3.new(0, 9, 0)
+			Fx.flash(at, Config.Bags[tier].glow, 20, 0.3)
+			Fx.ring(CFrame.new(at.X, 0.5, at.Z), Config.Bags[tier].glow, 18, 0.7, nil, 2)
+			Fx.burst(at, { Config.Bags[tier].glow, Kit.Color.White }, 18, 24, 0.9)
+		end
+	end,
 	upgrade = function(words)
 		Hud.pop(words, "UPGRADED!", Kit.Color.Gold)
 		Sound.chime(5, 1)
@@ -130,7 +172,7 @@ local news = {
 	end,
 	sold = function(amount, count)
 		Hud.toast(`Sold {count} for {Format.cash(amount)}`, "good")
-		Sound.chime(3, 1.2)
+		Sound.play("coin", 1, 0.7)
 	end,
 	reward = function(title, words)
 		Hud.pop(title, words, Kit.Color.Pink)
@@ -180,18 +222,28 @@ TextChatService.OnIncomingMessage = function(message)
 	return props
 end
 
-Hud.act.Train, Hud.act.Box = Train.go, Lane.go
-State.start()
+Hud.act.Train, Hud.act.Box, Hud.act.Swing = Train.go, Lane.go, Train.swing
+-- The opening plays the moment the map is here, before any menu has ever been on screen.
 task.spawn(function()
-	-- Everyone gets the flyover once they have a body and a pen.
-	while not (player.Character and player.Character:FindFirstChild("HumanoidRootPart") and player:GetAttribute("Plot")) do
-		task.wait(0.1)
+	workspace:WaitForChild("Map"):WaitForChild("Stations")
+	Cinematic.welcome(function()
+		local card = player.PlayerGui:FindFirstChild("Loading")
+		if card then
+			card:SetAttribute("Done", true)
+		end
+	end)
+	local card = player.PlayerGui:FindFirstChild("Loading")
+	if card then
+		card:SetAttribute("Done", true)
 	end
-	task.wait(0.4)
-	show("welcome")
+	opened = true
+	curtain()
 end)
+State.start()
 Music.start()
 World.start(open, Panels.made)
 Lane.start()
 Train.start()
 Raid.start()
+Night.start()
+Guide.start()

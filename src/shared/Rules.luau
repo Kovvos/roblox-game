@@ -149,4 +149,15 @@ function Rules.title(owned: { a: string, s: number, m: number }): string
 	return table.concat(words, " ")
 end
 
+-- The bag you punch at this level: its place in Config.Bags.
+function Rules.bagTier(level: number): number
+	local tier = 1
+	for i, bag in Config.Bags do
+		if level >= bag.level then
+			tier = i
+		end
+	end
+	return tier
+end
+
 return Rules

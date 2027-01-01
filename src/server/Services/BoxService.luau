@@ -140,7 +140,7 @@ function BoxService.start()
 			return BoxService.leave(session)
 		end
 		local root = Sessions.root(session)
-		if root and not session.training and math.abs(root.Position.X) < Config.Lane.HalfWidth + 4 and math.abs(root.Position.Z - 6) < 26 then
+		if root and not session.training and not workspace:GetAttribute("Closed") and math.abs(root.Position.X) < Config.Lane.HalfWidth + 4 and math.abs(root.Position.Z - 6) < 26 then
 			session.wild = nil
 			session.player:SetAttribute("Boxing", true)
 			populate(session)

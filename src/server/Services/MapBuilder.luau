@@ -4,6 +4,7 @@ local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Format = require(Shared.Format)
 local Gloves = require(Shared.Gloves)
+local Rules = require(Shared.Rules)
 local ModelLibrary = require(Shared.ModelLibrary)
 local Art = require(Shared.Art)
 
@@ -322,11 +323,21 @@ local function entrance(parent)
 	part(parent, v(W * 2, 3, 3), v(0, 45, z1 + 3.2), rgb(70, 78, 104))
 	part(parent, v(W * 2 - 4, 0.7, 3.4), v(0, 46.8, z1 + 3.2), GOLD, NEON)
 	part(parent, v(64, 15, 1.6), v(0, 47, z1 + 4.8), GOLD)
+	-- The night shutter: eleven slats that each device rolls down and up (see the client's Night controller).
+	local shutter = Instance.new("Folder")
+	shutter.Name = "Shutter"
+	for i = 0, 10 do
+		local slat = part(shutter, v(x * 2 - 2, 4, 1.2), v(0, 2 + i * 4, z1 + 3.2), if i == 0 then GOLD elseif i % 2 == 0 then rgb(84, 104, 168) else rgb(104, 126, 196), { Name = `Slat{i}`, CanCollide = false, Transparency = 1 })
+		slat:SetAttribute("Row", i)
+	end
+	shutter.Parent = parent
 	local face = part(parent, v(61, 12.4, 1), v(0, 47, z1 + 5.6), RED)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face, gui.SizingMode, gui.PixelsPerStud, gui.LightInfluence = Enum.NormalId.Back, Enum.SurfaceGuiSizingMode.PixelsPerStud, 20, 0
 	gui.Parent = face
-	text(gui, "PUNCH ZONE", UDim2.fromScale(0.94, 0.8), SNOW, { Position = UDim2.fromScale(0.03, 0.1) })
+	face.Name = "ZoneSign"
+	gui.Name = "Gui"
+	text(gui, "PUNCH ZONE", UDim2.fromScale(0.94, 0.8), SNOW, { Position = UDim2.fromScale(0.03, 0.1), Name = "Words" })
 	for _, s in { -1, 1 } do
 		local glove = Gloves.build(if s < 0 then 3 else 5, 4.6)
 		glove:PivotTo(cf(s * 39, 47, z1 + 6) * ang(0, s * math.pi / 2, 0))
@@ -657,6 +668,123 @@ local function upgrade(parent, at, name, color)
 	return { face = face, prompt = prompt, gui = gui }
 end
 
+-- Builds the punching bag for a level, replacing the old one. Later bags are bigger and carry more magic.
+function MapBuilder.bag(plot, level: number)
+	local old = plot.folder:FindFirstChild("BagStand")
+	if old then
+		old:Destroy()
+	end
+	local tier = Rules.bagTier(level)
+	local look = Config.Bags[tier]
+	local k = 1.3 + 0.78 * (level - 1) / (Config.Bag.MaxLevel - 1)
+	local at = plot.cf * cf(33, 0, -PD / 2 - 8)
+	local up = ang(0, 0, math.pi / 2)
+	local METAL = { CanCollide = false, Material = Enum.Material.Metal, MaterialVariant = "" }
+	local swing
+	local stand = scaled(plot.folder, at, k, "BagStand", function(bag)
+		local base = if tier <= 2 then rgb(44, 110, 230) else look.main:Lerp(rgb(30, 30, 60), 0.35)
+		part(bag, v(6.4, 0.8, 6.4), v(0, 0.4, 0), base)
+		part(bag, v(6.8, 0.3, 6.8), v(0, 0.2, 0), look.glow, NEON)
+		part(bag, v(1.1, 13, 1.1), v(0, 6.5, 2.6), rgb(96, 104, 126))
+		part(bag, v(1.1, 1.1, 4.2), v(0, 12.6, 1), rgb(96, 104, 126))
+		part(bag, v(1.6, 1.6, 1.6), v(0, 12.6, 2.6), look.band)
+		if tier >= 3 then
+			part(bag, v(0.5, 11, 0.3), v(0, 6.5, 1.95), look.glow, NEON)
+		end
+		swing = Instance.new("Model")
+		swing.Name = "Bag"
+		swing.Parent = bag
+		local core = part(swing, v(6, 3.6, 3.6), cf(0, 6.6, -0.4) * up, look.main, { Shape = Enum.PartType.Cylinder, Name = "Core" })
+		for i, y in { 3.8, 6.6, 9.4 } do
+			part(swing, v(0.7, 3.8, 3.8), cf(0, y, -0.4) * up, look.band, if tier >= 4 and i ~= 2 then { Shape = Enum.PartType.Cylinder, Name = "Band", Material = Enum.Material.Neon, MaterialVariant = "" } else { Shape = Enum.PartType.Cylinder, Name = "Band" })
+		end
+		part(swing, v(1.2, 1.2, 0.3), v(0, 8, -2.2), look.glow, { Name = "Badge" })
+		part(swing, v(0.4, 3, 0.4), v(0, 11.2, -0.4), rgb(200, 206, 220), { Name = "Chain" })
+		local function around(n, radius, y, fn)
+			for i = 1, n do
+				local a = i / n * math.pi * 2 + 0.3
+				fn(cf(0, y, -0.4) * ang(0, a, 0) * cf(0, 0, -radius), i)
+			end
+		end
+		if tier == 2 then
+			for _, y in { 5.2, 8 } do
+				around(8, 1.82, y, function(spot)
+					part(swing, v(0.45, 0.45, 0.3), spot, GOLD, METAL)
+				end)
+			end
+		elseif tier == 3 then
+			for _, y in { 5.2, 8 } do
+				around(7, 2.05, y, function(spot)
+					part(swing, v(0.75, 0.75, 0.7), spot * ang(0, 0, math.pi / 4), rgb(214, 222, 240), METAL)
+					part(swing, v(0.4, 0.4, 0.8), spot * cf(0, 0, -0.6) * ang(0, 0, math.pi / 4), look.band, METAL)
+				end)
+			end
+		elseif tier == 4 then
+			around(9, 1.9, 9.9, function(spot, i)
+				part(swing, v(0.7, 2 + i % 3 * 0.6, 0.7), spot * ang(-0.5, 0.6, 0), rgb(190, 244, 255), { CanCollide = false, Material = Enum.Material.Glass, MaterialVariant = "", Transparency = 0.15 })
+			end)
+			around(7, 1.8, 3.3, function(spot, i)
+				part(swing, v(0.6, 1.6 + i % 2 * 0.8, 0.6), spot * ang(0.4, 0.6, math.pi), rgb(150, 228, 255), { CanCollide = false, Material = Enum.Material.Glass, MaterialVariant = "", Transparency = 0.15 })
+			end)
+		elseif tier == 5 then
+			for _, y in { 4.6, 5.6, 7.6, 8.5 } do
+				around(5, 1.78, y, function(spot, i)
+					part(swing, v(1.5, 0.2, 0.2), spot * ang(0, 0, if i % 2 == 0 then 0.7 else -0.6), look.glow, NEON)
+				end)
+			end
+			around(6, 1.5, 10.2, function(spot, i)
+				part(swing, v(0.8, 1.6 + i % 2 * 0.7, 0.8), spot * ang(-0.25, 0.7, 0), if i % 2 == 0 then look.glow else rgb(255, 214, 60), NEON)
+			end)
+		elseif tier >= 6 then
+			around(6, 1.85, 6.6, function(spot, i)
+				part(swing, v(0.24, 2.2, 0.2), spot * cf(0, 0.9, 0) * ang(0, 0, 0.35), look.glow, NEON)
+				part(swing, v(0.24, 2.2, 0.2), spot * cf(0.1, -0.9, 0) * ang(0, 0, 0.35), look.glow, NEON)
+			end)
+		end
+		if tier >= 4 then -- things that circle the bag; each device turns them
+			local orbit = Instance.new("Model")
+			orbit.Name = "Orbit"
+			orbit.Parent = bag
+			local hub = part(orbit, v(0.2, 0.2, 0.2), v(0, 6.6, -0.4), look.glow, { Transparency = 1, CanCollide = false, CanQuery = false })
+			orbit.PrimaryPart = hub
+			local n = tier - 1
+			for i = 1, n do
+				local spot = cf(0, 6.6 + math.sin(i * 2) * 1.6, -0.4) * ang(0, i / n * math.pi * 2, 0) * cf(0, 0, -3.4)
+				if tier == 7 then
+					part(orbit, v(1, 1, 0.3), spot * ang(0, 0, math.pi / 4), rgb(255, 240, 140), NEON)
+					part(orbit, v(0.9, 0.9, 0.34), spot, rgb(255, 240, 140), NEON)
+				else
+					part(orbit, v(0.7, 1.5, 0.7), spot * ang(0.4, 0.8, 0.3), look.glow, NEON)
+				end
+			end
+			if tier >= 6 then
+				for i = 1, 20 do
+					part(orbit, v(1.2, 0.16, 0.16), cf(0, 6.6, -0.4) * ang(0.32, 0, 0) * ang(0, i / 20 * math.pi * 2, 0) * cf(0, 0, -3.7), look.band, NEON)
+				end
+			end
+		end
+		swing.PrimaryPart = core
+	end)
+	local core = swing.PrimaryPart
+	core.PivotOffset = core.CFrame:Inverse() * at * cf(0, 12.4 * k, -0.4 * k)
+	if tier >= 3 then
+		local motes = Instance.new("ParticleEmitter")
+		motes.Color = ColorSequence.new(look.glow:Lerp(SNOW, 0.35), look.glow)
+		motes.LightEmission, motes.LightInfluence = 1, 0
+		motes.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5 + tier * 0.08), NumberSequenceKeypoint.new(1, 0) })
+		motes.Lifetime, motes.Speed = NumberRange.new(0.8, 1.8), NumberRange.new(2, 6)
+		motes.SpreadAngle = Vector2.new(180, 180)
+		motes.Acceleration = v(0, if tier == 4 then -5 elseif tier == 5 then 11 else 3, 0)
+		motes.Rate = tier * 5
+		motes.Parent = core
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Shadows = look.glow, 9 + tier * 2, 0.6 + tier * 0.15, false
+		light.Parent = core
+	end
+	stand:SetAttribute("Tier", tier)
+	return stand
+end
+
 -- One player's pen, with its punching bag and upgrades out front. Local -Z faces the boxing lane.
 local function plot(map, index)
 	-- The first two are in the middle, the rest fill outward.
@@ -712,35 +840,13 @@ local function plot(map, index)
 	gui.Parent = post
 	local owner = text(gui, "", UDim2.fromScale(1, 0.6), SNOW)
 	local income = text(gui, "", UDim2.fromScale(1, 0.4), rgb(110, 255, 90), { Position = UDim2.fromScale(0, 0.6) })
-	-- Punching bag. Built standing at the origin, then scaled up in its corner.
 	local front = -PD / 2
-	local bagAt = at * cf(30, 0, front - 8)
-	local swing
-	local up = ang(0, 0, math.pi / 2)
-	scaled(folder, bagAt, 1.45, "BagStand", function(bag)
-		part(bag, v(6.4, 0.8, 6.4), v(0, 0.4, 0), rgb(44, 110, 230))
-		part(bag, v(6.8, 0.3, 6.8), v(0, 0.2, 0), GOLD, NEON)
-		part(bag, v(1.1, 13, 1.1), v(0, 6.5, 2.4), rgb(96, 104, 126))
-		part(bag, v(1.1, 1.1, 4), v(0, 12.6, 1), rgb(96, 104, 126))
-		part(bag, v(1.6, 1.6, 1.6), v(0, 12.6, 2.4), GOLD)
-		swing = Instance.new("Model")
-		swing.Name = "Bag"
-		swing.Parent = bag
-		local core = part(swing, v(6, 3.6, 3.6), cf(0, 6.6, -0.4) * up, RED, { Shape = Enum.PartType.Cylinder, Name = "Core" })
-		for _, y in { 3.8, 6.6, 9.4 } do
-			part(swing, v(0.7, 3.8, 3.8), cf(0, y, -0.4) * up, SNOW, { Shape = Enum.PartType.Cylinder, Name = "Band" })
-		end
-		part(swing, v(1.2, 1.2, 0.3), v(0, 8, -2.2), GOLD, { Name = "Badge" })
-		part(swing, v(0.4, 3, 0.4), v(0, 11.2, -0.4), rgb(200, 206, 220), { Name = "Chain" })
-		swing.PrimaryPart = core
-	end)
-	swing.PrimaryPart.PivotOffset = swing.PrimaryPart.CFrame:Inverse() * bagAt * cf(0, 18, -0.6)
-	local train = (at * cf(30, 0, front - 16)).Position
+	local train = (at * cf(33, 0, front - 16)).Position
 	ring(folder, train, 7.5, rgb(255, 255, 255))
 	local slots, level
-	slots = upgrade(folder, at * cf(-35, 0, front - 4), "PenPad", rgb(255, 170, 40))
-	level = upgrade(folder, at * cf(-19, 0, front - 4), "BagPad", rgb(255, 170, 40))
-	return { index = index, map = map, cf = at, folder = folder, owner = owner, income = income, slots = slots, level = level, bag = swing, train = train, spawn = at * cf(0, 4, front - 26) }
+	slots = upgrade(folder, at * cf(-27, 0, front - 4), "PenPad", rgb(255, 170, 40))
+	level = upgrade(folder, at * cf(17.5, 0, front - 4), "BagPad", rgb(255, 170, 40))
+	return { index = index, map = map, cf = at, folder = folder, owner = owner, income = income, slots = slots, level = level, train = train, spawn = at * cf(0, 4, front - 26) }
 end
 
 local function cavern(map)

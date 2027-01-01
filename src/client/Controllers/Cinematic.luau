@@ -29,6 +29,11 @@ local skipped, listening = false, false
 function Cinematic.build(gui)
 	stage = make("Frame", { Name = "Cinema", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 30, Parent = gui })
 	black = make("Frame", { Name = "Black", Size = UDim2.new(1, 4000, 1, 4000), Position = UDim2.fromOffset(-2000, -2000), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, ZIndex = 30, Parent = stage })
+	stage:GetPropertyChangedSignal("Visible"):Connect(function()
+		if Cinematic.changed then
+			Cinematic.changed()
+		end
+	end)
 	skipLabel = Kit.text("TAP TO SKIP", 22, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), ZIndex = 40, Parent = stage })
 	Kit.hint(skipLabel, "cinema", Enum.KeyCode.ButtonA, { Position = UDim2.new(0.5, -158, 0.5, 0), Size = 38 })
 	UserInputService.InputBegan:Connect(function(input)
@@ -64,6 +69,7 @@ end
 local function ask(what)
 	skipLabel.Text = (if Input.mode == "touch" then "TAP" elseif Input.mode == "keyboard" then "CLICK" else "PRESS") .. " TO " .. what
 end
+Cinematic.changed = nil -- set by Main: called whenever a scene starts or ends
 function Cinematic.playing(): boolean
 	return stage ~= nil and stage.Visible
 end
@@ -202,9 +208,15 @@ local function reels(result)
 	end
 	local product = math.max(1, result.base)
 	local options = Config.Reels
+	local ticks = 0
 	return {
 		length = 0.75 + #result.reels * 0.3 + 0.55,
 		step = function(t)
+			-- The reels tick, climbing the scale as they slow down.
+			if t * 11 > ticks and t < columns[#columns].stopAt then
+				ticks = math.floor(t * 11) + 1
+				Sound.play("tick", 2 ^ (({ 0, 3, 5, 7, 10, 12, 15, 17 })[math.min(8, math.floor(t / columns[#columns].stopAt * 8) + 1)] / 12), 0.42)
+			end
 			for i, column in columns do
 				local left = math.max(0, column.stopAt - t)
 				local roll = left * (9 + i) -- slows into place
@@ -244,8 +256,7 @@ local function reels(result)
 							end
 						end
 					end)
-					Sound.play("ping", 0.8 + i * 0.14, 0.45)
-					Sound.play("click", 0.8, 0.6)
+					Sound.play("lock", 2 ^ (({ 0, 3, 5, 7, 10, 12, 15 })[i] / 12), 0.6)
 				end
 			end
 			local shine = label:FindFirstChildOfClass("UIGradient")
@@ -633,16 +644,18 @@ local function fly(seconds, a, b, extra)
 	end)
 end
 -- Sets up and tidies away one scene. The player stands still while it plays.
-local function scene(fn)
+local function scene(fn, early)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not root or stage.Visible then
+	if (not root and not early) or stage.Visible then
 		return
 	end
 	local camera = workspace.CurrentCamera
-	local held = root.Anchored
+	local held = root ~= nil and root.Anchored
 	stage.Visible, skipped, listening, skipLabel.Visible = true, false, true, true
 	black.BackgroundTransparency = 1
-	root.Anchored = true
+	if root then
+		root.Anchored = true
+	end
 	Music.ducked = true
 	ask("SKIP")
 	local ok, problem = pcall(fn, root)
@@ -651,7 +664,8 @@ local function scene(fn)
 	listening, skipped, stage.Visible = false, false, false
 	Sky.force(nil)
 	Music.ducked = false
-	if root.Parent then
+	root = root or (player.Character and player.Character:FindFirstChild("HumanoidRootPart"))
+	if root and root.Parent then
 		root.Anchored = held
 		camera.CFrame = CFrame.lookAt((root.CFrame * cf(0, 9, 18)).Position, root.Position + v(0, 3, 0))
 	end
@@ -661,30 +675,179 @@ local function scene(fn)
 	end
 end
 
--- The first thing you see: up the lane, over the pens, down to yourself.
-function Cinematic.welcome()
-	scene(function(root)
-		local back = Config.PenSize.Depth / 2 + 130
-		black.BackgroundTransparency = 0
-		blackout(1, 0.6)
-		Sound.play("swing", 0.5, 0.4)
-		fly(2.1, { v(-26, 34, -250), v(0, 12, -90), 74 }, { v(0, 40, -52), v(0, 40, 20), 66 })
-		if not skipped then
-			whiteout(0.5)
-			Sound.punch(1)
-			Fx.shake(0.8, 0.4)
-			local _, popA = words("BOX AN", 84, 0.34, C.White)
-			local _, popB = words("ANIMAL!", 128, 0.5, C.Gold, { Rotation = -3 })
-			popA(2.4, 0.25)
-			popB(3, 0.3)
-			for _, s in { -1, 1 } do
-				Fx.burst(v(s * 26, 44, 20), { C.Gold, C.Red, C.White }, 16, 30, 1.4)
+-- The opening: charge up the lane past roaring beasts, take a giant glove to the face, and meet the title.
+-- ready() is called once the first frame is up, so the loading card can fade away.
+function Cinematic.welcome(ready)
+	scene(function()
+		local Art = require(Shared.Art)
+		local casts = {}
+		local function cast(id, tall, at, offset)
+			local size = ModelLibrary.bounds(id)
+			local rig = Rig.new(id, { scale = tall / size.Y })
+			rig.model.Parent = workspace
+			table.insert(casts, { rig = rig, at = at, offset = offset })
+		end
+		local deep = -320
+		cast("z3r7", 26, cf(-27, 0, -236) * ang(0, math.pi + 0.5, 0), 0.1)
+		cast("z2r8", 24, cf(28, 0, -160) * ang(0, math.pi - 0.5, 0), 0.75)
+		cast("z1r8", 30, cf(-28, 0, -84) * ang(0, math.pi + 0.5, 0), 1.35)
+		local function play(now)
+			for _, one in casts do
+				local t = now - one.offset
+				if t > 0 and t < 1.7 then
+					Rig.act(one.rig, one.at, "roar", t, 1.7, now)
+				else
+					Rig.pose(one.rig, one.at, "idle", now)
+				end
 			end
 		end
-		fly(2.3, { v(0, 44, -38), v(0, 34, 40), 66 }, { v(0, 58, 30), v(0, 10, back), 70 })
-		clean()
-		local at = root.CFrame
-		fly(1.3, { v(0, 58, 30), v(0, 10, back), 70 }, { (at * cf(0, 9, 18)).Position, at.Position + v(0, 3, 0), 70 })
+		skipLabel.Visible = false
+		look(v(0, 9, deep), v(0, 12, deep + 60), 78)
+		play(0)
+		RunService.RenderStepped:Wait()
+		if ready then
+			ready()
+		end
+		Sound.play("bell", 1, 0.8)
+		Sound.play("riser", 0.55, 0.45)
+		task.delay(0.35, function()
+			skipLabel.Visible = stage.Visible
+		end)
+		local roared = 0
+		during(2.5, function(t, now)
+			local e = t * t * 0.55 + t * 0.45
+			local z = deep + 290 * e
+			look(v(math.sin(t * 7) * 7, 8 + math.sin(t * 5) * 2, z), v(math.sin(t * 7 + 0.9) * 10, 13, z + 50), 78 + t * 12)
+			play(now)
+			if roared < #casts and now > casts[roared + 1].offset then
+				roared += 1
+				Sound.play("roar", 0.8 + roared * 0.12, 0.75)
+				Fx.shake(0.5, 0.5)
+			end
+		end)
+		-- The glove
+		if not skipped then
+			local glove = Gloves.build(1, 7)
+			glove.Parent = workspace
+			Sound.play("lunge", 0.7, 0.9)
+			during(0.5, function(t)
+				local eye = v(0, 10, -30)
+				glove:PivotTo(CFrame.lookAt(v(0, 16 - 6 * t, 110 - 128 * t * t), eye) * ang(0, 0, t * 5))
+				look(eye, v(0, 12, 20), 90 - t * 16)
+			end)
+			glove:Destroy()
+		end
+		for _, one in casts do
+			one.rig.model:Destroy()
+		end
+		table.clear(casts)
+		-- The title
+		local line = Config.Hub.Length - Config.PenSize.Depth - 24
+		for i, id in if State.setting("fast") then { "z1r4", "z1r8", "z4r5" } else { "z1r5", "z3r7", "z1r4", "z1r8", "z4r5", "z3r6" } do
+			local n = if State.setting("fast") then 3 else 6
+			cast(id, if i % 2 == 0 then 25 else 17, cf((i - (n + 1) / 2) * 31, 0, line + (i % 2) * -9), i * 0.28)
+		end
+		skipped = false
+		whiteout(1)
+		Sound.play("ko", 0.85, 1)
+		Sound.play("win", 1, 0.8)
+		Fx.shake(2.2, 0.6)
+		local holder = make("Frame", { Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.36), Size = UDim2.fromOffset(800 * Kit.k, 469 * Kit.k), BackgroundTransparency = 1, ZIndex = 36, Parent = stage })
+		if Art.logo then
+			make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art.logo, ScaleType = Enum.ScaleType.Fit, ZIndex = 36, Parent = holder })
+		else
+			Kit.text("BOX AN", 110 * Kit.k, { Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.32), ZIndex = 36, Parent = holder }, 10)
+			Kit.text("ANIMAL!", 160 * Kit.k, { Position = UDim2.fromScale(0, 0.44), Size = UDim2.fromScale(1, 0.4), TextColor3 = C.Gold, ZIndex = 36, Parent = holder }, 12)
+		end
+		local zoom = make("UIScale", { Scale = 3.2, Parent = holder })
+		Kit.tween(zoom, 0.34, { Scale = 1 }, Enum.EasingStyle.Back)
+		Fx.confetti(v(0, 34, line - 30), 70)
+		local said, LINES = 0, { { "TRAIN!", 0.2, C.Orange }, { "PUNCH!", 0.5, C.Red }, { "COLLECT!", 0.8, C.Green } }
+		local function orbit(now)
+			local a = -0.5 + now * 0.16
+			look(v(math.sin(a) * 86, 15 + now * 1.4, line - math.cos(a) * 86), v(0, 22, line), 62)
+			play(now)
+			holder.Rotation = math.sin(now * 2) * 1.2
+			if said < 3 and now > 0.7 + said * 0.42 then
+				said += 1
+				local item = LINES[said]
+				local _, pop = words(item[1], 64, 0.82, item[3], { Position = UDim2.fromScale(item[2], 0.82), Size = UDim2.fromOffset(440, 80), Rotation = (said - 2) * 4 })
+				pop(2.4, 0.2)
+				Sound.punch(0.5 + said * 0.14)
+				Fx.shake(0.6, 0.2)
+			end
+		end
+		during(4.6, function(_, now)
+			orbit(now)
+		end)
+		-- Down to you
+		skipped = false
+		Kit.tween(zoom, 0.25, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		for _, child in stage:GetChildren() do
+			if child ~= skipLabel and child ~= black and child ~= holder then
+				child:Destroy()
+			end
+		end
+		skipLabel.Visible = false
+		Sound.play("swing", 0.6, 0.5)
+		local eye, aim = workspace.CurrentCamera.CFrame.Position, v(0, 22, line)
+		local patience = os.clock()
+		local root
+		repeat -- a slow phone may still be putting the player together
+			root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not root then
+				RunService.RenderStepped:Wait()
+			end
+		until root or os.clock() - patience > 8
+		if root then
+			local at = root.CFrame
+			fly(1.1, { eye, aim, 62 }, { (at * cf(0, 9, 18)).Position, at.Position + v(0, 3, 0), 70 }, function(_, now)
+				play(4.6 + now)
+			end)
+		end
+		for _, one in casts do
+			one.rig.model:Destroy()
+		end
+	end, true)
+end
+
+-- A new kind of bag: it drops onto its stand and shows off.
+function Cinematic.bag(tier: number)
+	local look0 = Config.Bags[tier]
+	scene(function()
+		local pens = game:GetService("ReplicatedStorage"):FindFirstChild("Pens")
+		local plot = tostring(player:GetAttribute("Plot"))
+		local pen = pens and pens:FindFirstChild(plot)
+		if not pen then
+			return
+		end
+		local at = pen:GetAttribute("Origin") * cf(33, 0, -Config.PenSize.Depth / 2 - 8)
+		local function from(x, y, z)
+			return (at * cf(x, y, -z)).Position
+		end
+		local stop = Fx.rays(from(0, 11, -4), look0.glow, 26, 14)
+		Sound.play("riser", 1.3, 0.5)
+		during(0.7, function(t)
+			look(from(10 - t * 4, 5, 34 - t * 8), from(0, 10, 0), 62)
+		end)
+		whiteout(0.7)
+		Sound.play("ko", 0.9, 0.9)
+		Sound.play("level", 1, 0.8)
+		Fx.shake(1.3, 0.5)
+		Fx.ring(cf(from(0, 0.4, 0)), look0.glow, 34, 0.9, nil, 4)
+		Fx.burst(from(0, 11, 0), { look0.glow, look0.band, C.White }, 30, 34, 1.3)
+		local _, popA = words("NEW PUNCHING BAG", 38, 0.76, C.White)
+		local _, popB = words(look0.name, 80, 0.86, look0.glow)
+		popA(1.8)
+		popB(2.6, 0.26)
+		during(2.1, function(t, now)
+			local a = -0.5 + t
+			look(from(math.sin(a) * 24, 6 + t * 3, math.cos(a) * 24), from(0, 10.5, 0), 60)
+			if now > 0.5 and now < 0.55 then
+				World.knock(tonumber(plot) or 0, 7)
+			end
+		end)
+		stop()
 	end)
 end
 
@@ -727,6 +890,7 @@ function Cinematic.glove(tier: number)
 		if not boxer then
 			return
 		end
+		task.delay(0.75, Sound.play, "shine", 1, 0.7)
 		local home = root.CFrame
 		boxer.root.CFrame = home
 		local glove = Gloves.build(tier, 0.85)
@@ -845,7 +1009,7 @@ function Cinematic.boss(rig, at: Vector3, tall: number)
 				named = true
 				whiteout(0.3)
 				Fx.shake(1.4, 1)
-				Sound.play("bass", 0.3, 1)
+				Sound.play("roar", 0.7, 1)
 				local _, popA = words("FROSTMAW", 116, 0.76, C.Cyan)
 				local _, popB = words("GUARDIAN OF THE FROST CAVERN", 30, 0.87, C.White)
 				popA(2.8, 0.25)
@@ -936,7 +1100,7 @@ function Cinematic.hatch(list)
 					egg.set(spot * ang(0, 0, math.sin(now * 5) * 0.03), gap)
 					look(from(5 - knock, 4, 27 - knock * 3 - t * 1.5), ground + v(0, high * 0.5, 0), 62 - knock * 4)
 				end)
-				Sound.play("click", 0.7 + knock * 0.2, 0.7)
+				Sound.play("crack", 0.8 + knock * 0.14, 0.9)
 				Sound.punch(0.3 + size * 0.5)
 				Fx.shake(0.5 + size, 0.3)
 				local hue = C.White:Lerp(rare.color, size)
@@ -953,7 +1117,7 @@ function Cinematic.hatch(list)
 				end)
 			end
 			-- It lifts off, spins, and can't hold any longer.
-			Sound.play("swing", 0.6, 0.7)
+			Sound.play("riser", 1.1, 0.5)
 			during(if quick then 0.35 else 0.85, function(t, now)
 				egg.set(spot * cf(math.sin(now * 70) * 0.12 * t, smooth(t) * 5, 0) * ang(0, now * now * 16, 0), gap + t * t * 0.16)
 				egg.lamp.Brightness = 4 + t * 8
@@ -965,9 +1129,8 @@ function Cinematic.hatch(list)
 			skipped = false
 			egg.light:Destroy()
 			whiteout(0.95)
-			Sound.punch(1)
-			Sound.play("win", 1, 0.5)
-			Sound.chime(3 + animal.rarity, 0.9)
+			Sound.play("hatch", 1, 1)
+			task.delay(0.5, Sound.play, "roar", 1.45 - animal.rarity * 0.07, 0.5)
 			local burst = ground + v(0, high * 0.5 + 5, 0)
 			Fx.flash(burst, rare.color, 34, 0.4)
 			Fx.ring(cf(ground + v(0, 0.4, 0)), rare.color, 44, 0.9, nil, 4)

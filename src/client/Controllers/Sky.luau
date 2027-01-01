@@ -8,11 +8,11 @@ local Sky = {}
 local rgb = Color3.fromRGB
 
 local MOODS = {
-	day = { clock = 14, ambient = rgb(128, 128, 148), outdoor = rgb(153, 158, 178), bright = 2.6, air = rgb(194, 224, 255), density = 0.2, tint = rgb(255, 255, 255), aurora = 0 },
-	night = { clock = 0, ambient = rgb(112, 112, 160), outdoor = rgb(128, 130, 190), bright = 1.7, air = rgb(40, 50, 140), density = 0.24, tint = rgb(236, 238, 255), aurora = 0.75 },
+	day = { clock = 14, ambient = rgb(150, 150, 166), outdoor = rgb(170, 174, 190), bright = 2.6, air = rgb(194, 224, 255), density = 0.2, tint = rgb(255, 255, 255), aurora = 0 },
+	night = { clock = 0, ambient = rgb(168, 168, 206), outdoor = rgb(176, 178, 222), bright = 2.1, air = rgb(40, 50, 140), density = 0.24, tint = rgb(236, 238, 255), aurora = 0.75 },
 	frost = { clock = 6.4, ambient = rgb(130, 146, 190), outdoor = rgb(150, 172, 216), bright = 2.2, air = rgb(176, 216, 255), density = 0.3, tint = rgb(236, 246, 255), aurora = 0.5 },
-	ember = { clock = 0, ambient = rgb(112, 66, 60), outdoor = rgb(116, 60, 52), bright = 1.2, air = rgb(130, 30, 20), density = 0.36, tint = rgb(255, 232, 220), aurora = 0 },
-	galaxy = { clock = 0, ambient = rgb(120, 92, 180), outdoor = rgb(130, 92, 196), bright = 1.5, air = rgb(104, 34, 196), density = 0.3, tint = rgb(246, 232, 255), aurora = 1 },
+	ember = { clock = 0, ambient = rgb(186, 128, 116), outdoor = rgb(190, 126, 112), bright = 1.6, air = rgb(130, 30, 20), density = 0.36, tint = rgb(255, 232, 220), aurora = 0 },
+	galaxy = { clock = 0, ambient = rgb(168, 140, 214), outdoor = rgb(176, 142, 224), bright = 1.8, air = rgb(104, 34, 196), density = 0.3, tint = rgb(246, 232, 255), aurora = 1 },
 }
 local forced, ribbons, snow = nil, {}, nil
 
@@ -77,8 +77,7 @@ local function pick(): string
 	elseif z < -10 and math.abs(workspace.CurrentCamera.CFrame.Position.X) < 200 then
 		return Config.Zones[math.clamp(math.floor(-z / Config.Lane.ZoneLength) + 1, 1, #Config.Zones)].sky
 	end
-	-- The hub swings between day and a starry night every four minutes.
-	return if workspace:GetServerTimeNow() % 480 < 240 then "day" else "night"
+	return if workspace:GetAttribute("Closed") then "night" else "day"
 end
 
 function Sky.start()

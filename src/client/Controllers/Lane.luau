@@ -140,8 +140,18 @@ function Lane.go()
 	if Lane.active or not player.Character or player:GetAttribute("Raiding") then
 		return
 	end
+	if workspace:GetAttribute("Closed") then
+		return Hud.toast("The punch zone is closed for the night", "info")
+	end
 	Kit.closeAll()
 	player.Character:PivotTo(cf(math.random(-14, 14), 4, 8))
+end
+-- Night has fallen. Whoever is between punches goes home; a punch in flight gets to finish.
+function Lane.closing()
+	if Lane.active and not playing then
+		auto = false
+		exit()
+	end
 end
 
 local function resume()
@@ -335,20 +345,9 @@ function Lane.build(gui)
 	Kit.text("FAR", 18, { Position = UDim2.new(0, 0, 0, -46), Parent = slider })
 	Kit.text("NEAR", 18, { Position = UDim2.new(0, 0, 1, 26), Parent = slider })
 
-	-- The big red button
-	local big = make("TextButton", { Name = "Box", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -26), Size = UDim2.fromOffset(212, 212), BackgroundColor3 = C.White, Parent = ui }, { Kit.corner(106), Kit.stroke(7, rgb(70, 0, 8)), Kit.gradient(rgb(255, 84, 74), rgb(176, 0, 18)) })
-	make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromScale(0.72, 0.36), BackgroundColor3 = C.White, BackgroundTransparency = 0.72, Parent = big }, { Kit.corner(60) })
-	Kit.icon("glove", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(112, 112), Parent = big })
-	Kit.text("BOX!", 40, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -18), Parent = big }, 5)
-	local bigScale = make("UIScale", { Parent = big })
-	big.InputBegan:Connect(function(input)
-		if touching(input) then
-			Kit.tween(bigScale, 0.06, { Scale = 0.88 })
-			punch()
-		end
-	end)
-	big.InputEnded:Connect(function()
-		Kit.tween(bigScale, 0.2, { Scale = 1 }, Enum.EasingStyle.Back)
+	-- Your own glove is the punch button
+	local big = Hud.glove({ Name = "Box", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -26), Size = UDim2.fromOffset(212, 212), Parent = ui }, function()
+		punch()
 	end)
 
 	local row = make("Frame", { Name = "Options", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -40, 1, -20), Size = UDim2.fromOffset(720, 60), BackgroundTransparency = 1, Parent = ui }, { Kit.list(12, true, Enum.HorizontalAlignment.Center) })
@@ -518,7 +517,7 @@ function Lane.start()
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			if root and State.data and not Lane.active then
 				local on = math.abs(root.Position.X) < Config.Lane.HalfWidth and root.Position.Z < 14 and root.Position.Z > -20
-				if on and armed and not player:GetAttribute("Raiding") then
+				if on and armed and not player:GetAttribute("Raiding") and not workspace:GetAttribute("Closed") and not Cinematic.playing() then
 					armed = false
 					enter()
 				elseif not on then

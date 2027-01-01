@@ -3,9 +3,11 @@
 A Roblox game: train at your punching bag, step up to the line, and launch a rocket glove at wild animals. Each one gets punched into a gift box that grows while your luck rolls, then joins your pen and earns cash.
 
 - 55 mythical animals in 6 zones, 6 sizes, 6 mutations, with about 20 kinds of face. Each zone has its own magic, and rarer animals carry more: runes, armour, crowns, light rings, circling shards
-- Cinematics: welcome flyover, every punch, egg hatching, new zones, new gloves, rebirth and the boss entrance. All can be skipped
+- Cinematics: a title card and opening scene the moment you join, every punch, new punching bags, egg hatching, new zones, new gloves, rebirth and the boss entrance. All can be skipped
 - Living pens: animals stroll, sit, nap, sniff, shake, leap, fly, roar, stomp and greet their owner
-- 12 gloves, punching bag levels, pen spots, rebirths, index, daily rewards, codes
+- Original sound effects and four music tracks, made by `tools/sounds.py`
+- A short night now and then: the punch zone shuts, training counts double, then a bell reopens it (`Config.Night`)
+- 12 gloves, 7 punching bags that grow every level, pen spots, rebirths, index, daily rewards, codes
 - Winter shop: 8 game passes, 14 products, Snowglobe Eggs with odds shown
 - Timed events, and the Frost Cavern boss fight for crystals
 
@@ -23,11 +25,11 @@ Everything works on touch, controller, and keyboard and mouse. Controller icons 
 | Animals, Rewards, Potions | RB, D-pad up, LB | F, H, P |
 | Settings, Odds | View, R3 | K, L |
 | Aim, move along the lane | Right stick, left stick | Drag, W and S |
-| Box, hit the bag | RT | Space or click the button |
+| Box, hit the bag | RT | Space or click the glove |
 | Lucky, Triple, Auto, Go home | X, Y, LB, B | 1, 2, 3, Q |
 | Punch Frostmaw | RT | F or click |
 | Upgrade boards | X | E |
-| Go train, go box | LT, RT | C, Z |
+| Throw a punch anywhere | RT | Z or click the glove |
 | Menus | A select, B close, right stick scrolls | Mouse, X closes |
 
 Buttons are set where they're used, with `Input.bind` and `Kit.hint`.
@@ -50,7 +52,7 @@ Store buttons say SOON until their item exists on Roblox.
 | `src/server/Services` | Saving, boxing, training, raids, shop, map. The server decides every catch. |
 | `src/client/Controllers` | Aiming, cinematics, effects, sky, pens |
 | `src/client/UI` | The UI kit, HUD and menus |
-| `tools` | `icons.py` draws icons and studs, `lowpoly.py` sculpts the animals, `petart.py` makes their pictures, plus uploads and store setup |
+| `tools` | `icons.py` draws icons and studs, `lowpoly.py` sculpts the animals, `petart.py` makes their pictures, `logo.py` paints the title, `sounds.py` composes the audio, plus uploads and store setup |
 | `tests` | `lune run tests/game.luau` (server and cheats), `lune run tests/pens.luau` (every animal act and a full pen), `lune run tests/ui.luau 844 332 touch` (client on any screen size, played with a controller and a keyboard) |
 
 Codes: `WINTER`, `KNOCKOUT`. Saving uses ProfileStore (Apache 2.0, in `vendor`).

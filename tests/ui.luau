@@ -48,7 +48,7 @@ for _, g in me.PlayerGui:GetChildren() do
 	g.AbsoluteSize = roblox.Vector2.new(W, H)
 end
 rig.step(2)
-local canvas = me.PlayerGui.Game.Canvas
+local canvas = me.PlayerGui.Game.Canvas.Screen
 
 -- Two-tone floors and walls are one textured part in the game. Previews draw the squares.
 local function squares(o, out)
@@ -188,6 +188,15 @@ end
 fail("start")
 fs.writeDir("build")
 rig.workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(-18, 17, 66), roblox.Vector3.new(-130, 22, 50))
+-- The punch zone shuts for a short night now and then. Waits for morning.
+function awaken()
+	local n = 0
+	while rig.workspace:GetAttribute("Closed") and n < 120 do
+		rig.step(0.5)
+		n += 1
+	end
+	rig.step(0.5)
+end
 local Cinema = rig.require(rig.client.Controllers.Cinematic)
 -- Waits for a scene to finish by itself. Afterwards the player must be free to move again.
 local function settle(where)
@@ -198,13 +207,18 @@ local function settle(where)
 	until (not Cinema.playing() and n > 1) or n > 60
 	rig.step(0.6)
 	assert(not Cinema.playing(), `{where} never ended`)
-	assert(canvas.Hud.Visible, `no HUD after {where}`)
+	assert(canvas.Visible and canvas.Hud.Visible, `no HUD after {where}`)
 	assert(not me.Character.HumanoidRootPart.Anchored, `stuck after {where}`)
 	fail(where)
 end
-assert(Cinema.playing(), "no welcome flyover")
-rig.step(0.9)
+assert(Cinema.playing(), "no opening")
+assert(not canvas.Visible, "menus showing during the opening")
+rig.step(0.05)
 shot("welcome", true)
+rig.step(0.25)
+shot("glovefly", true)
+rig.step(3)
+shot("title", true)
 settle("welcome")
 shot("hud", true)
 do -- what somebody sees the first time they join
@@ -235,6 +249,14 @@ rig.moveTo(me, pen:GetAttribute("Train") + roblox.Vector3.new(0, 3, 0))
 rig.step(3)
 fail("train")
 assert(me:GetAttribute("Training"), "training did not start")
+do -- hits the bag does by itself must not count as taps; tapping the glove must
+	a.taps = 0
+	local most = 0
+	for _ = 1, 30 do rig.step(0.1); most = math.max(most, a.taps) end
+	assert(most == 0, "automatic hits are counted as taps")
+	canvas.Hud.Glove.InputBegan:Fire({ UserInputType = roblox.Enum.UserInputType.Touch })
+	assert(a.taps == 1, "tapping the glove did not count")
+end
 shot("train", true)
 rig.moveTo(me, roblox.Vector3.new(0, 4, 40))
 rig.step(1)
@@ -267,9 +289,11 @@ canvas.Aim.Options.Auto.Activated:Fire()
 rig.step(12)
 fail("quick cinematic")
 assert(canvas.Hud.Visible, "a catch should end at home")
-canvas.Hud.Actions.Box.Activated:Fire()
+canvas.Hud.Glove.InputBegan:Fire({ UserInputType = roblox.Enum and roblox.Enum.UserInputType.Touch }) -- throws a punch into thin air
+awaken()
+rig.moveTo(me, roblox.Vector3.new(0, 4, 8))
 rig.step(4)
-assert(a.wild and next(a.wild), "the BOX! button did not reach the lane")
+assert(a.wild and next(a.wild), "could not get back into the lane")
 -- One staged catch so every branch of the full cinematic plays.
 local remotes = rig.game:GetService("ReplicatedStorage").Remotes
 local wildId
@@ -303,6 +327,33 @@ local function film(name, args, times)
 end
 film("zone", { "zone", 3 }, { 1.9 })
 settle("zone")
+-- Night falls: the shutter drops, the sign counts down, and the zone opens again in the morning.
+do
+	local n = 0
+	while not rig.workspace:GetAttribute("Closed") and n < 1200 do
+		rig.step(0.5)
+		n += 1
+	end
+	rig.moveTo(me, roblox.Vector3.new(0, 4, 8))
+	rig.step(3)
+	local shutter = rig.workspace.Map.Hub.Shutter
+	for _, slat in shutter:GetChildren() do
+		assert(slat.CanCollide and slat.Transparency == 0, "the shutter did not close")
+	end
+	assert(me.Character.HumanoidRootPart.Position.Z > 20, "locked inside the punch zone")
+	assert(string.find(rig.workspace.Map.Hub.ZoneSign.Gui.Words.Text, "OPENS IN"), "no countdown")
+	rig.workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(20, 16, 84), roblox.Vector3.new(0, 20, 18))
+	shot("night", true)
+	rig.workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(roblox.Vector3.new(-18, 17, 66), roblox.Vector3.new(-130, 22, 50))
+	awaken()
+	rig.step(2.5)
+	for _, slat in shutter:GetChildren() do
+		assert(not slat.CanCollide, "the shutter stayed shut")
+	end
+	fail("night")
+end
+film("bag", { "bag", 19 }, { 1.5 })
+settle("bag")
 film("glove", { "glove", 9 }, { 1.6 })
 settle("glove")
 film("rebirth", { "rebirth", 2 }, { 1.7, 1.3 })
@@ -410,6 +461,7 @@ for _, device in { "gamepad", "keyboard" } do
 	assert(not me:GetAttribute("Training"), "could not stop training")
 	-- Box
 	a.data.animals = {}
+	awaken()
 	rig.moveTo(me, roblox.Vector3.new(0, 4, 8))
 	rig.step(4)
 	assert(Control.context() == "lane", Control.context())
@@ -440,15 +492,17 @@ for _, device in { "gamepad", "keyboard" } do
 	local gap = me.Character:GetPivot().Position - pen:GetAttribute("Origin").Position
 	assert(gap.Magnitude < 90, `not back at the pen: {gap}`)
 	rig.step(1)
-	press(if device == "gamepad" then K.ButtonR2 else K.Z)
+	awaken()
+	rig.moveTo(me, roblox.Vector3.new(0, 4, 8))
 	rig.step(4)
-	assert(Control.context() == "lane" and next(a.wild), "the BOX! button did not reach the lane")
+	assert(Control.context() == "lane" and next(a.wild), "could not get back into the lane")
 	press(if device == "gamepad" then K.ButtonB else K.Q)
 	rig.step(0.5)
 	assert(Control.context() == "hub" and not Lane.active, "could not leave the lane")
-	press(if device == "gamepad" then K.ButtonL2 else K.C)
+	press(if device == "gamepad" then K.ButtonR2 else K.Z)
+	rig.moveTo(me, pen:GetAttribute("Train") + roblox.Vector3.new(0, 3, 0))
 	rig.step(1)
-	assert(Control.context() == "train", "the TRAIN button did not reach the bag")
+	assert(Control.context() == "train", "could not train again")
 	press(if device == "gamepad" then K.ButtonB else K.Q)
 	rig.step(1)
 end

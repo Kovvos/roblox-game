@@ -8,6 +8,7 @@ local Format = require(Shared.Format)
 local Rules = require(Shared.Rules)
 local MapBuilder = require(script.Parent.MapBuilder)
 
+local MapBuilder = require(script.Parent.MapBuilder)
 local PlotService = {}
 local plots = {}
 
@@ -56,6 +57,10 @@ function PlotService.refresh(session)
 		end
 	end
 	plot.pen:SetAttribute("Pen", HttpService:JSONEncode(list))
+	if plot.bagLevel ~= session.data.bag then
+		plot.bagLevel = session.data.bag
+		MapBuilder.bag(plot, plot.bagLevel)
+	end
 	plot.pen:SetAttribute("Bag", session.data.bag)
 	sign(plot, session)
 end

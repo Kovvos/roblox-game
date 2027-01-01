@@ -33,6 +33,10 @@ jobs = [('model', n, p) for p in sorted(glob.glob('assets/models/*.glb')) for n 
 for p in sorted(glob.glob('assets/art/*.png')):
     name, mark = os.path.basename(p)[:-4], hashlib.sha256(open(p, 'rb').read()).hexdigest()[:16]
     if pictures.get(name, {}).get('hash') != mark: jobs.append(('picture', name, p))
+sounds = read('assets/audio.json')
+for p in sorted(glob.glob('assets/audio/*.ogg')):
+    name = os.path.basename(p)[:-4]
+    if sounds.get(name, {}).get('hash') != mark_of(p): jobs.append(('audio', name, p))
 print(f'{len(jobs)} files to upload')
 if jobs and KEY:
     status, me = call('POST', f'{API}/api-keys/v1/introspect', json.dumps({'apiKey': KEY}).encode(), 'application/json')
@@ -40,16 +44,18 @@ if jobs and KEY:
     if not user: print(f'::warning::Could not read the API key owner ({status}). Nothing was uploaded.'); jobs = []
     kind = 'Image'
     for what, name, path in jobs:
-        if what == 'model': status, result = upload(name, path, 'Model', 'model/gltf-binary', user)
+        sort = {'model': ('Model', 'model/gltf-binary'), 'audio': ('Audio', 'audio/ogg')}.get(what)
+        if sort: status, result = upload(name, path, *sort, user)
         else:
             status, result = upload(name, path, kind, 'image/png', user)
             if status == 400 and kind == 'Image': kind = 'Decal'; status, result = upload(name, path, kind, 'image/png', user)
         for wait in (20, 40, 60): # Roblox limits uploads per minute
             if status not in (429, 500, 502, 503): break
-            time.sleep(wait); status, result = upload(name, path, 'Model' if what == 'model' else kind, 'model/gltf-binary' if what == 'model' else 'image/png', user)
+            time.sleep(wait); status, result = upload(name, path, *(sort or (kind, 'image/png')), user)
         if status == 200:
             print('uploaded', name, result, flush=True)
             if what == 'model': models[name] = result; marks[name] = mark_of(path)
+            elif what == 'audio': sounds[name] = {'hash': mark_of(path), 'asset': result}
             else: pictures[name] = {'hash': hashlib.sha256(open(path, 'rb').read()).hexdigest()[:16], 'asset': result, 'kind': kind}
         else:
             print(f'::warning::{name}: {status} {result}', flush=True)
@@ -57,6 +63,9 @@ if jobs and KEY:
 json.dump(marks, open('assets/model_hashes.json', 'w'), indent=1, sort_keys=True); json.dump(models, open('assets/models.json', 'w'), indent=1, sort_keys=True); json.dump(pictures, open('assets/pictures.json', 'w'), indent=1, sort_keys=True)
 with open('src/shared/ModelIds.luau', 'w') as f:
     f.write('-- Uploaded models by id. Filled in from assets/models.json by tools/upload.py.\nreturn {\n' + ''.join(f'\t{k} = {v},\n' for k, v in sorted(models.items())) + '}\n')
+json.dump(sounds, open('assets/audio.json', 'w'), indent=1, sort_keys=True)
+with open('src/shared/AudioIds.luau', 'w') as f:
+    f.write('-- Uploaded audio by name, written by tools/upload.py.\nreturn {' + ''.join(f' {k} = {v["asset"]},' for k, v in sorted(sounds.items())) + ' } :: { [string]: number }\n')
 link = lambda p: f"rbxassetid://{p['asset']}" if p['kind'] == 'Image' else f"rbxthumb://type=Asset&id={p['asset']}&w=420&h=420"
 with open('src/shared/Art.luau', 'w') as f:
     f.write('-- Uploaded pictures by name, written by tools/upload.py. Anything missing falls back to an emoji or a plain colour.\nreturn {\n' + ''.join(f'\t{k} = "{link(v)}",\n' for k, v in sorted(pictures.items())) + '}\n')

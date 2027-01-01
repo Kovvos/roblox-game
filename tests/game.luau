@@ -173,6 +173,33 @@ local again = rig.join("Ann", 11); rig.step(1.5)
 check("save comes back", S.get(again) and S.get(again).data.cash >= 777 and S.get(again).data.rebirths == 1)
 rig.step(500)
 
+-- Night: the punch zone shuts for a short while, training doubles, and it opens again by itself.
+do
+	local function waitFor(closed) local n = 0; while (rig.workspace:GetAttribute("Closed") == true) ~= closed and n < 1200 do rig.step(0.5); n += 1 end; return n / 2 end
+	waitFor(false); waitFor(true)
+	local owl = rig.join("Owl", 44); rig.step(1.5)
+	rig.fireAs(owl, "Ready"); rig.step(0.5)
+	local O = S.get(owl)
+	rig.moveTo(owl, V3.new(0, 4, 8)); rig.fireAs(owl, "Lane", true); rig.step(0.6)
+	check("punch zone refuses everyone at night", O.wild == nil and not owl:GetAttribute("Boxing"))
+	local slept = waitFor(false)
+	check("night is short", slept > 20 and slept < 40)
+	rig.fireAs(owl, "Lane", true); rig.step(0.6)
+	check("punch zone opens in the morning", O.wild ~= nil)
+	rig.fireAs(owl, "Lane", false); rig.step(0.5)
+	-- Bags: every kind is its own shape and bigger than the one before.
+	local tall = 0
+	for i, bag in Config.Bags do
+		O.data.bag = bag.level; rig.require(rig.server.Services.PlotService).refresh(O)
+		local stand
+		for _, f in rig.workspace.Map:GetChildren() do local s = f:FindFirstChild("BagStand"); if s and s:GetAttribute("Tier") == i then stand = s end end
+		local core = stand and stand.Bag.PrimaryPart
+		check(`bag {i} is bigger`, core ~= nil and core.Size.X > tall)
+		tall = core and core.Size.X or tall
+	end
+	O.data.bag = 1
+end
+
 -- Pacing: a steady player who taps now and then, buys what they can and boxes the rest of the time.
 local bot = rig.join("Bot", 33); rig.step(1.5)
 local P = S.get(bot)
@@ -185,6 +212,7 @@ while rig.now - began < 5 * 3600 and real.best < 6 do
 	real.power += Rules.hit(real, 0, 1) * 4 * 30
 	real.best = math.max(real.best, Rules.zones(real.power))
 	for _ = 1, 3 do
+		while rig.workspace:GetAttribute("Closed") or rig.workspace:GetAttribute("NightAt") - rig.workspace:GetServerTimeNow() < 3 do rig.step(1) end -- the zone is shut at night
 		rig.moveTo(bot, V3.new(0, 4, 8)); P.punchAt = 0; rig.fireAs(bot, "Lane", true); rig.step(0.6)
 		local pick
 		for u, one in P.wild do if not pick or Animals.ById[one.a].base > Animals.ById[P.wild[pick].a].base then pick = u end end
