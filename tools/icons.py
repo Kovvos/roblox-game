@@ -1,5 +1,6 @@
 """Draws every icon and texture in the game. Needs Chrome: python3 tools/icons.py"""
 import math, os, subprocess, sys, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import gloss as G0
 O='stroke="#0e0c16" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"'
 def g(i,a,b,x2=0,y2=1): return f'<linearGradient id="{i}" x1="0" y1="0" x2="{x2}" y2="{y2}"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient>'
 def star(cx,cy,R,r,n=5,rot=-90): return ' '.join(f'{cx+(R if i%2==0 else r)*math.cos(math.radians(rot+i*180/n)):.1f},{cy+(R if i%2==0 else r)*math.sin(math.radians(rot+i*180/n)):.1f}' for i in range(2*n))
@@ -17,6 +18,11 @@ def clover():
     return f'<defs>{g("l1","#a4ff5a","#1fae1c")}</defs><path d="M132 130 C140 176 160 204 186 226" fill="none" stroke="#0e0c16" stroke-width="34" stroke-linecap="round"/><path d="M132 130 C140 176 160 204 186 226" fill="none" stroke="#3ccf2a" stroke-width="13" stroke-linecap="round"/>'+''.join(f'<g transform="rotate({a} 128 124)"><path d="{leaf}" fill="url(#l1)" {O}/><path d="M128 112 L128 78" stroke="#128a14" stroke-width="7" stroke-linecap="round"/>{shine("M94 72 C98 62 106 58 112 60",.7,8)}</g>' for a in(20,110,200,290))
 def gift(a,b,r1,r2): return f'''<defs>{g('b1',a,b)}{g('r1',r1,r2)}</defs><path d="M42 118 H214 V226 H42 Z" fill="url(#b1)" {O}/><path d="M106 118 H150 V226 H106 Z" fill="url(#r1)" {O} stroke-width="9"/>
 <path d="M128 78 C70 78 54 22 88 20 C112 20 126 50 128 78 C130 50 144 20 168 20 C202 22 186 78 128 78 Z" fill="url(#r1)" {O}/><path d="M28 76 H228 V120 H28 Z" fill="url(#b1)" {O}/><path d="M104 76 H152 V120 H104 Z" fill="url(#r1)" {O} stroke-width="9"/>{shine("M44 92 H88")}'''
+def rainbow(i): return f'<linearGradient id="{i}" x1="0" y1="0" x2="1" y2="1">'+''.join(f'<stop offset="{k/5}" stop-color="{c}"/>' for k,c in enumerate(['#ff3b4e','#ff9d1c','#ffe62e','#3fe05a','#2fb4ff','#a04bff']))+'</linearGradient>'
+def rainglove(t=''): return glove('#ff3b3c','#b30f23','#ffffff','#cfd8eb',t).replace(f'url(#gmff3b3cb30f23)','url(#rbw)').replace('<defs>','<defs>'+rainbow('rbw'),1)
+def rainclover():
+    leaf='M128 122 C88 118 66 86 82 60 C96 40 122 46 128 66 C134 46 160 40 174 60 C190 86 168 118 128 122 Z'; cols=[('#ff6a5a','#d8101e'),('#ffe95a','#f5a800'),('#a4ff5a','#1fae1c'),('#6ab8ff','#1450e0')]
+    return '<defs>'+''.join(g(f'q{k}',*c) for k,c in enumerate(cols))+'</defs><path d="M132 130 C140 176 160 204 186 226" fill="none" stroke="#0e0c16" stroke-width="34" stroke-linecap="round"/><path d="M132 130 C140 176 160 204 186 226" fill="none" stroke="#f5b50f" stroke-width="13" stroke-linecap="round"/>'+''.join(f'<path d="{leaf}" fill="url(#q{k})" {O} transform="rotate({k*90-45} 128 124)"/>' for k in range(4))+''.join(f'<path d="M104 74 C108 64 114 62 118 64" transform="rotate({k*90-45} 128 124)" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="9" stroke-linecap="round"/>' for k in range(4))+glove(t='transform="translate(76 72) scale(.4)"')
 def snowcap(y): return f'<path d="M40 {y} C44 {y-26} 70 {y-30} 84 {y-18} C98 {y-34} 128 {y-36} 142 {y-20} C160 {y-34} 190 {y-30} 196 {y-14} C218 {y-18} 226 {y+4} 214 {y+12} C200 {y+22} 190 {y+8} 176 {y+16} C160 {y+28} 146 {y+10} 130 {y+16} C112 {y+26} 100 {y+10} 84 {y+18} C64 {y+26} 36 {y+22} 40 {y} Z" fill="#fff" {O} stroke-width="10"/>'
 I={
 'glove':glove(),
@@ -39,6 +45,10 @@ I={
 'spin':f'<defs>{g("a9","#ffffff","#dfe4f0")}</defs><g fill="none" stroke-linecap="round"><path d="M56 118 C60 66 112 40 160 62" stroke="#0e0c16" stroke-width="48"/><path d="M200 138 C196 190 144 216 96 194" stroke="#0e0c16" stroke-width="48"/></g><path d="M146 20 L216 72 L140 112 Z" fill="url(#a9)" {O}/><path d="M110 236 L40 184 L116 144 Z" fill="url(#a9)" {O}/><g fill="none" stroke="#ffffff" stroke-width="24" stroke-linecap="round"><path d="M56 118 C60 66 112 40 156 62"/><path d="M200 138 C196 190 144 216 100 194"/></g>',
 'arm':f'<defs>{g("m1","#ffd94a","#f59a10")}</defs><path d="M96 74 C118 96 116 120 108 140 C140 112 196 116 222 158 C236 190 214 226 176 228 H74 C36 226 22 196 32 160 L48 84 Z" fill="url(#m1)" {O}/><path d="M108 140 C122 158 150 160 164 146" fill="none" stroke="#b86406" stroke-width="9" stroke-linecap="round"/>'+shine("M150 132 C172 132 192 142 200 158",.7,10)+glove(t='transform="translate(-4 -14) scale(.56)"'),
 'home':f'<defs>{g("h1","#ffffff","#d5dcee")}</defs><path d="M128 34 L230 124 H200 V218 H56 V124 H26 Z" fill="url(#h1)" {O}/><path d="M106 218 V158 H150 V218 Z" fill="#3a4564" {O} stroke-width="9"/>',
+'star':f'<defs>{g("s1","#fff27a","#ffa20a")}</defs><polygon points="{star(128,134,112,58)}" fill="url(#s1)" stroke="#0e0c16" stroke-width="26" stroke-linejoin="round"/><polygon points="{star(128,134,100,54)}" fill="url(#s1)" stroke="url(#s1)" stroke-width="12" stroke-linejoin="round"/>'+shine("M100 104 C108 96 114 84 120 72",.85,10),
+'raingloves':rainglove('transform="rotate(-8 128 128)"'),
+'rainluck':'<g transform="translate(128 120) scale(1.36) translate(-128 -124)">'+rainclover()+'</g>',
+'autobox':f'<defs>{g("a7","#9dff7a","#16b02c")}</defs><g fill="none" stroke-linecap="round"><path d="M36 132 C34 60 120 16 190 52" stroke="#0e0c16" stroke-width="44"/><path d="M220 124 C222 196 136 240 66 204" stroke="#0e0c16" stroke-width="44"/></g><path d="M178 12 L238 76 L160 92 Z" fill="url(#a7)" {O}/><path d="M78 244 L18 180 L96 164 Z" fill="url(#a7)" {O}/><g fill="none" stroke="#46d84a" stroke-width="21" stroke-linecap="round"><path d="M36 132 C34 60 120 16 184 50"/><path d="M220 124 C222 196 136 240 72 206"/></g>'+glove(t='transform="translate(66 66) scale(.48)"'),
 'settings':f'<defs>{g("e1","#ffffff","#aab6cc")}</defs><polygon points="'+' '.join(f'{128+r*math.cos(math.radians(a)):.0f},{128+r*math.sin(math.radians(a)):.0f}' for k in range(8) for a,r in((k*45-15,108),(k*45+15,108),(k*45+20,82),(k*45+25,82)))+f'" fill="url(#e1)" {O}/><circle cx="128" cy="128" r="36" fill="#4a4a5e" {O}/>',
 'potion':f'<defs>{g("o1","#ff9bff","#8a1ff0")}</defs><path d="M102 40 H154 V96 C206 116 222 168 196 206 C176 236 80 236 60 206 C34 168 50 116 102 96 Z" fill="#e2efff" {O}/><path d="M58 146 C90 130 160 164 200 142 C212 168 208 190 192 206 C174 228 82 228 64 206 C48 188 48 166 58 146 Z" fill="url(#o1)"/><g fill="#fff" fill-opacity=".8"><circle cx="104" cy="184" r="12"/><circle cx="146" cy="196" r="8"/><circle cx="152" cy="170" r="6"/></g><path d="M92 18 H164 V48 H92 Z" fill="#b5713a" {O}/>{shine("M76 128 C82 116 92 110 102 106",.9,11)}',
 'lock':f'<path d="M76 116 V84 C76 20 180 20 180 84 V116" fill="none" stroke="#0e0c16" stroke-width="44"/><path d="M76 116 V84 C76 20 180 20 180 84 V116" fill="none" stroke="#dfe7f5" stroke-width="19"/><defs>{g("lk","#ffe45c","#ff9d0a")}</defs><path d="M46 108 H210 V228 H46 Z" fill="url(#lk)" {O}/><path d="M128 146 V190" stroke="#0e0c16" stroke-width="22" stroke-linecap="round"/>',
@@ -129,14 +139,24 @@ S['arrow']=sv(128,96,'<path d="M10 48 L62 10 V32 H116 V64 H62 V86 Z" fill="#ff3b
 S['beams']=sv(512,512,'<defs><radialGradient id="r"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>'+''.join(f'<path d="M256 256 L{256+250*math.cos(a-w):.0f} {256+250*math.sin(a-w):.0f} L{256+250*math.cos(a+w):.0f} {256+250*math.sin(a+w):.0f} Z" fill="url(#r)"/>' for a,w in((i/14*math.tau,.13 if i%2 else .07) for i in range(14))))
 S['star4']=sv(128,128,f'<polygon points="{star(64,64,62,13,4)}" fill="#fff"/>')
 S['hand']=sv(128,128,'<circle cx="64" cy="64" r="62" fill="#000" fill-opacity=".45"/><path d="M40 34 a16 16 0 1 1 26 8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M47 34 c0-9 13-9 13 0 v26 l26 7 c8 2 10 7 9 14 l-5 24 h-34 l-20-26 c-5-7 4-14 10-8 l1 1 Z" fill="#fff"/>')
+def shade(): # rounds off the twelve glove pictures: light from the upper left, a darker lower edge, a shine
+    import numpy as np; from PIL import Image, ImageFilter
+    for n in range(1,13):
+        p=f'assets/art/glove{n}.png'; im=Image.open(p).convert('RGBA'); a=np.asarray(im,float)/255; H,W=a.shape[:2]; y,x=np.mgrid[0:H,0:W]; x=x/W; y=y/H; c=a[...,:3]; ink=np.clip((c.max(-1)-.16)/.14,0,1)*(a[...,3]>.5)
+        solid=Image.fromarray((ink*255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)); edge=np.asarray(solid.filter(ImageFilter.GaussianBlur(W*.02)),float)/255; low=np.roll(edge,-int(W*.022),0)
+        light=1.2-.62*np.clip(np.hypot(x-.4,y-.3),0,1); k=light*(.66+.34*np.clip(np.minimum(edge,low)*1.5,0,1)); o=c*k[...,None]; o=o+(o-o.mean(-1,keepdims=True))*.22
+        up=np.clip(np.asarray(Image.fromarray((ink*255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(W*.012)),float)/255,0,1); rim=np.clip(up-np.roll(up,int(W*.02),0),0,1)*.9; sp=np.exp(-(((x-.45)/.13)**2+((y-.27)/.05)**2)*1.6)*.62
+        m=np.clip(rim+sp,0,1)*ink; o=o*(1-m[...,None])+m[...,None]; o=c*(1-ink[...,None])+o*ink[...,None]; Image.fromarray((np.clip(np.dstack([o,a[...,3]]),0,1)*255).astype(np.uint8)).save(p)
 if __name__=='__main__':
     import tempfile
     d=tempfile.mkdtemp()
     for k,(svg,w,h) in S.items():
         if sys.argv[1:] and k not in sys.argv[1:]: continue
+        if k in G0.I: continue # drawn by tools/gloss.py
         if k=='crate': continue # the egg picture is rendered by petart.py
         open(f'{d}/{k}.html','w').write(f'<body style="margin:0;background:transparent">{svg}')
         subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--default-background-color=00000000',f'--window-size={w},{h}',f'--screenshot={os.path.abspath("assets/art")}/{k}.png',f'file://{d}/{k}.html'],capture_output=True)
+    shade()
     # The stud material: a soft L on two sides of every stud, and only a whisper of height.
     import numpy as np; from PIL import Image, ImageFilter; from studs import stud
     a=np.tile(stud(256,0),(2,2)); k=.93*(1+np.where(a>0,a*.35,a*.62)); Image.fromarray(np.clip(np.stack([k*255]*3,-1),0,255).astype(np.uint8)).save('assets/art/studmap.png')

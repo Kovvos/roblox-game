@@ -7,6 +7,7 @@ local Gloves = require(Shared.Gloves)
 local Rules = require(Shared.Rules)
 local ModelLibrary = require(Shared.ModelLibrary)
 local Art = require(Shared.Art)
+local Scenery = require(script.Parent.Scenery)
 
 local MapBuilder = {}
 local v, rgb, cf, ang = Vector3.new, Color3.fromRGB, CFrame.new, CFrame.Angles
@@ -273,26 +274,7 @@ local function snowman(parent, at)
 	part(parent, v(2.3, 2, 2.3), at * cf(0, 10.6, 0), DARK, DECOR)
 end
 
-local PROPS = {
-	{ low = { "blossom", "tree", "tree", "flowers", "blossom" }, high = { "tree", "blossom" } },
-	{ low = { "cactus", "palm", "sandrock", "ribs" }, high = { "palm", "cactus" } },
-	{ low = { "snowpine", "crystal", "snowrock", "pine" }, high = { "snowpine", "spire" } },
-	{ low = { "cane", "gift", "snowpine", "blossom" }, high = { "blossom", "cane" } },
-	{ low = { "embercrystal", "deadtree", "ashrock" }, high = { "deadtree", "embercrystal" } },
-	{ low = { "starcrystal", "crystal", "mushroom" }, high = { "starcrystal", "autumn" } },
-}
 local GIFTS = { { rgb(236, 50, 70), GOLD }, { rgb(60, 170, 250), SNOW }, { rgb(50, 200, 90), RED }, { rgb(170, 80, 240), GOLD } }
-
-local function scatter(parent, id, at)
-	if id == "cane" then
-		cane(parent, cf(at) * ang(0, random:NextNumber(0, 6), 0), 15)
-	elseif id == "gift" then
-		local look = GIFTS[random:NextInteger(1, #GIFTS)]
-		gift(parent, cf(at) * ang(0, random:NextNumber(0, 6), 0), random:NextNumber(4, 8), look[1], look[2])
-	else
-		prop(parent, id, at, if id == "spire" then 0.95 elseif id == "ribs" then 0.9 else random:NextNumber(1.2, 1.9))
-	end
-end
 
 -- The way in is open. At night a gate of red light bars comes down across it (see the client's Night controller).
 local function entrance(parent)
@@ -349,20 +331,13 @@ local function lane(map)
 				cliff(home, CFrame.lookAt(v(side * (W + (half - 1) * 0.15), 0, z1 - (half - 0.5) * L / 2), v(0, 0, z1 - (half - 0.5) * L / 2)), L / 2, look)
 			end
 			for k = 0, 1 do
-				burrow(extra, face * cf(-L / 4 + k * L / 2 + 6, 0, 0), if n >= 5 then zone.top2 else rgb(140, 220, 255))
-			end
-			for k = 1, 5 do
-				local list = PROPS[n].low
-				scatter(extra, list[(k + side) % #list + 1], v(side * random:NextNumber(38, 47), 0, z1 - (k - 0.5) * L / 5 + random:NextNumber(-7, 7)))
-			end
-			for k = 1, 4 do
-				local list = PROPS[n].high
-				scatter(extra, list[k % #list + 1], v(side * (W + random:NextNumber(6, 13)), H + 2, z1 - (k - 0.5) * L / 4 + random:NextNumber(-8, 8)))
+				burrow(extra, face * cf(-25 + k * 50, 0, 0), if n >= 5 then zone.top2 else rgb(140, 220, 255))
 			end
 		end
+		Scenery.dress(extra, n, z1, { zone, zone.far })
 		if n == 5 then
 			for k = 1, 5 do
-				part(home, v(random:NextNumber(4, 9), 0.12, random:NextNumber(4, 9)), cf(random:NextNumber(-30, 30), 0.06, z1 - k * 26) * ang(0, k, 0), rgb(255, 116, 24), NEON)
+				part(home, v(0.3, 7 + k % 3 * 2, 7 + k % 3 * 2), cf(random:NextNumber(-30, 30), 0.06, z1 - k * 26) * ang(0, 0, math.pi / 2), rgb(255, 116, 24), { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, MaterialVariant = "", CanCollide = false, CanQuery = false, CanTouch = false, CastShadow = false })
 			end
 		elseif n == 3 or n == 4 then
 			for k = 1, 5 do

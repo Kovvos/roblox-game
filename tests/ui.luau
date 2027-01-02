@@ -104,6 +104,7 @@ local function dump(o)
 		elseif class == "ImageLabel" then
 			n.tint = rawget(o, "_props").ImageColor3 ~= nil and rgb(o.ImageColor3) or nil
 			n.shadow, n.image, n.tile, n.it = rawget(o, "_props").ImageColor3 ~= nil and o.ImageColor3.R == 0, o.Image, tostring(o.ScaleType):find("Tile") ~= nil and o.TileSize.X.Offset or nil, o.ImageTransparency
+			n.stretch = tostring(o.ScaleType):find("Stretch") ~= nil and (o.Name == "Backdrop" or o.Name == "Foil" or o.Name == "Pool")
 		elseif class == "ViewportFrame" then
 			n.parts, n.cam, n.dark = parts(o), { o:FindFirstChildOfClass("Camera").CFrame:GetComponents() }, rawget(o, "_props").ImageColor3 ~= nil
 			return n
@@ -291,6 +292,28 @@ for _, name in { "Shop", "Index", "Animals", "Gloves", "Potions", "Rebirth", "Re
 	rig.step(0.4)
 	fail(name)
 	shot(name)
+	-- The long lists again, further along.
+	local pages = ({ Shop = { { "FrostPack", "Passes" }, { "PassGrid" }, { "Lucky", "Power" }, { "Cash", "Free" } }, Gloves = { { "Glove7" }, { "Glove10" } } })[name]
+	if pages then
+		local list = Panels.made[name].root.Body.Scroll
+		local was = {}
+		for _, o in list:GetChildren() do
+			if o:IsA("GuiObject") then
+				was[o] = { o.Visible, o.LayoutOrder }
+			end
+		end
+		for n, page in pages do
+			local from = list[page[1]].LayoutOrder
+			for o, old in was do
+				o.Visible = old[1] and o.LayoutOrder >= from
+			end
+			rig.step(0.05)
+			shot(name .. n + 1)
+		end
+		for o, old in was do
+			o.Visible = old[1]
+		end
+	end
 	Panels.made[name].close()
 	rig.step(0.3)
 end

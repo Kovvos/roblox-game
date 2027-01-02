@@ -86,7 +86,7 @@ end
 
 -- Everything except the reels.
 function Rules.luck(data: Data, now: number, event: number): number
-	local pass = if data.passes.luck20 then 20 elseif data.passes.luck5 then 5 else 1
+	local pass = (if data.passes.luck20 then 20 else 1) * (if data.passes.luck5 then 5 else 1) -- both together make x100
 	return Config.Gloves[data.glove].luck * pass * (if Rules.boosted(data, "luck", now) then 2 else 1) * (1 + data.rebirths * Config.Rebirth.Luck) * (1 + Rules.discovered(data) * Config.IndexLuck) * event
 end
 

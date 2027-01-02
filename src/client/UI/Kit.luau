@@ -19,7 +19,7 @@ local HEAVY = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWei
 local ITALIC = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.Heavy, Enum.FontStyle.Italic)
 Kit.Round = Font.new("rbxasset://fonts/families/FredokaOne.json")
 local EMOJI = {
-	shop = "🛍️", index = "📖", paw = "🐾", gift = "🎁", power = "💪", cash = "💵", luck = "🍀", glove = "🥊", lucky = "🌟", crate = "🔮", crystal = "💎", auto = "🔁", triple = "🥊", crown = "👑", rebirth = "🏆",
+	snowegg = "🥚", down = "⬇️", shop = "🛍️", index = "📖", paw = "🐾", gift = "🎁", power = "💪", cash = "💵", luck = "🍀", glove = "🥊", lucky = "🌟", crate = "🔮", crystal = "💎", auto = "🔁", triple = "🥊", crown = "👑", rebirth = "🏆",
 	settings = "⚙️", potion = "🧪", lock = "🔒", timer = "⏱️", snow = "❄️", star = "⭐", target = "🎯", pack = "🎅",
 }
 
@@ -202,11 +202,11 @@ end
 
 -- Bright bevelled button. Returns { root, label, set }.
 function Kit.button(words, color, size, onClick, textSize, icon)
-	local root = make("TextButton", { Name = "Button", Text = "", AutoButtonColor = false, Selectable = true, BackgroundColor3 = C.White, Size = size }, { Kit.corner(6), Kit.stroke(3) })
+	local root = make("TextButton", { Name = "Button", Text = "", AutoButtonColor = false, Selectable = true, BackgroundColor3 = C.White, Size = size }, { Kit.corner(4), Kit.stroke(2.5) })
 	local fill = Kit.gradient(color:Lerp(C.White, 0.16), color:Lerp(C.Ink, 0.16))
 	fill.Parent = root
 	Kit.studs(root, 22, 0.88)
-	make("Frame", { Name = "Rim", Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), BackgroundTransparency = 1, Parent = root }, { Kit.corner(5), Kit.stroke(2, color:Lerp(C.White, 0.6)) })
+	make("Frame", { Name = "Rim", Size = UDim2.new(1, -4, 1, -4), Position = UDim2.fromOffset(2, 2), BackgroundTransparency = 1, Parent = root }, { Kit.corner(3), Kit.stroke(1.5, color:Lerp(C.White, 0.45)) })
 	local scale = make("UIScale", { Parent = root })
 	local label = Kit.text(words, textSize or 20, { Name = "Label", Size = UDim2.new(1, if icon then -(textSize or 20) - 20 else -10, 1, 0), Position = UDim2.fromOffset(if icon then (textSize or 20) + 14 else 5, 0), TextWrapped = true }, 2.5)
 	label.Parent = root
@@ -334,6 +334,102 @@ function Kit.card(size, a, b, props)
 	return frame
 end
 
+-- A shop card: strong colour, faint studs, a thin light edge.
+function Kit.plate(size, a, b, props, rotation)
+	local frame = make("Frame", { Size = size, BackgroundColor3 = C.White, ClipsDescendants = true }, { Kit.corner(4), Kit.stroke(2, a:Lerp(C.White, 0.5)), Kit.gradient(a, b, rotation or 90) })
+	Kit.studs(frame, 18, 0.92)
+	for key, value in props or {} do
+		frame[key] = value
+	end
+	return frame
+end
+
+-- Life for the fancy cards: pictures behind them, rainbow edges that travel, streaks of light, and sparkles.
+-- One loop moves them all, and it only works on what is on screen.
+local alive = {}
+local function living(object, step)
+	table.insert(alive, { object = object, step = step, at = #alive })
+	return object
+end
+local function showing(object)
+	while object and not object:IsA("LayerCollector") do
+		if object:IsA("GuiObject") and not object.Visible then
+			return false
+		end
+		object = object.Parent
+	end
+	return object ~= nil
+end
+game:GetService("RunService").RenderStepped:Connect(function()
+	local now = os.clock()
+	for i = #alive, 1, -1 do
+		local one = alive[i]
+		if not one.object.Parent then
+			table.remove(alive, i)
+		else
+			-- Whether it can be seen is checked a few times a second, not every frame.
+			if not one.look or now > one.look then
+				one.look, one.on = now + 0.2, showing(one.object)
+			end
+			if one.on then
+				one.step(now, one.at)
+			end
+		end
+	end
+end)
+function Kit.backdrop(parent, art, clear)
+	return make("ImageLabel", { Name = "Backdrop", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art[art] or "", ImageTransparency = clear or 0, ScaleType = Enum.ScaleType.Stretch, Parent = parent }, { Kit.corner(4) })
+end
+-- A sheet of hologram foil whose colours slide as you look at it.
+function Kit.foil(parent, clear)
+	local sheet = make("ImageLabel", { Name = "Foil", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art.holo or "", ImageTransparency = clear or 0.5, ScaleType = Enum.ScaleType.Stretch, Parent = parent }, { Kit.corner(4) })
+	local wash = make("UIGradient", { Rotation = 30, Parent = sheet })
+	return living(sheet, function(now, k)
+		local h = now * 0.12 + k * 0.1
+		wash.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHSV(h % 1, 0.45, 1)), ColorSequenceKeypoint.new(0.5, Color3.fromHSV((h + 0.33) % 1, 0.45, 1)), ColorSequenceKeypoint.new(1, Color3.fromHSV((h + 0.66) % 1, 0.45, 1)) })
+	end)
+end
+-- A rainbow running round the edge of a card.
+function Kit.rim(frame, thickness)
+	local edge = frame:FindFirstChildOfClass("UIStroke")
+	edge.Color, edge.Thickness = C.White, thickness or 3.5
+	local colors = Kit.rainbow(0)
+	colors.Parent = edge
+	living(frame, function(now)
+		colors.Rotation = (now * 110) % 360
+	end)
+	return frame
+end
+function Kit.sweep(parent, every)
+	local clip = make("Frame", { Name = "Sweep", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = parent.ZIndex + 1, Parent = parent })
+	local streak = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(-0.3, 0.5), Size = UDim2.new(0, 34, 3, 0), Rotation = 24, BackgroundColor3 = C.White, BackgroundTransparency = 0.5, BorderSizePixel = 0, ZIndex = parent.ZIndex + 1, Parent = clip }, { make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
+	living(clip, function(now, k)
+		streak.Position = UDim2.fromScale(-0.3 + ((now + k * 0.37) % (every or 2.6)) * 1.7, 0.5)
+	end)
+end
+function Kit.sparkle(parent, spots)
+	for n, s in spots do
+		local one = make("ImageLabel", { Name = "Twinkle", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(s[1], s[2]), Size = UDim2.fromOffset(s[3], s[3]), Image = Art.twinkle or "", ZIndex = 4, Parent = parent })
+		living(one, function(now, k)
+			local t = math.max(0, math.sin(now * 2.2 + k * 1.9 + n))
+			one.Size, one.Rotation = UDim2.fromOffset(s[3] * t, s[3] * t), now * 30
+		end)
+	end
+end
+-- Letters whose rainbow never stands still.
+function Kit.prismText(label)
+	Kit.rainbowText(label)
+	local gradient = label:FindFirstChildOfClass("UIGradient")
+	living(label, function(now)
+		local keys = {}
+		for i = 0, 5 do
+			keys[i + 1] = ColorSequenceKeypoint.new(i / 5, Color3.fromHSV((i / 6 - now * 0.25) % 1, 0.62, 1))
+		end
+		gradient.Color = ColorSequence.new(keys)
+	end)
+	return label
+end
+
 -- Sun rays behind an item.
 function Kit.rays(parent, color, count, props)
 	local holder = make("Frame", { Name = "Rays", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ClipsDescendants = true, Parent = parent })
@@ -387,67 +483,38 @@ function Kit.clear(parent)
 	end
 end
 
--- Snow piled on a top edge, with fairy lights hanging under it and a bow in the middle.
--- Lights stay off the first `clear` pixels, where the title is.
-function Kit.winter(parent, width, big, clear)
-	local top = make("Frame", { Name = "Winter", Size = UDim2.new(1, 0, 0, 0), BackgroundTransparency = 1, ZIndex = 6, Parent = parent })
-	local function puff(x, y, w, h, color, z)
-		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = color, ZIndex = z, Parent = top }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
-	end
-	local step = if big then 46 else 34
-	local n = math.floor(width / step)
-	for pass = 1, 3 do -- outline, then shade, then snow
-		for i = 0, n do
-			local x, h = 14 + i * (width - 28) / n, (if big then 26 else 18) + (i * 7 % 4) * 4
-			local grow = if pass == 1 then 7 else 0
-			puff(x, (if pass == 2 then -5 else -9), step * 1.45 + grow, h + grow, if pass == 1 then C.Ink elseif pass == 2 then rgb(176, 208, 246) else C.White, 5 + pass)
-		end
-	end
-	local bulbs = { rgb(255, 64, 64), rgb(90, 240, 80), rgb(255, 212, 40), rgb(70, 180, 255), rgb(255, 110, 220) }
-	local m = math.floor(width / 58)
-	for i = 0, m - 1 do
-		local x = (i + 0.5) * width / m
-		local y = 22 + math.abs(math.sin(i * 1.4)) * 6
-		if x > (clear or 0) and (not big or math.abs(x - width / 2) > 70) and x < width - (if big then 66 else 0) then
-			make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, 8), Size = UDim2.fromOffset(4, y - 8), BackgroundColor3 = rgb(20, 90, 44), ZIndex = 8, Parent = top })
-			make("Frame", { Name = "Bulb", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, y - 2), Size = UDim2.fromOffset(15, 20), BackgroundColor3 = bulbs[i % #bulbs + 1], ZIndex = 9, Parent = top }, { Kit.corner(8), Kit.stroke(2.5), make("Frame", { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(4, 6), BackgroundColor3 = C.White, BackgroundTransparency = 0.25, ZIndex = 10 }, { Kit.corner(3) }) })
-		end
-	end
-	if big then
-		Kit.icon("bow", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(150, 100), ZIndex = 11, Parent = top, Visible = Art.bow ~= nil })
-	end
-	return top
-end
-
 local current = nil
 -- Only one panel is ever open. Opening another closes the last.
-function Kit.panel(gui, title, icon, color, size, winter)
+function Kit.panel(gui, title, icon, color, size)
 	local shade = make("TextButton", { Name = title .. "Shade", Text = "", AutoButtonColor = false, Selectable = false, BackgroundColor3 = C.Ink, BackgroundTransparency = 1, Size = UDim2.new(1, 400, 1, 400), Position = UDim2.fromOffset(-200, -200), Visible = false, ZIndex = 4, Parent = gui })
-	local root = make("Frame", { Name = title, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 10), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = C.Slate, Visible = false, Active = true, ZIndex = 5, Parent = gui }, { Kit.corner(7), Kit.stroke(5) })
-	Kit.studs(root, 34, 0.93)
+	local root = make("Frame", { Name = title, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 10), Size = UDim2.fromOffset(size.X, size.Y), BackgroundColor3 = C.White, Visible = false, Active = true, ZIndex = 5, Parent = gui }, { Kit.stroke(3.5), Kit.gradient(rgb(54, 52, 70), rgb(32, 31, 42)) })
+	Kit.studs(root, 30, 0.95)
 	local scale = make("UIScale", { Parent = root })
-	local header = make("Frame", { Name = "Header", Size = UDim2.new(1, 0, 0, 64), BackgroundColor3 = C.White, ClipsDescendants = true, Parent = root }, { Kit.corner(7), Kit.stroke(4), Kit.gradient(color:Lerp(C.White, 0.28), color:Lerp(C.Ink, 0.1), 0) })
-	Kit.studs(header, 26, 0.85)
-	for i, x in { 0.36, 0.5, 0.58 } do
-		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.5), Size = UDim2.fromOffset(({ 60, 26, 14 })[i], 160), Rotation = 38, BackgroundColor3 = C.White, BackgroundTransparency = 0.72, Parent = header })
+	-- The bar on top is wider than the window under it, with the picture breaking out of its corner.
+	local header = make("Frame", { Name = "Header", Position = UDim2.fromOffset(-13, -6), Size = UDim2.new(1, 26, 0, 72), BackgroundColor3 = C.White, ZIndex = 3, Parent = root }, { Kit.stroke(3.5), Kit.gradient(color, color:Lerp(rgb(255, 255, 150), 0.42), 0) })
+	header.UIGradient.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, color:Lerp(C.Ink, 0.06)), ColorSequenceKeypoint.new(0.55, color:Lerp(rgb(255, 255, 190), 0.5)), ColorSequenceKeypoint.new(1, color:Lerp(C.Ink, 0.04)) })
+	local glass = make("Frame", { Name = "Glass", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, ZIndex = 3, Parent = header })
+	Kit.studs(glass, 20, 0.9)
+	for i, x in { 0.38, 0.5, 0.56 } do
+		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(x, 0.5), Size = UDim2.fromOffset(({ 46, 20, 9 })[i], 190), Rotation = 40, BackgroundColor3 = C.White, BackgroundTransparency = 0.66, BorderSizePixel = 0, ZIndex = 3, Parent = glass })
 	end
-	Kit.icon(icon, { Position = UDim2.fromOffset(12, 6), Size = UDim2.fromOffset(52, 52), ZIndex = 2, Parent = header })
-	local label = Kit.text(title, 34, { Size = UDim2.new(1, -170, 1, 0), Position = UDim2.fromOffset(74, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 2, Parent = header }, 4)
+	make("Frame", { Name = "Lip", Position = UDim2.new(0, 0, 1, -7), Size = UDim2.new(1, 0, 0, 7), BackgroundColor3 = color:Lerp(C.Ink, 0.3), BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 3, Parent = header })
+	make("Frame", { Name = "Shine", Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = C.White, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 3, Parent = header })
+	Kit.icon(icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(52, 31), Size = UDim2.fromOffset(84, 84), Rotation = -7, ZIndex = 4, Parent = header })
+	Kit.sweep(header, 4)
+	local label = Kit.text(title, 40, { Size = UDim2.new(1, -190, 1, -4), Position = UDim2.fromOffset(100, 0), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4, Parent = header }, 5)
 	local body = make("Frame", { Name = "Body", Size = UDim2.new(1, -24, 1, -84), Position = UDim2.fromOffset(12, 76), BackgroundTransparency = 1, Parent = root })
-	if winter then
-		Kit.winter(root, size.X, true, 330)
-	end
 	local panel = { root = root, body = body, title = label, visible = false, fit = 1 }
 	-- Lists get shorter on small screens. Anything that can't scroll is scaled to fit instead.
 	function panel.layout()
 		local canvas = Kit.size
-		local room = Vector2.new(canvas.X - (if panel.side then 170 else 24), canvas.Y - (if winter then 46 else 20))
+		local room = Vector2.new(canvas.X - (if panel.side then 190 else 50), canvas.Y - 34)
 		local tall = size.Y
 		if body:FindFirstChild("Scroll") and not panel.fixed then
 			tall = math.clamp(room.Y, 300, size.Y)
 		end
 		root.Size = UDim2.fromOffset(size.X, tall)
-		root.Position = UDim2.new(0.5, if panel.side then -48 else 0, 0.5, if winter then 14 else 6)
+		root.Position = UDim2.new(0.5, if panel.side then -48 else 0, 0.5, 8)
 		panel.fit = math.min(1, room.X / size.X, room.Y / tall)
 		scale.Scale = panel.fit
 	end
@@ -489,9 +556,10 @@ function Kit.panel(gui, title, icon, color, size, winter)
 		end)
 	end
 	shade.Activated:Connect(panel.close)
-	local close = Kit.button("X", C.Red, UDim2.fromOffset(54, 50), panel.close, 26)
+	local close = Kit.button("X", rgb(240, 20, 30), UDim2.fromOffset(56, 54), panel.close, 30)
 	close.root.Name = "Close"
-	close.root.Position = UDim2.new(1, -61, 0, 7)
+	close.root.Position = UDim2.new(1, -50, 0, 2)
+	close.root.UICorner.CornerRadius = UDim.new(0, 2)
 	Kit.hint(close.root, "panel", Enum.KeyCode.ButtonB)
 	close.root.ZIndex = 12
 	close.root.Parent = root

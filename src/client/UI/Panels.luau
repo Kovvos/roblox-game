@@ -49,10 +49,21 @@ local function pet(id, mutation, props, hidden)
 	return holder
 end
 
-local function heading(words, order, a, b)
-	local label = Kit.text(`-- {words} --`, 32, { LayoutOrder = order, Size = UDim2.new(1, 0, 0, if order == 1 then 58 else 42), TextYAlignment = if order == 1 then Enum.TextYAlignment.Top else Enum.TextYAlignment.Center }, 3.5)
-	Kit.gradient(a, b).Parent = label
-	return label
+-- A section title: a star either side, and lines that fade away to the edges.
+local function heading(words, order, color)
+	local home = make("Frame", { LayoutOrder = order, Size = UDim2.new(1, -8, 0, 40), BackgroundTransparency = 1 })
+	local label = Kit.text(words, 31, { Size = UDim2.fromScale(1, 1), TextColor3 = color:Lerp(C.White, 0.2), Parent = home }, 4)
+	local half = #words * 11.5 + 30
+	_ = label
+	for _, s in { -1, 1 } do
+		Kit.icon("star", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, s * half, 0.5, 0), Size = UDim2.fromOffset(34, 34), Parent = home })
+		for i = 0, 1 do
+			make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, s * (half + 30 + i * 14), 0.5, 0), Size = UDim2.fromOffset(11 - i * 4, 11 - i * 4), Rotation = 45, BackgroundColor3 = color, BorderSizePixel = 0, Parent = home })
+		end
+		local line = make("Frame", { AnchorPoint = Vector2.new(if s < 0 then 1 else 0, 0.5), Position = UDim2.new(0.5, s * (half + 54), 0.5, 0), Size = UDim2.new(0.5, -half - 56, 0, 3), BackgroundColor3 = color, BorderSizePixel = 0, Parent = home })
+		make("UIGradient", { Rotation = if s < 0 then 180 else 0, Transparency = NumberSequence.new(0, 1), Parent = line })
+	end
+	return home
 end
 
 -- A buy button that shows the live price, or SOON until the item exists on Roblox.
@@ -69,6 +80,9 @@ local function buyButton(kind, item, size, textSize)
 		end
 	end, textSize or 24)
 	button.root.Name = "Buy_" .. item.key
+	if ready then
+		Kit.sweep(button.root, 3.4)
+	end
 	return button
 end
 
@@ -92,16 +106,16 @@ local function oddsTable(parent, title, rows, order)
 end
 
 local function shop(gui, open)
-	local panel = Kit.panel(gui, "Winter Shop", "shop", C.Green, Vector2.new(800, 560), true)
+	local panel = Kit.panel(gui, "Shop", "shop", rgb(96, 226, 10), Vector2.new(820, 570))
 	panel.side = true
 	local cheapest = nil
 	-- A controller starts on the smallest purchase, so a stray press never lands on the biggest one.
 	panel.focus = function()
 		return if cheapest and cheapest.Parent.Visible then cheapest else nil
 	end
-	panel.body.Position, panel.body.Size = UDim2.fromOffset(12, 80), UDim2.new(1, -24, 1, -88)
+	panel.body.Position, panel.body.Size = UDim2.fromOffset(14, 68), UDim2.new(1, -24, 1, -72)
 	local scroll = Kit.scroll({ Name = "Scroll", Size = UDim2.fromScale(1, 1), Parent = panel.body })
-	local list = Kit.list(14)
+	local list = Kit.list(10)
 	list.Parent = scroll
 	Kit.pad(8, 6).Parent = scroll
 	local anchors = {}
@@ -109,115 +123,222 @@ local function shop(gui, open)
 		anchors[key] = object
 		object.Parent = scroll
 	end
-
-	section("Featured", heading("FEATURED", 1, rgb(255, 250, 120), rgb(255, 190, 30)))
-	-- Snowglobe Egg
-	local crate = Kit.card(UDim2.new(1, -8, 0, 292), rgb(28, 116, 214), rgb(14, 40, 120), { Name = "Crate", LayoutOrder = 2, Parent = scroll })
-	Kit.rays(crate, rgb(150, 220, 255), 9)
-	for i = 1, 26 do -- falling snow
-		local s = 5 + i % 4 * 3
-		make("Frame", { Position = UDim2.fromScale((i * 0.618) % 1, (i * 0.377) % 1), Size = UDim2.fromOffset(s, s), BackgroundColor3 = C.White, BackgroundTransparency = 0.35, Parent = crate }, { Kit.corner(8) })
+	local WIDE, CREAM = 780, rgb(255, 244, 214)
+	-- Words with one part in another colour.
+	local function line(parent, words, size, x, y, w, color, props)
+		local label = Kit.text(words, size, { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, size + 8), TextColor3 = color or C.White, Parent = parent }, math.max(2.5, size / 8))
+		for key, value in props or {} do
+			label[key] = value
+		end
+		return label
 	end
-	Kit.winter(crate, 750, false, 580)
-	local tag = Kit.card(UDim2.fromOffset(126, 36), C.White, C.White, { Position = UDim2.fromOffset(14, 34), Rotation = -4, ZIndex = 7, Parent = crate })
-	tag.UIGradient:Destroy()
-	Kit.rainbow().Parent = tag
-	Kit.text("WINTER", 22, { Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = tag })
-	Kit.text(Config.Crate.name, 34, { Position = UDim2.fromOffset(150, 30), Size = UDim2.fromOffset(420, 42), TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 7, Parent = crate }, 4)
-	Kit.text("One random winter animal in each egg", 17, { Position = UDim2.fromOffset(152, 70), Size = UDim2.fromOffset(420, 22), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(196, 234, 255), Parent = crate })
-	Kit.icon("crate", { Position = UDim2.fromOffset(12, 96), Size = UDim2.fromOffset(120, 126), Parent = crate })
+	-- A tilted flag in the corner of a card.
+	local function flag(parent, words, x, y, w, a, b, tilt)
+		local home = make("Frame", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, 32), Rotation = tilt or -4, BackgroundColor3 = C.White, ZIndex = 6, Parent = parent }, { Kit.corner(4), Kit.stroke(2.5), if a then Kit.gradient(a, b or a) else Kit.rainbow(0) })
+		Kit.text(words, 20, { Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = home }, 3)
+		return home
+	end
+	local function buy(kind, item, parent, x, y, w, h, size)
+		local b = buyButton(kind, item, UDim2.fromOffset(w, h), size)
+		b.root.Position, b.root.ZIndex, b.root.Parent = UDim2.fromOffset(x, y), 5, parent
+		b.label.ZIndex = 6
+		return b
+	end
+	local passButtons = {}
+	local function passBuy(key, ...)
+		local b = buy("pass", find(Config.Passes, key), ...)
+		passButtons[key] = passButtons[key] or {}
+		table.insert(passButtons[key], b)
+		return b
+	end
+
+	section("Featured", heading("FEATURED", 1, C.Gold))
+	local mega = Kit.plate(UDim2.fromOffset(WIDE, 142), rgb(240, 84, 206), rgb(156, 30, 168), { Name = "Mega", LayoutOrder = 2, Parent = scroll })
+	Kit.backdrop(mega, "prism")
+	Kit.foil(mega, 0.82)
+	Kit.rim(mega, 4)
+	Kit.sweep(mega)
+	Kit.sparkle(mega, { { 0.25, 0.2, 40 }, { 0.03, 0.82, 34 }, { 0.7, 0.86, 26 }, { 0.68, 0.16, 32 } })
+	Kit.icon("rainluck", { Position = UDim2.fromOffset(24, -2), Size = UDim2.fromOffset(150, 150), ZIndex = 3, Parent = mega })
+	flag(mega, "FOREVER!", 8, 8, 116, nil, nil, -3)
+	flag(mega, "x20", 138, 96, 62, rgb(250, 60, 70), rgb(200, 20, 40), 6)
+	line(mega, "MEGA LUCKY", 44, 200, 10, 360, CREAM)
+	line(mega, "x20 LUCK on every punch!", 24, 206, 62, 350, rgb(255, 226, 70))
+	line(mega, "Forever!", 23, 206, 96, 350, rgb(140, 255, 90))
+	passBuy("luck20", mega, 566, 44, 202, 74, 42)
+	local odds = Kit.button("ODDS", rgb(255, 110, 214), UDim2.fromOffset(70, 26), function()
+		open.Odds()
+	end, 15)
+	odds.root.Position, odds.root.ZIndex, odds.root.Parent = UDim2.fromOffset(698, 8), 5, mega
+
+	-- Snowglobe Egg
+	local crate = Kit.plate(UDim2.fromOffset(WIDE, 292), rgb(70, 50, 220), rgb(30, 14, 110), { Name = "Crate", LayoutOrder = 3, Parent = scroll })
+	Kit.backdrop(crate, "party")
+	Kit.rim(crate, 4)
+	Kit.sparkle(crate, { { 0.06, 0.4, 44 }, { 0.26, 0.5, 36 }, { 0.2, 0.9, 30 }, { 0.96, 0.1, 34 } })
+	for i = 1, 24 do -- falling snow
+		local s = 4 + i % 4 * 3
+		make("Frame", { Position = UDim2.fromScale((i * 0.618) % 1, (i * 0.377) % 1), Size = UDim2.fromOffset(s, s), BackgroundColor3 = C.White, BackgroundTransparency = 0.45, Parent = crate }, { Kit.corner(8) })
+	end
+	for i, words in { "WINTER", "EXCLUSIVE" } do
+		Kit.prismText(line(crate, words, 32, 10, i * 31 - 23, 224))
+	end
+	-- The egg stands in the spotlights: light behind it, a bright pool under it, and its own colours to match.
+	make("ImageLabel", { Name = "Halo", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(122, 176), Size = UDim2.fromOffset(330, 330), Image = Art.glow or "", ImageColor3 = rgb(255, 170, 255), ImageTransparency = 0.15, ZIndex = 2, Parent = crate })
+	make("ImageLabel", { Name = "Pool", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(122, 270), Size = UDim2.fromOffset(250, 54), Image = Art.glow or "", ImageColor3 = rgb(150, 240, 255), ScaleType = Enum.ScaleType.Stretch, ZIndex = 2, Parent = crate })
+	Kit.icon("snowegg", { Position = UDim2.fromOffset(28, 76), Size = UDim2.fromOffset(188, 204), ZIndex = 3, Parent = crate })
+	line(crate, Config.Crate.name, 36, 240, 8, 530, rgb(190, 236, 255))
+	line(crate, "One winter animal you can't catch anywhere else!", 19, 240, 50, 530)
 	for i, item in Config.Crate.list do
-		local w = 74 + i * 5
+		local w = 62 + i * 6
 		local rare = Config.Rarities[Animals.ById[item.id].rarity]
-		local slot = make("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(132 + (i - 1) * 84 + i * i * 2.2, 224), Size = UDim2.fromOffset(w, w + 14), BackgroundColor3 = C.Ink, BackgroundTransparency = 0.45, Parent = crate }, { Kit.corner(5), Kit.stroke(3, if i == 6 then C.Gold else C.Ink) })
+		local x = 240 + (i - 1) * 76 + (i * i - i) * 1.5
+		local slot = Kit.plate(UDim2.fromOffset(w, w + 12), rare.color:Lerp(rgb(30, 20, 70), 0.55), rare.color:Lerp(rgb(20, 12, 50), 0.82), { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(x, 222), ZIndex = 3, Parent = crate })
+		slot.UIStroke.Color, slot.UIStroke.Thickness = rare.color, if i >= 5 then 3 else 2
+		Kit.rays(slot, rare.color, 6)
+		if i == 6 then
+			Kit.foil(slot, 0.35)
+			Kit.rim(slot, 4)
+			Kit.sparkle(slot, { { 0.15, 0.15, 26 }, { 0.86, 0.3, 30 } })
+		end
 		pet(item.id, 1, { Parent = slot })
-		Kit.text(`{item.chance}%`, 19, { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, 0), Size = UDim2.new(1, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = rare.color, Parent = slot })
+		line(crate, `{item.chance}%`, 18 + i, x - 10, 222 - w - 12 - 27 - i, w + 20, if i == 6 then C.Gold else C.White, { ZIndex = 4 })
 	end
 	for i, key in { "crate10", "crate3", "crate1" } do
 		local item = find(Config.Products, key)
-		local w = ({ 250, 220, 180 })[i]
-		local b = buyButton("product", item, UDim2.fromOffset(w, 44), 25)
-		b.root.Position = UDim2.fromOffset(({ 38, 300, 532 })[i], 232)
-		b.root.Parent = crate
-		cheapest = b.root -- the list runs from 10 crates down to 1
-		Kit.text(if item.count == 1 then "1 egg" else `{item.count} eggs`, 14, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -3), ZIndex = 3, Parent = b.root })
+		local b = buy("product", item, crate, ({ 244, 438, 616 })[i], 236, ({ 184, 168, 152 })[i], 46, 26)
+		cheapest = b.root -- the list runs from 10 eggs down to 1
+		flag(crate, if item.count == 1 then "x1" else `x{item.count}`, ({ 234, 428, 606 })[i], 224, 50, rgb(255, 196, 40), rgb(255, 130, 20), -6)
 	end
-	local blocked = Kit.text("Eggs aren't sold in your region. Win crystals in the Frost Cavern and trade them for eggs instead!", 19, { Name = "Blocked", LayoutOrder = 2, Size = UDim2.new(1, -40, 0, 50), TextWrapped = true, TextColor3 = rgb(170, 224, 255), Visible = false, Parent = scroll })
+	local blocked = Kit.text("Eggs aren't sold in your region. Win crystals in the Frost Cavern and trade them for eggs instead!", 19, { Name = "Blocked", LayoutOrder = 3, Size = UDim2.new(1, -40, 0, 50), TextWrapped = true, TextColor3 = rgb(170, 224, 255), Visible = false, Parent = scroll })
 
 	-- Frost Pack
-	local pack = Kit.card(UDim2.new(1, -8, 0, 188), rgb(214, 34, 60), rgb(118, 10, 40), { Name = "FrostPack", LayoutOrder = 3, Parent = scroll })
-	Kit.text("FROST PACK", 34, { Position = UDim2.fromOffset(18, 8), Size = UDim2.fromOffset(300, 42), TextXAlignment = Enum.TextXAlignment.Left, Parent = pack }, 4)
-	Kit.text("ONE PER PLAYER", 16, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 18), Size = UDim2.fromOffset(200, 22), TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.Gold, Parent = pack })
-	local items = { { "z3r2", "BIG FROSTED", "Frost Fox", C.Cyan }, { "cash", "1 HOUR", "of cash", C.Green }, { "power", "1 HOUR", "of power", C.Red }, { "lucky", "x3", "Lucky Punches", C.Purple } }
-	for i, item in items do
-		local slot = Kit.card(UDim2.fromOffset(112, 122), item[4]:Lerp(C.White, 0.1), item[4]:Lerp(C.Ink, 0.45), { Position = UDim2.fromOffset(18 + (i - 1) * 124, 54), Parent = pack })
+	local pack = Kit.plate(UDim2.fromOffset(WIDE, 306), rgb(58, 62, 92), rgb(34, 36, 58), { Name = "FrostPack", LayoutOrder = 4, Parent = scroll })
+	pack.UIStroke.Color = rgb(90, 190, 255)
+	local bar = Kit.plate(UDim2.fromOffset(WIDE, 54), rgb(70, 196, 255), rgb(20, 110, 226), { Parent = pack })
+	_ = bar
+	line(pack, "FROST PACK", 36, 20, 5, 300, CREAM, { TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 4 })
+	local once = make("Frame", { Position = UDim2.fromOffset(588, 10), Size = UDim2.fromOffset(178, 34), BackgroundColor3 = C.White, ZIndex = 4, Parent = pack }, { Kit.corner(17), Kit.stroke(2.5), Kit.gradient(rgb(255, 84, 84), rgb(214, 26, 44)) })
+	Kit.text("ONE TIME ONLY", 18, { Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = once }, 2.5)
+	for i, item in { { "z3r2", "BIG FROSTED", "FROST FOX", rgb(150, 70, 255) }, { "cash", "1 HOUR", "OF CASH", rgb(50, 196, 76) }, { "arm", "1 HOUR", "OF POWER", rgb(255, 130, 34) }, { "raingloves", "x3", "LUCKY PUNCHES", rgb(255, 196, 30) } } do
+		local slot = Kit.plate(UDim2.fromOffset(180, 160), item[4]:Lerp(C.White, 0.12), item[4]:Lerp(C.Ink, 0.22), { Position = UDim2.fromOffset(14 + (i - 1) * 191, 66), Parent = pack })
+		Kit.rays(slot, C.White, 7)
 		if i == 1 then
-			pet("z3r2", 3, { Size = UDim2.new(1, 0, 0, 76), Parent = slot })
+			pet("z3r2", 3, { Size = UDim2.new(1, 0, 0, 104), Parent = slot })
 		else
-			Kit.icon(item[1], { Position = UDim2.fromOffset(22, 6), Size = UDim2.fromOffset(68, 68), Parent = slot })
+			Kit.icon(item[1], { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(98, 98), Parent = slot })
 		end
-		Kit.text(item[2], 16, { Position = UDim2.fromOffset(0, 74), Parent = slot })
-		Kit.text(item[3], 14, { Position = UDim2.fromOffset(0, 95), Parent = slot })
+		line(slot, item[2], if i == 1 then 22 else 28, 0, if i == 1 then 104 else 99, 180)
+		line(slot, item[3], 17, 0, 131, 180)
 	end
-	local packBuy = buyButton("product", find(Config.Products, "frostpack"), UDim2.fromOffset(212, 66), 34)
-	packBuy.root.Position = UDim2.fromOffset(528, 84)
-	packBuy.root.Parent = pack
+	Kit.sweep(pack, 3)
+	local packBuy = buy("product", find(Config.Products, "frostpack"), pack, 250, 236, 280, 60, 38)
+	packBuy.root.UIStroke.Color, packBuy.root.UIStroke.Thickness = rgb(255, 214, 50), 4
 
-	-- The free gift is here too, whenever it is ready.
-	local free = Kit.button("FREE GIFT IS READY!  CLAIM", C.Green, UDim2.new(1, -8, 0, 54), function()
-		open.Rewards()
-	end, 26, "gift")
-	free.root.Name, free.root.LayoutOrder, free.root.Parent = "Free", -1, scroll
-	State.onChange(function(data)
-		free.root.Visible = data.giftAt <= State.time() or data.daily.day < State.time() // 86400
-	end)
+	section("Passes", heading("PASSES", 5, rgb(140, 246, 60)))
+	local rowA = make("Frame", { Name = "Passes", LayoutOrder = 6, Size = UDim2.fromOffset(WIDE, 248), BackgroundTransparency = 1, Parent = scroll })
+	local big = Kit.plate(UDim2.fromOffset(512, 192), C.White, C.White, { Parent = rowA })
+	big.UIGradient:Destroy()
+	Kit.backdrop(big, "prism")
+	Kit.foil(big, 0.8)
+	Kit.rim(big, 4)
+	Kit.sweep(big)
+	Kit.sparkle(big, { { 0.34, 0.12, 40 }, { 0.05, 0.86, 34 }, { 0.95, 0.2, 36 }, { 0.38, 0.8, 30 } })
+	Kit.icon("rainluck", { Position = UDim2.fromOffset(12, 16), Size = UDim2.fromOffset(160, 160), Parent = big })
+	line(big, "MEGA LUCKY", 26, 180, 6, 320, CREAM)
+	line(big, "x20 LUCK", 52, 180, 34, 320, rgb(255, 222, 60))
+	line(big, "on every punch. Forever!", 21, 180, 94, 320)
+	passBuy("luck20", big, 216, 130, 250, 52, 34)
+	local small = Kit.plate(UDim2.fromOffset(258, 192), rgb(160, 96, 255), rgb(74, 24, 186), { Position = UDim2.fromOffset(522, 0), Parent = rowA })
+	Kit.foil(small, 0.72)
+	Kit.rays(small, C.White, 8)
+	Kit.sparkle(small, { { 0.14, 0.3, 30 }, { 0.86, 0.5, 34 } })
+	line(small, "LUCKY", 24, 0, 4, 258, CREAM)
+	Kit.icon("luck", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 26), Size = UDim2.fromOffset(84, 84), Parent = small })
+	line(small, "x5 LUCK", 32, 0, 98, 258)
+	passBuy("luck5", small, 22, 140, 214, 42, 28)
+	local sum = Kit.plate(UDim2.fromOffset(WIDE, 46), rgb(66, 74, 104), rgb(42, 46, 72), { Position = UDim2.fromOffset(0, 201), Parent = rowA })
+	Kit.icon("luck", { Position = UDim2.fromOffset(10, 2), Size = UDim2.fromOffset(42, 42), Parent = sum })
+	Kit.icon("rainluck", { Position = UDim2.fromOffset(728, 2), Size = UDim2.fromOffset(42, 42), Parent = sum })
+	line(sum, "LUCKY x5  +  MEGA LUCKY x20  =", 24, 40, 7, 490)
+	Kit.prismText(line(sum, "x100 LUCK", 26, 532, 6, 180))
 
-	section("Passes", heading("GAME PASSES", 4, rgb(255, 180, 240), rgb(220, 60, 220)))
-	local passes = make("Frame", { Name = "Passes", LayoutOrder = 5, Size = UDim2.new(1, -8, 0, 4 * 146), BackgroundTransparency = 1, Parent = scroll }, { Kit.grid(370, 134, 12) })
-	local passButtons = {}
-	for i, pass in Config.Passes do
-		local card = Kit.card(UDim2.fromOffset(370, 134), pass.color:Lerp(C.White, 0.12), pass.color:Lerp(C.Ink, 0.35), { LayoutOrder = i, ClipsDescendants = true, Parent = passes })
-		Kit.rays(card, C.White, 7, { Position = UDim2.fromScale(-0.32, 0) })
-		Kit.icon(pass.icon, { Position = UDim2.fromOffset(8, 16), Size = UDim2.fromOffset(100, 100), Parent = card })
-		Kit.text(pass.name, 27, { Position = UDim2.fromOffset(116, 8), Size = UDim2.fromOffset(246, 34), Parent = card }, 3)
-		Kit.text(pass.blurb, 16, { Position = UDim2.fromOffset(116, 40), Size = UDim2.fromOffset(246, 42), TextWrapped = true, Parent = card })
-		passButtons[pass.key] = buyButton("pass", pass, UDim2.fromOffset(236, 40), 24)
-		passButtons[pass.key].root.Position = UDim2.fromOffset(121, 86)
-		passButtons[pass.key].root.Parent = card
+	local grid = make("Frame", { Name = "PassGrid", LayoutOrder = 7, Size = UDim2.fromOffset(WIDE, 3 * 190 + 20), BackgroundTransparency = 1, Parent = scroll }, { Kit.grid(385, 190, 10) })
+	for i, item in {
+		{ "auto", "autobox", "Auto Box", "Punches for you,", "all by itself!", rgb(40, 168, 92) },
+		{ "triple", "triple", "Triple Punch", "One swing,", "3 animals a punch!", rgb(250, 168, 40) },
+		{ "cash2", "cash", "x2 Money", "Every animal", "earns double!", rgb(40, 190, 70) },
+		{ "power2", "arm", "x2 Power", "Every hit at the bag", "counts twice!", rgb(236, 64, 60) },
+		{ "pen", "paw", "Bigger Pen", "Room for", "4 more animals!", rgb(244, 96, 170) },
+		{ "vip", "crown", "VIP Boxer", "+25% cash and a", "gold name in chat!", rgb(132, 70, 240) },
+	} do
+		local card = Kit.plate(UDim2.fromOffset(385, 190), item[6]:Lerp(C.White, 0.2), item[6]:Lerp(C.Ink, 0.2), { Name = item[1], LayoutOrder = i, Parent = grid })
+		Kit.foil(card, 0.84)
+		Kit.rays(card, C.White, 9, { Position = UDim2.fromScale(-0.32, 0) })
+		Kit.sparkle(card, { { 0.07, 0.3, 28 }, { 0.3, 0.66, 32 }, { 0.93, 0.14, 26 } })
+		line(card, item[3], 30, 0, 4, 385, CREAM)
+		Kit.icon(item[2], { Position = UDim2.fromOffset(16, 34), Size = UDim2.fromOffset(108, 108), Parent = card })
+		line(card, item[4], 21, 132, 58, 246)
+		line(card, item[5], 21, 132, 90, 246, item[6]:Lerp(rgb(255, 255, 120), 0.75))
+		passBuy(item[1], card, 30, 142, 325, 40, 27)
 	end
 
-	local looks = { Lucky = { "LUCKY PUNCHES", "lucky", rgb(120, 60, 240), rgb(255, 90, 230) }, Power = { "POWER", "power", rgb(255, 80, 70), rgb(140, 10, 50) }, Cash = { "CASH", "cash", rgb(60, 220, 90), rgb(10, 110, 60) } }
+	local looks = { Lucky = { "LUCKY PUNCHES", "raingloves", rgb(186, 84, 255), rgb(90, 24, 200) }, Power = { "POWER", "arm", rgb(255, 96, 70), rgb(176, 20, 50) }, Cash = { "MONEY", "cash", rgb(80, 220, 96), rgb(18, 130, 66) } }
 	for s, key in { "Lucky", "Power", "Cash" } do
 		local look = looks[key]
-		section(key, heading(look[1], s * 10, look[3]:Lerp(C.White, 0.6), look[4]:Lerp(C.White, 0.2)))
+		section(key, heading(look[1], s * 10, look[3]:Lerp(C.White, 0.25)))
 		if key == "Lucky" then
-			local info = make("Frame", { LayoutOrder = s * 10 + 1, Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Name = "LuckyInfo", Parent = scroll })
-			Kit.text("Adds 3 more luck reels to a punch", 18, { Size = UDim2.new(1, -160, 1, 0), Parent = info })
-			local see = Kit.button("SEE ODDS", C.Blue, UDim2.fromOffset(140, 36), function()
+			local info = make("Frame", { LayoutOrder = s * 10 + 1, Size = UDim2.fromOffset(WIDE, 34), BackgroundTransparency = 1, Name = "LuckyInfo", Parent = scroll })
+			line(info, "Adds 3 more luck reels to a punch", 20, 0, 2, 600)
+			local see = Kit.button("SEE ODDS", C.Blue, UDim2.fromOffset(130, 32), function()
 				open.Odds()
 			end, 18)
-			see.root.Position = UDim2.new(1, -156, 0, 2)
-			see.root.Parent = info
+			see.root.Position, see.root.Parent = UDim2.fromOffset(630, 0), info
 		end
-		local row = make("Frame", { Name = key, LayoutOrder = s * 10 + 2, Size = UDim2.new(1, 0, 0, 200), BackgroundTransparency = 1, Parent = scroll }, { Kit.list(12, true, Enum.HorizontalAlignment.Center) })
 		local list2 = {}
 		for _, product in Config.Products do
 			if product.section == key then
 				table.insert(list2, product)
 			end
 		end
+		local row = make("Frame", { Name = key, LayoutOrder = s * 10 + 2, Size = UDim2.fromOffset(WIDE, 210), BackgroundTransparency = 1, Parent = scroll }, { Kit.list(10, true, Enum.HorizontalAlignment.Left) })
 		for i, product in list2 do
-			local w = 752 / #list2 - 12
-			local card = Kit.card(UDim2.fromOffset(w, 190), look[3], look[4], { LayoutOrder = i, Parent = row })
+			local w = (WIDE - (#list2 - 1) * 10) / #list2
+			local card = Kit.plate(UDim2.fromOffset(w, 208), look[3], look[4], { LayoutOrder = i, Parent = row })
+			if i == #list2 then -- the biggest one of each kind gets the full treatment
+				Kit.backdrop(card, "prism", 0.25)
+				Kit.rim(card, 3.5)
+			else
+				Kit.foil(card, 0.8)
+			end
 			Kit.rays(card, C.White, 8)
-			Kit.icon(if product.key == "server" then "luck" else look[2], { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 8), Size = UDim2.fromOffset(72 + i * 6, 72 + i * 6), Parent = card })
-			Kit.text(product.name, if #list2 == 4 then 18 else 23, { Position = UDim2.fromOffset(0, 98), Parent = card })
-			Kit.text(product.blurb, 14, { Position = UDim2.fromOffset(8, 120), Size = UDim2.new(1, -16, 0, 32), TextWrapped = true, Parent = card })
-			local b = buyButton("product", product, UDim2.new(1, -20, 0, 36), 22)
-			b.root.Position = UDim2.fromOffset(10, 146)
-			b.root.Parent = card
+			Kit.sparkle(card, { { 0.16, 0.2, 28 }, { 0.84, 0.38, 32 } })
+			Kit.icon(if product.key == "server" then "luck" else look[2], { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(if #list2 == 4 then 92 else 84 + i * 4, if #list2 == 4 then 92 else 84 + i * 4), Parent = card })
+			line(card, product.name, if #list2 == 4 then 18 else 24, 0, 100, w, CREAM)
+			line(card, product.blurb, 14, 8, 126, w - 16, nil, { TextWrapped = true, Size = UDim2.fromOffset(w - 16, 34) })
+			buy("product", product, card, 10, 164, w - 20, 36, 24)
 		end
 	end
+	-- The free gift waits at the very bottom, and a tab under the window points to it.
+	local free = Kit.plate(UDim2.fromOffset(WIDE, 90), rgb(120, 236, 50), rgb(40, 160, 30), { Name = "Free", LayoutOrder = 90, Parent = scroll })
+	Kit.icon("gift", { Position = UDim2.fromOffset(20, 4), Size = UDim2.fromOffset(82, 82), Parent = free })
+	line(free, "FREE GIFT!", 34, 120, 8, 400, CREAM, { TextXAlignment = Enum.TextXAlignment.Left })
+	line(free, "Cash, power and a crystal", 19, 120, 52, 400, nil, { TextXAlignment = Enum.TextXAlignment.Left })
+	local claim = Kit.button("CLAIM", C.Gold, UDim2.fromOffset(190, 56), function()
+		open.Rewards()
+	end, 30)
+	claim.root.Position, claim.root.Parent = UDim2.fromOffset(572, 17), free
+	local pointer = Kit.button("FREE", C.Green, UDim2.fromOffset(132, 40), function()
+		Kit.tween(scroll, 0.4, { CanvasPosition = Vector2.new(0, 1e4) })
+	end, 23)
+	pointer.label.Position = UDim2.fromOffset(-8, 0)
+	Kit.icon("down", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -28, 0.5, 0), Size = UDim2.fromOffset(24, 24), ZIndex = 13, Parent = pointer.root })
+	pointer.root.Name, pointer.root.AnchorPoint, pointer.root.Position, pointer.root.ZIndex, pointer.root.Selectable, pointer.root.Parent = "FreeTab", Vector2.new(0.5, 0.5), UDim2.new(0.5, 0, 1, 6), 12, false, panel.root
+	pointer.root.UICorner.CornerRadius, pointer.root.Rim.UICorner.CornerRadius, pointer.label.ZIndex = UDim.new(0, 20), UDim.new(0, 18), 13
+	State.onChange(function(data)
+		free.Visible = data.giftAt <= State.time() or data.daily.day < State.time() // 86400
+		pointer.root.Visible = free.Visible
+	end)
 	local tabs, tab = { "Featured", "Passes", "Lucky", "Power", "Cash" }, 1
 	local function jump(name)
 		tab = table.find(tabs, name)
@@ -230,7 +351,7 @@ local function shop(gui, open)
 		until anchors[tabs[tab]].Visible
 		jump(tabs[tab])
 		-- Move the highlight along too, or it would pull the list straight back.
-		local group = if tab == 1 then crate else scroll:FindFirstChild(tabs[tab])
+		local group = if tab == 1 then mega else scroll:FindFirstChild(tabs[tab])
 		local button = group and group:FindFirstChildWhichIsA("TextButton", true)
 		if Input.mode == "gamepad" and button then
 			game:GetService("GuiService").SelectedObject = button
@@ -241,21 +362,40 @@ local function shop(gui, open)
 	end, [Enum.KeyCode.ButtonR1] = function()
 		turn(1)
 	end }
-	-- Quick links down the side
-	local side = make("Frame", { Name = "Side", Position = UDim2.new(1, 14, 0, 70), Size = UDim2.fromOffset(92, 480), BackgroundTransparency = 1, Parent = panel.root }, { Kit.list(8), make("UIScale", {}) })
-	for i, item in { { "Featured", "crate" }, { "Passes", "crown" }, { "Lucky", "lucky" }, { "Power", "power" }, { "Cash", "cash" } } do
-		local b = make("TextButton", { Name = item[1], Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(88, 86), LayoutOrder = i, Selectable = false, Parent = side })
-		Kit.icon(item[2], { Position = UDim2.fromOffset(12, 0), Size = UDim2.fromOffset(64, 64), Parent = b })
-		Kit.text(item[1], 18, { Position = UDim2.fromOffset(-10, 56), Size = UDim2.new(1, 20, 0, 26), Parent = b })
+	-- Quick links down the side. The one you are looking at is lit, the rest are dimmed.
+	local side = make("Frame", { Name = "Side", Position = UDim2.new(1, 20, 0, 6), Size = UDim2.fromOffset(92, 440), BackgroundTransparency = 1, Parent = panel.root }, { Kit.list(12), make("UIScale", {}) })
+	local links = {}
+	for i, item in { { "Featured", "star", "Featured", C.Gold }, { "Passes", "triple", "Passes", rgb(150, 255, 70) }, { "Lucky", "raingloves", "Lucky", rgb(226, 130, 255) }, { "Power", "arm", "Power", rgb(255, 150, 60) }, { "Cash", "cash", "Money", rgb(90, 255, 90) } } do
+		local b = make("TextButton", { Name = item[1], Text = "", BackgroundTransparency = 1, Size = UDim2.fromOffset(92, 74), LayoutOrder = i, Selectable = false, Parent = side })
+		local picture = Kit.icon(item[2], { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(54, 54), Parent = b })
+		local words = Kit.text(item[3], 18, { Position = UDim2.fromOffset(-10, 48), Size = UDim2.new(1, 20, 0, 24), Parent = b }, 3)
+		links[item[1]] = { picture = picture, words = words, color = item[4] }
 		b.Activated:Connect(function()
 			jump(item[1])
 		end)
 	end
+	local function light()
+		local here, edge = "Featured", scroll.AbsolutePosition.Y + 120
+		for _, name in tabs do
+			if anchors[name].Visible and anchors[name].AbsolutePosition.Y > 0 and anchors[name].AbsolutePosition.Y < edge then
+				here = name
+			end
+		end
+		for name, link in links do
+			local on = name == here
+			link.words.TextColor3 = if on then link.color else rgb(128, 128, 140)
+			if link.picture:IsA("ImageLabel") then
+				link.picture.ImageColor3 = if on then C.White else rgb(104, 104, 116)
+			end
+		end
+	end
+	scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(light)
+	light()
 	Kit.hint(panel.root, "panel", Enum.KeyCode.ButtonL1, { Position = UDim2.new(1, 34, 1, -22), Size = 42 })
 	Kit.hint(panel.root, "panel", Enum.KeyCode.ButtonR1, { Position = UDim2.new(1, 84, 1, -22), Size = 42 })
 	Kit.onLayout(function(compact)
-		side.Position = UDim2.new(1, 14, 0, if compact then -12 else 70)
-		side.UIListLayout.Padding = UDim.new(0, if compact then -4 else 8)
+		side.Position = UDim2.new(1, 20, 0, if compact then -4 else 6)
+		side.UIListLayout.Padding = UDim.new(0, if compact then 2 else 12)
 		side.UIScale.Scale = if compact then 0.84 else 1
 	end)
 	State.onChange(function(data)
@@ -263,9 +403,11 @@ local function shop(gui, open)
 		scroll.Lucky.Visible, scroll.LuckyInfo.Visible = not State.restricted, not State.restricted
 		anchors.Lucky.Visible = not State.restricted
 		pack.Visible = not data.bought.frostpack
-		for key, button in passButtons do
+		for key, buttons in passButtons do
 			if data.passes[key] then
-				button.set("OWNED", C.Grey)
+				for _, button in buttons do
+					button.set("OWNED", C.Grey)
+				end
 			end
 		end
 	end)
@@ -477,12 +619,23 @@ local function gloves(gui)
 		else
 			Kit.rays(back, C.White, 10)
 		end
+		local rank6 = GLOVE_RANK[i]
+		if rank6 >= 6 then
+			Kit.foil(back, if rank6 >= 7 then 0.45 else 0.66)
+			Kit.rim(card, 5)
+			Kit.sweep(back, 3)
+		elseif rank6 >= 4 then
+			Kit.foil(back, 0.78)
+		end
 		for n, at in { { 0.84, 0.2, 26 }, { 0.14, 0.4, 16 }, { 0.9, 0.56, 18 }, { 0.2, 0.62, 12 } } do
 			table.insert(twinkles, { make("ImageLabel", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(at[1], at[2]), Size = UDim2.fromOffset(at[3], at[3]), Image = Art.star4 or "", ZIndex = 3, Parent = back }), at[3], n + i * 0.7 })
 		end
 		Kit.text(glove.name, 27, { Position = UDim2.fromOffset(4, 10), Size = UDim2.new(1, -8, 0, 34), Parent = card }, 4)
 		local grade = Kit.text(rank.name, 22, { Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 28), TextColor3 = look[4], Parent = card }, 3.5)
 		grade.UIStroke.Color = look[4]:Lerp(C.Ink, 0.8)
+		if rank6 >= 7 then
+			Kit.prismText(grade)
+		end
 		local hand = make("Frame", { Name = "Hand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 222), Size = UDim2.fromOffset(276, 276), BackgroundTransparency = 1, ZIndex = 2, Parent = card })
 		if Art["glove" .. i] then
 			make("ImageLabel", { Name = "Art", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art["glove" .. i], ScaleType = Enum.ScaleType.Fit, ZIndex = 2, Parent = hand })
@@ -642,7 +795,7 @@ local function describe(reward): (string, string)
 end
 
 local function rewards(gui)
-	local panel = Kit.panel(gui, "Rewards", "gift", C.Purple, Vector2.new(760, 470), true)
+	local panel = Kit.panel(gui, "Rewards", "gift", C.Purple, Vector2.new(760, 470))
 	local gift = Kit.card(UDim2.new(1, 0, 0, 104), rgb(200, 70, 255), rgb(96, 20, 170), { Parent = panel.body })
 	Kit.icon("gift", { Position = UDim2.fromOffset(14, 8), Size = UDim2.fromOffset(88, 88), Parent = gift })
 	Kit.text("FREE GIFT", 30, { Position = UDim2.fromOffset(116, 14), Size = UDim2.fromOffset(320, 38), TextXAlignment = Enum.TextXAlignment.Left, Parent = gift }, 3)

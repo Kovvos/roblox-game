@@ -103,6 +103,7 @@ local function curtain()
 	for _, d in workspace:GetDescendants() do
 		if d:IsA("BillboardGui") and d.Name ~= "Number" and d.Name ~= "Alert" then
 			d.Enabled = on
+			d:SetAttribute("Off", not on)
 		end
 	end
 end

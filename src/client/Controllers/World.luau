@@ -542,7 +542,10 @@ local function cull()
 	for _, zone in lane:GetChildren() do
 		local details = zone:FindFirstChild("Details")
 		if details then
-			table.insert(far, { home = zone, details = details, z = details:GetAttribute("Z") })
+			table.insert(far, { home = zone, details = details, z = details:GetAttribute("Z"), edge = details:GetAttribute("Z") + Config.Lane.ZoneLength / 2, words = (function()
+				local label = zone:FindFirstChild("ZoneName", true)
+				return label and label.Parent
+			end)() })
 		end
 	end
 	while true do
@@ -552,6 +555,10 @@ local function cull()
 			local want = if math.abs(z - item.z) < sight then item.home else nil
 			if item.details.Parent ~= want then
 				item.details.Parent = want
+			end
+			-- The zone's name steps aside when you are right on top of it, or it would fill the screen.
+			if item.words then
+				item.words.Enabled = math.abs(z - item.edge) > 55 and item.words:GetAttribute("Off") ~= true
 			end
 		end
 		task.wait(0.25)

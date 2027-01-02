@@ -73,7 +73,7 @@ def node(n,flow=None,cell=None):
         inner+=f'<div style="{f};color:{css(n["tc"])}"><span style="'+(f'background:{grad(tinted(k["UIGradient"],n["tc"]))};-webkit-background-clip:text;color:transparent' if 'UIGradient' in k else '')+f'">{t}</span></div>'
         if n.get('autox'): inner+=f'<div style="{f};position:static;visibility:hidden">{t}</div>'
     if n.get('image'):
-        im=tinting(os.path.abspath(n['image']),n.get('tint')); inner+=f'<div style="position:absolute;inset:0;border-radius:inherit;background:url({im}) center/{str(n["tile"])+"px repeat" if n.get("tile") else "contain no-repeat"};opacity:{1-n["it"]};filter:{"brightness(0)" if n.get("shadow") else "none"}"></div>'
+        im=tinting(os.path.abspath(n['image']),n.get('tint')); inner+=f'<div style="position:absolute;inset:0;border-radius:inherit;background:url({im}) {"" if 0 else "center/"}{str(n["tile"])+"px repeat" if n.get("tile") else ("100% 100% no-repeat" if n.get("stretch") else "contain no-repeat")};opacity:{1-n["it"]};filter:{"brightness(0)" if n.get("shadow") else "none"}"></div>'
     if n['class']=='ViewportFrame': inner+=f'<div style="position:absolute;inset:0;background:url({os.path.abspath(vp(n))}) center/contain no-repeat"></div>'
     pad=k.get('UIPadding',{'p':[0,0]})['p']; L,G=k.get('UIListLayout'),k.get('UIGridLayout')
     J={'Left':'flex-start','Right':'flex-end','Top':'flex-start','Bottom':'flex-end','Center':'center'}
@@ -84,5 +84,5 @@ def node(n,flow=None,cell=None):
 for s in D['shots']:
     if want and s['name'] not in want: continue
     bg=f'build/bg_{s["name"]}.png'; b=f'url({os.path.abspath(bg)}) center/cover' if os.path.exists(bg) else 'linear-gradient(#3a6fd8,#8fc6ff 55%,#1fd02c 56%,#12a51e)'
-    open('build/s.html','w').write(f'<body style="margin:0;width:{W}px;height:{H}px;overflow:hidden;position:relative;background:{b}">'+''.join(node(t) for t in s['tree'] if t))
+    open('build/s.html','w').write(f'<meta charset="utf8"><body style="margin:0;width:{W}px;height:{H}px;overflow:hidden;position:relative;background:{b}">'+''.join(node(t) for t in s['tree'] if t))
     subprocess.run(['google-chrome','--headless','--no-sandbox','--disable-gpu','--hide-scrollbars','--allow-file-access-from-files',f'--window-size={W},{H}',f'--screenshot={os.path.abspath("build")}/{os.environ.get("PREFIX","shot")}_{s["name"]}.png','file://'+os.path.abspath('build/s.html')],capture_output=True); print(s['name'],end=' ',flush=True)
