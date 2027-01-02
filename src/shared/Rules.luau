@@ -5,7 +5,7 @@ local Config = require(script.Parent.Config)
 
 export type Owned = { u: string, a: string, s: number, m: number, p: number?, l: boolean? }
 export type Data = {
-	cash: number, earned: number, power: number, crystals: number, lucky: number, glove: number, gloves: number, bag: number, slots: number, rebirths: number, best: number, play: number, seen: number, giftAt: number,
+	cash: number, earned: number, power: number, crystals: number, lucky: number, glove: number, gloves: number, bag: number, slots: number, rebirths: number, best: number, play: number, seen: number, giftAt: number, offline: number,
 	animals: { Owned }, index: { [string]: number }, boosts: { [string]: number }, passes: { [string]: boolean }, settings: { [string]: boolean }, daily: { day: number, count: number },
 	codes: { [string]: boolean }, bought: { [string]: boolean }, receipts: { string }, stats: { [string]: number },
 }

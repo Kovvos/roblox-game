@@ -52,7 +52,7 @@ do
 			done = true
 		end)
 		local began = os.clock()
-		while not done and good == 0 and os.clock() - began < 4 do
+		while not done and good == 0 and os.clock() - began < 2 do
 			task.wait()
 		end
 		if bad > 0 and good == 0 then
@@ -239,9 +239,17 @@ local news = {
 		Hud.pop(title, words, Kit.Color.Pink, "gift", "REWARD!")
 		Sound.chime(6, 1)
 	end,
-	offline = function(amount, away)
-		Hud.pop(`+{Format.cash(amount)}`, `EARNED IN {Format.time(away)} AWAY`, Kit.Color.Green, "cash", "WELCOME BACK!")
-		Sound.chime(5, 1)
+	-- You walked into your pen: the money it was holding flies out to you.
+	offline = function(amount, at)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local here = if root then root.Position else at
+		Sound.play("coin", 1, 0.8)
+		Sound.chime(6, 1)
+		Fx.ring(CFrame.new(here - Vector3.new(0, 2.7, 0)), Kit.Color.Green, 16, 0.6, nil, 2)
+		Fx.number(here + Vector3.new(0, 5, 0), `+{Format.cash(amount)}`, Kit.Color.Green, 46, 1.9)
+		for i = 0, 2 do
+			task.delay(i * 0.12, Fx.bricks, here + Vector3.new(0, 2, 0), { Color3.fromRGB(70, 220, 80), Color3.fromRGB(40, 170, 60), Kit.Color.Gold }, 12, 26, 0.9)
+		end
 	end,
 	rebirth = function(count)
 		show("rebirth", count)
@@ -284,21 +292,24 @@ TextChatService.OnIncomingMessage = function(message)
 end
 
 Hud.act.Train, Hud.act.Box, Hud.act.Swing, Hud.act.Auto = Train.go, Lane.go, Train.swing, Lane.auto
--- The opening plays the moment the map is here, before any menu has ever been on screen.
+-- No opening scene: the title card is the opening. The moment you are standing in the world it fades, and you can play.
 task.spawn(function()
 	workspace:WaitForChild("Map"):WaitForChild("Stations")
-	Cinematic.welcome(function()
-		local card = player.PlayerGui:FindFirstChild("Loading")
-		if card then
-			card:SetAttribute("Done", true)
-		end
-	end)
+	local patience, root = os.clock(), nil
+	repeat
+		root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		task.wait()
+	until (root and State.data and player:GetAttribute("Plot")) or os.clock() - patience > 12
+	task.wait(0.15) -- the server puts you in front of your pen right after you appear
+	if root and root.Parent then
+		workspace.CurrentCamera.CFrame = CFrame.lookAt((root.CFrame * CFrame.new(0, 9, 18)).Position, root.Position + Vector3.new(0, 3, 0))
+	end
+	opened = true
+	curtain()
 	local card = player.PlayerGui:FindFirstChild("Loading")
 	if card then
 		card:SetAttribute("Done", true)
 	end
-	opened = true
-	curtain()
 end)
 State.start()
 Music.start()

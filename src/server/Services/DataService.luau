@@ -15,7 +15,7 @@ local Sessions = require(script.Parent.Sessions)
 type Session = Sessions.Session
 
 local TEMPLATE = {
-	version = 1, cash = 0, earned = 0, power = 0, crystals = 0, lucky = 1, glove = 1, gloves = 1, bag = 1, slots = Config.Pen.Start, rebirths = 0, best = 1, play = 0, seen = 0, giftAt = 0,
+	version = 1, cash = 0, earned = 0, power = 0, crystals = 0, lucky = 1, glove = 1, gloves = 1, bag = 1, slots = Config.Pen.Start, rebirths = 0, best = 1, play = 0, seen = 0, giftAt = 0, offline = 0,
 	animals = {}, index = {}, boosts = {}, passes = {}, settings = { sound = true, music = true, reduced = false, vibration = true, fast = false }, daily = { day = 0, count = 0 },
 	flags = 0, codes = {}, bought = {}, receipts = {}, stats = { punches = 0, rarest = 0, raids = 0 },
 }

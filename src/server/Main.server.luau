@@ -23,23 +23,8 @@ local StoreService = require(Services.StoreService)
 local RewardService = require(Services.RewardService)
 local LeaderboardService = require(Services.LeaderboardService)
 
-ModelLoader.start()
-local map, plots = MapBuilder.build()
-PlotService.start(plots)
-PlotService.prompts(ShopService.buy)
-GuardService.start()
-EventService.start()
-NightService.start()
-BoxService.start()
-TrainService.start()
-RaidService.start(map)
-ShopService.start()
-StoreService.start()
-RewardService.start()
-LeaderboardService.start(map)
-NetServer.on("Ready", {}, 1, 3, function(session)
-	session.ready, session.dirty = true, true
-end)
+-- Saves start loading the moment somebody arrives, while the map is still going up.
+local built = false
 
 local function onCharacter(session, character)
 	local humanoid = character:WaitForChild("Humanoid", 10)
@@ -69,6 +54,9 @@ local function onPlayer(player)
 	local session = DataService.load(player)
 	if not session then
 		return
+	end
+	while not built do
+		task.wait()
 	end
 	local tries = 0
 	while not PlotService.assign(session) do
@@ -101,6 +89,25 @@ Players.PlayerRemoving:Connect(function(player)
 	end
 end)
 
+ModelLoader.start()
+local map, plots = MapBuilder.build()
+PlotService.start(plots)
+PlotService.prompts(ShopService.buy)
+GuardService.start()
+EventService.start()
+NightService.start()
+BoxService.start()
+TrainService.start()
+RaidService.start(map)
+ShopService.start()
+StoreService.start()
+RewardService.start()
+LeaderboardService.start(map)
+NetServer.on("Ready", {}, 1, 3, function(session)
+	session.ready, session.dirty = true, true
+end)
+built = true
+
 task.spawn(function()
 	local second = 0
 	while true do
@@ -108,6 +115,7 @@ task.spawn(function()
 		second += dt
 		for _, session in Sessions.all() do
 			TrainService.step(session, dt)
+			RewardService.collect(session)
 			if second >= 1 then
 				DataService.addCash(session, Rules.totalIncome(session.data, os.time()) * second)
 				session.data.play += second

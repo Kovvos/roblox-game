@@ -236,9 +236,8 @@ local function settle(where)
 	assert(not me.Character.HumanoidRootPart.Anchored, `stuck after {where}`)
 	fail(where)
 end
-assert(Cinema.playing(), "no opening")
-assert(not canvas.Visible, "menus showing during the opening")
-shot("title", true)
+assert(not Cinema.playing(), "no scene should hold you up when you join")
+assert(canvas.Visible, "not playing within a few seconds")
 settle("welcome")
 shot("hud", true)
 do -- the whole screen, once you know your way around
@@ -467,7 +466,7 @@ film("hatch", { "crate", { { a = "z7r5", s = 1, m = 1, income = 5000, isNew = tr
 settle("hatch")
 -- Every message once, so a typo in a rare one can't hide.
 for _, e in {
-	{ "banner", "BLIZZARD RUSH", "Every catch is at least Frosted!", roblox.Color3.new(0.5, 0.8, 1) }, { "zone", 4 }, { "upgrade", "BAG LEVEL 3" }, { "sold", 500, 2 }, { "reward", "FREE GIFT", "+$500" }, { "offline", 5e5, 5000 }, { "rebirth", 2 }, { "raidLost" }, { "raidWon", 12, true }, { "caught", "Kovvos", "z3r8", 4, 6, 3.2e6, 1 },
+	{ "banner", "BLIZZARD RUSH", "Every catch is at least Frosted!", roblox.Color3.new(0.5, 0.8, 1) }, { "zone", 4 }, { "upgrade", "BAG LEVEL 3" }, { "sold", 500, 2 }, { "reward", "FREE GIFT", "+$500" }, { "offline", 5e5, roblox.Vector3.new(0, 0, 150) }, { "rebirth", 2 }, { "raidLost" }, { "raidWon", 12, true }, { "caught", "Kovvos", "z3r8", 4, 6, 3.2e6, 1 },
 } do
 	remotes.Fx:FireClient(me, table.unpack(e))
 	rig.step(0.4)

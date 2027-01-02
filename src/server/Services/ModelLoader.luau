@@ -83,19 +83,30 @@ local function normalise(id: string, loaded: Instance): Model?
 	return model
 end
 
+-- The map is made of these, so they come first. The animals follow while players are already joining.
+local function first(id: string): boolean
+	return id == "z1r3" or id == "z3r3" or not (string.match(id, "^z%dr%d$") or string.match(id, "^boss%d$") or string.match(id, "^egg_"))
+end
+
 function ModelLoader.start()
+	ModelLibrary.server = true
 	local folder = Instance.new("Folder")
 	folder.Name = "Models"
 	folder.Parent = ReplicatedStorage
-	local queue = {}
+	local queue, scenery = {}, 0
 	for id, asset in ModelIds do
 		if ModelBounds[id] then
-			table.insert(queue, { id = id, asset = asset, tries = 0 })
+			if first(id) then
+				scenery += 1
+				table.insert(queue, 1, { id = id, asset = asset, tries = 0, first = true })
+			else
+				table.insert(queue, { id = id, asset = asset, tries = 0, first = false })
+			end
 		end
 	end
 	local waiting, loaded, refused, all = #queue, 0, 0, #queue
 	-- A few at a time, and anything Roblox refuses is tried again. One that never arrives stays as simple shapes.
-	for _ = 1, 10 do
+	for _ = 1, 24 do
 		task.spawn(function()
 			while #queue > 0 do
 				local job = table.remove(queue, 1)
@@ -106,14 +117,18 @@ function ModelLoader.start()
 					(result :: Model).Parent = folder
 					loaded += 1
 					waiting -= 1
+					scenery -= if job.first then 1 else 0
 				elseif job.tries < 6 then
 					job.tries += 1
 					refused += 1
-					task.delay(1.5 * job.tries, table.insert, queue, job)
+					task.delay(0.8 * job.tries, function()
+						table.insert(queue, if job.first then 1 else #queue + 1, job)
+					end)
 					task.wait(0.4)
 				else
 					warn(`[Models] {job.id} could not be loaded: {result}`)
 					waiting -= 1
+					scenery -= if job.first then 1 else 0
 				end
 				while #queue == 0 and waiting > 0 do
 					task.wait(0.25)
@@ -123,12 +138,20 @@ function ModelLoader.start()
 	end
 	local started = os.clock()
 	-- If nothing at all loads (an offline copy of the game), there is no point in waiting.
-	while waiting > 0 and os.clock() - started < 20 and not (loaded == 0 and refused >= math.min(all, 20)) do
-		task.wait(0.1)
+	local function hopeless()
+		return loaded == 0 and refused >= math.min(all, 20)
 	end
-	folder:SetAttribute("Ready", true)
-	if loaded > 0 then
-		print(`[Models] {loaded} fine-pixel models ready`)
+	task.spawn(function()
+		while waiting > 0 and os.clock() - started < 25 and not hopeless() do
+			task.wait(0.1)
+		end
+		folder:SetAttribute("Ready", true)
+		if loaded > 0 then
+			print(`[Models] {loaded} fine-pixel models ready after {math.floor(os.clock() - started)}s`)
+		end
+	end)
+	while scenery > 0 and os.clock() - started < 10 and not hopeless() do
+		task.wait()
 	end
 end
 

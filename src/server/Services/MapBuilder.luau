@@ -950,13 +950,22 @@ local function plot(map, index)
 	gui.Parent = post
 	local owner = text(gui, "", UDim2.fromScale(1, 0.6), SNOW)
 	local income = text(gui, "", UDim2.fromScale(1, 0.4), rgb(110, 255, 90), { Position = UDim2.fromScale(0, 0.6) })
+	-- What you earned while you were away, big and green above the way in.
+	local held = part(folder, v(1, 1, 1), at * cf(0, 25, -PD / 2 + 6), SNOW, { Transparency = 1, CanCollide = false, CanQuery = false, Name = "Offline" })
+	local offline = Instance.new("BillboardGui")
+	offline.Name = "OfflineSign"
+	offline.Size, offline.MaxDistance, offline.LightInfluence, offline.AlwaysOnTop, offline.Enabled = UDim2.fromScale(38, 15), 300, 0, true, false
+	offline.Parent = held
+	text(offline, "WHILE YOU WERE AWAY", UDim2.fromScale(1, 0.24), SNOW)
+	local amount = text(offline, "", UDim2.fromScale(1, 0.5), rgb(96, 255, 80), { Position = UDim2.fromScale(0, 0.23), Name = "Amount" })
+	text(offline, "Walk in to collect!", UDim2.fromScale(1, 0.22), rgb(255, 222, 70), { Position = UDim2.fromScale(0, 0.76) })
 	local front = -PD / 2
 	local train = (at * cf(33, 0, front - 16)).Position
 	ring(folder, train, 7.5, rgb(255, 255, 255))
 	local slots, level
 	slots = upgrade(folder, at * cf(-27, 0, front - 4), "PenPad", "Bigger Pen")
 	level = upgrade(folder, at * cf(17.5, 0, front - 4), "BagPad", "Better Bag")
-	return { index = index, map = map, cf = at, folder = folder, owner = owner, income = income, slots = slots, level = level, train = train, spawn = at * cf(0, 4, front - 26) }
+	return { index = index, map = map, cf = at, folder = folder, offline = { gui = offline, amount = amount }, owner = owner, income = income, slots = slots, level = level, train = train, spawn = at * cf(0, 4, front - 26) }
 end
 
 local function cavern(map)

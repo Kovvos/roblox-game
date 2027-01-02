@@ -7,22 +7,38 @@ local Codes = require(script.Parent.Codes)
 local DataService = require(script.Parent.DataService)
 local Grants = require(script.Parent.Grants)
 local NetServer = require(script.Parent.NetServer)
+local PlotService = require(script.Parent.PlotService)
 local RewardService = {}
 
 local FULL = "Your bag of animals is full. Sell some first!"
 
+-- What the animals earned while you were away waits above your pen. It is saved, so leaving early never loses it.
 function RewardService.welcome(session)
 	local data = session.data
 	if data.seen > 0 then
 		local away = math.clamp(os.time() - data.seen, 0, Config.Offline.MaxHours * 3600)
 		local earned = math.floor(Rules.totalIncome(data, 0) * away * Config.Offline.Rate)
 		if away > 120 and earned > 0 then
-			DataService.addCash(session, earned)
-			while not session.ready and session.player.Parent do
-				task.wait(0.5)
-			end
-			NetServer.send(session.player, "Fx", "offline", earned, away)
+			data.offline += earned
 		end
+		data.seen = os.time() -- the same hours are never counted twice
+	end
+	PlotService.offline(session.plot, data.offline)
+end
+
+-- Walking into your own pen collects it.
+function RewardService.collect(session)
+	local amount, plot = session.data.offline, session.plot
+	if amount <= 0 or not plot then
+		return
+	end
+	local root = session.player.Character and session.player.Character:FindFirstChild("HumanoidRootPart")
+	local at = root and plot.cf:PointToObjectSpace(root.Position)
+	if at and math.abs(at.X) < Config.PenSize.Width / 2 - 2 and math.abs(at.Z) < Config.PenSize.Depth / 2 - 1 and math.abs(at.Y) < 40 then
+		session.data.offline = 0
+		DataService.addCash(session, amount)
+		PlotService.offline(plot, 0)
+		NetServer.send(session.player, "Fx", "offline", amount, plot.cf.Position)
 	end
 end
 

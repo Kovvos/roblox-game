@@ -1,5 +1,5 @@
 -- The very first thing on screen: our own title card, with every Roblox button out of the way.
--- It stays up until the opening scene is ready, then the client fades it out by setting "Done" on it.
+-- It stays up until you are standing in the world, then the client fades it out by setting "Done" on it.
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
@@ -81,8 +81,8 @@ loop = RunService.RenderStepped:Connect(function()
 end)
 local function done()
 	if gui:GetAttribute("Done") then
-		TweenService:Create(card, TweenInfo.new(0.45), { GroupTransparency = 1 }):Play()
-		task.wait(0.5)
+		TweenService:Create(card, TweenInfo.new(0.3), { GroupTransparency = 1 }):Play()
+		task.wait(0.35)
 		loop:Disconnect()
 		gui:Destroy()
 	end

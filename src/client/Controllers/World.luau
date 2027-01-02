@@ -368,6 +368,13 @@ local function pens()
 			end
 		end
 		pen:GetAttributeChangedSignal("Pen"):Connect(draw)
+		-- On a brand new server the animals may still be arriving. Better to wait a moment than to show stand-ins.
+		local models = ReplicatedStorage:WaitForChild("Models")
+		local began = os.clock()
+		while not models:GetAttribute("Ready") and os.clock() - began < 15 do
+			task.wait(0.1)
+		end
+		models:GetAttributeChangedSignal("Ready"):Connect(draw)
 		draw()
 	end
 	for _, pen in folder:GetChildren() do

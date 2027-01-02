@@ -83,9 +83,18 @@ function PlotService.assign(session): boolean
 	return false
 end
 
+-- The sign over the pen: what was earned while its owner was away. Nothing there, no sign.
+function PlotService.offline(plot, amount: number)
+	if plot then
+		plot.offline.gui.Enabled = amount > 0
+		plot.offline.amount.Text = `+{Format.cash(amount)}`
+	end
+end
+
 function PlotService.release(session)
 	local plot = session.plot
 	if plot then
+		PlotService.offline(plot, 0)
 		plot.session, session.plot = nil, nil
 		plot.pen:SetAttribute("Owner", nil)
 		plot.pen:SetAttribute("Pen", "[]")

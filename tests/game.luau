@@ -287,6 +287,22 @@ do
 	check("endless broken requests get you kicked", kicked("Broken"))
 end
 
+do -- money earned while away waits over the pen until you walk in
+	local Reward, Data = rig.require(rig.server.Services.RewardService), rig.require(rig.server.Services.DataService)
+	local o = rig.join("Sleeper", 47); rig.step(2); local O = S.get(o)
+	local sign = O.plot.offline
+	check("a new player has no offline sign", sign.gui.Enabled == false)
+	Data.give(O, "z1r3", 1, 1); O.data.seen = math.floor(rig.now + 1.7e9) - 7200; Reward.welcome(O)
+	local held, cash = O.data.offline, O.data.cash
+	check("offline money is held back", held > 0 and sign.gui.Enabled and string.find(sign.amount.Text, "%$") ~= nil, sign.amount.Text)
+	Reward.welcome(O)
+	check("the same hours never count twice", O.data.offline == held)
+	rig.step(0.3)
+	check("standing outside does not collect it", O.data.offline == held)
+	rig.moveTo(o, O.plot.cf.Position + roblox.Vector3.new(0, 4, 0)); rig.step(0.6)
+	check("walking into your pen collects it once", O.data.offline == 0 and O.data.cash >= cash + held and O.data.cash < cash + held * 1.5 and not sign.gui.Enabled)
+end
+
 for _, e in rig.errors do print("ERROR " .. e) end
 print(`{passed} passed, {failed} failed, {#rig.errors} errors`)
 process.exit(if failed == 0 and #rig.errors == 0 then 0 else 1)

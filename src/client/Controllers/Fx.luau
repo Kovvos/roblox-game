@@ -377,15 +377,16 @@ function Fx.glint(at, size, color, seconds)
 end
 
 -- Little numbers and words that float up.
-function Fx.number(at, words, color, size)
+function Fx.number(at, words, color, size, seconds)
+	local long = seconds or 0.7
 	local anchor = Fx.part(v(0.1, 0.1, 0.1), at, color, { Transparency = 1 })
-	local gui = Kit.make("BillboardGui", { Size = UDim2.fromOffset(260, 60), AlwaysOnTop = true, LightInfluence = 0, Parent = anchor })
+	local gui = Kit.make("BillboardGui", { Size = UDim2.fromOffset(if seconds then 520 else 260, if seconds then 90 else 60), AlwaysOnTop = true, LightInfluence = 0, Parent = anchor })
 	local label = Kit.fun(words, size or 30, { Size = UDim2.fromScale(1, 1), TextColor3 = color, Rotation = random:NextNumber(-9, 9), Parent = gui }, 4)
-	Kit.tween(gui, 0.7, { StudsOffsetWorldSpace = v(random:NextNumber(-1.5, 1.5), 4, 0) })
-	task.delay(0.4, function()
+	Kit.tween(gui, long, { StudsOffsetWorldSpace = v(random:NextNumber(-1.5, 1.5), 4, 0) })
+	task.delay(long - 0.3, function()
 		Kit.fade(label, 0.3, 1)
 	end)
-	Debris:AddItem(anchor, 0.75)
+	Debris:AddItem(anchor, long + 0.05)
 end
 
 -- Screen shake, added on top of whatever placed the camera this frame.

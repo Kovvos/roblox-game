@@ -10,6 +10,7 @@ export type Options = { scale: number?, welded: boolean?, mutation: number?, fit
 type Box = { name: string, size: Vector3, at: Vector3 }
 
 local ModelLibrary = {}
+ModelLibrary.server = false -- the server's model loader turns this on for itself
 local FACE = { eye = true, pupil = true, shine = true, dark = true, nose = true, tooth = true, cheek = true, iris = true, lid = true, tongue = true, whisker = true }
 local RAINBOW = { M = 0, H = 0.12, FL = 0.55, FR = 0.62, BL = 0.72, BR = 0.8, T = 0.35, WL = 0.45, WR = 0.45 }
 local boxes: { [string]: { Box } } = {}
@@ -133,7 +134,8 @@ function ModelLibrary.build(id: string, options: Options?): Model
 		part.Reflectance = if not glow and mutation.name == "Golden" then 0.06 else 0
 	end
 	local folder = ReplicatedStorage:FindFirstChild("Models")
-	local template = folder and folder:GetAttribute("Ready") and folder:FindFirstChild(id)
+	-- On the server a model is whole the moment it is there. Players wait until the full set has reached them.
+	local template = folder and (ModelLibrary.server or folder:GetAttribute("Ready")) and folder:FindFirstChild(id)
 	if template then
 		for _, piece in template:GetChildren() do
 			local source = piece :: MeshPart
