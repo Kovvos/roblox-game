@@ -3,7 +3,7 @@ name: Check and publish
 on:
   push:
     branches: [box-an-animal]
-    paths-ignore: ["**.md"]
+    paths-ignore: ["**.md", "tools/inspect_models.py", ".github/workflows/inspect.yml", ".github/workflows/publish.yml"]
   workflow_dispatch:
 
 permissions:
