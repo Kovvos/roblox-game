@@ -83,25 +83,17 @@ local function normalise(id: string, loaded: Instance): Model?
 	return model
 end
 
--- The map is made of these, so they come first. The animals follow while players are already joining.
-local function first(id: string): boolean
-	return id == "z1r3" or id == "z3r3" or not (string.match(id, "^z%dr%d$") or string.match(id, "^boss%d$") or string.match(id, "^egg_"))
-end
-
 function ModelLoader.start()
 	ModelLibrary.server = true
 	local folder = Instance.new("Folder")
 	folder.Name = "Models"
 	folder.Parent = ReplicatedStorage
+	-- Only scenery. Animals are built from bricks on each device, so there is nothing to fetch for them.
 	local queue, scenery = {}, 0
 	for id, asset in ModelIds do
-		if ModelBounds[id] then
-			if first(id) then
-				scenery += 1
-				table.insert(queue, 1, { id = id, asset = asset, tries = 0, first = true })
-			else
-				table.insert(queue, { id = id, asset = asset, tries = 0, first = false })
-			end
+		if ModelBounds[id] and not ModelLibrary.animal(id) then
+			scenery += 1
+			table.insert(queue, { id = id, asset = asset, tries = 0, first = true })
 		end
 	end
 	local waiting, loaded, refused, all = #queue, 0, 0, #queue

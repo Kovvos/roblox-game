@@ -20,7 +20,7 @@ local ORDER = { "H", "T", "FL", "FR", "BL", "BR", "WL", "WR", "A", "C", "J", "O"
 function Rig.new(look, options)
 	local model = ModelLibrary.build(look, options)
 	local scale = model:GetAttribute("Scale")
-	local rig = { model = model, parts = {}, offsets = {}, tags = {}, joints = {}, back = {}, goals = {}, k = scale, kind = ModelLibrary.move(look), turns = {}, base = {}, whole = {} }
+	local rig = { model = model, parts = {}, offsets = {}, tags = {}, joints = {}, back = {}, k = scale, kind = ModelLibrary.move(look), turns = {}, base = {}, whole = {} }
 	for tag, at in ModelLibrary.joints(look) do
 		rig.joints[tag] = cf(at[1] * scale, at[2] * scale, at[3] * scale)
 		rig.back[tag] = rig.joints[tag]:Inverse()
@@ -47,6 +47,28 @@ function Rig.new(look, options)
 		end
 	end
 	rig.nod = if rig.joints.H and rig.joints.H.Y > 0 then math.clamp(low / (rig.joints.H.Y / scale) * 0.88, 0.05, 1) else 1
+	-- Every joint is one brick with the rest of its bricks welded on, so an animal moves as a handful of pieces.
+	local lead, parts, offsets, tags = {}, {}, {}, {}
+	for i, part in rig.parts do
+		local tag, size = rig.tags[i], part.Size
+		if not lead[tag] or size.X * size.Y * size.Z > lead[tag].bulk then
+			lead[tag] = { part = part, at = rig.offsets[i], bulk = size.X * size.Y * size.Z }
+		end
+	end
+	for i, part in rig.parts do
+		local main = lead[rig.tags[i]]
+		if part == main.part then
+			table.insert(parts, part)
+			table.insert(offsets, main.at)
+			table.insert(tags, rig.tags[i])
+		else
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1, weld.C0 = main.part, part, main.at:ToObjectSpace(rig.offsets[i])
+			weld.Parent = part
+			part.Anchored, part.Massless = false, true
+		end
+	end
+	rig.parts, rig.offsets, rig.tags = parts, offsets, tags
 	return rig
 end
 
@@ -69,9 +91,8 @@ function Rig.apply(rig, at, turns, root, now)
 		end
 	end
 	for i, offset in rig.offsets do
-		rig.goals[i] = (whole[rig.tags[i]] or base) * offset
+		rig.parts[i].CFrame = (whole[rig.tags[i]] or base) * offset
 	end
-	workspace:BulkMoveTo(rig.parts, rig.goals, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- 0 to 1, holds, then back to 0, so every act starts and ends in the standing pose.

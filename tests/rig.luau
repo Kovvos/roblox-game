@@ -161,6 +161,9 @@ meta.__index = function(self, key)
 	if key == "PivotOffset" then
 		return CF.new()
 	end
+	if key == "TextBounds" then
+		return roblox.Vector2.new(0, 0)
+	end
 	if key == "AbsoluteSize" or key == "AbsolutePosition" or key == "CanvasPosition" then
 		return roblox.Vector2.new(0, 0)
 	end

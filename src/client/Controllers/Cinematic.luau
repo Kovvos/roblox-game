@@ -547,12 +547,7 @@ function Cinematic.play(result, target, quick: boolean?)
 
 	-- 4. Boxed! Every punch makes the box bigger, up to the size that was really rolled.
 	-- The world goes dark and violet around the glow of the box.
-	local Lighting = game:GetService("Lighting")
-	local grade = Lighting:FindFirstChild("Color")
-	local plain = grade and { Brightness = grade.Brightness, Contrast = grade.Contrast, Saturation = grade.Saturation }
-	if grade then
-		Kit.tween(grade, 0.4, { Brightness = -0.1, Contrast = 0.3, Saturation = 0.45 })
-	end
+	Sky.grade({ Brightness = -0.1, Contrast = 0.3, Saturation = 0.45 }, 0.4)
 	if tier >= 2 then
 		Sky.force("galaxy")
 	end
@@ -713,9 +708,7 @@ function Cinematic.play(result, target, quick: boolean?)
 	local _, extent = star.model:GetBoundingBox()
 	local tall = math.max(extent.Y, extent.X * 0.75, extent.Z * 0.55)
 	local stopRays = Fx.beams(ground + v(0, tall * 0.55, 0), C.White:Lerp(if best.m > 1 then mutation.glow else rare.color, 0.25), tall * 3.4 + 20, 20)
-	if grade then
-		Kit.tween(grade, 0.3, { Brightness = -0.03, Contrast = 0.24, Saturation = 0.42 })
-	end
+	Sky.grade({ Brightness = -0.03, Contrast = 0.2, Saturation = 0.3 })
 	Fx.ring(ground + v(0, 0.4, 0), if best.m > 1 then mutation.glow else rare.color, tall * 2.2 + 8, 0.8, nil, 3)
 	Fx.dust(ground + v(0, 0.8, 0), 12, math.min(2.4, tall * 0.08 + 1))
 	local title = string.upper(Rules.title(best))
@@ -773,9 +766,7 @@ function Cinematic.play(result, target, quick: boolean?)
 	listening, skipped = false, false
 	stopRays()
 	star.model:Destroy()
-	if grade then
-		Kit.tween(grade, 0.3, plain)
-	end
+	Sky.grade(nil)
 	Sky.force(nil)
 	for _, item in trash do
 		item:Destroy()

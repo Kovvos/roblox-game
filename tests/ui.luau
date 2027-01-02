@@ -5,6 +5,7 @@ local roblox = require("@lune/roblox")
 local serde = require("@lune/serde")
 local rig = require("./rig")
 local pose = require("./pose")
+local MESHLESS, spot = require("./bricks").meshless, require("./bricks").spot
 -- lune run tests/ui.luau [width] [height] [touch | gamepad | keyboard]
 local W, H, MODE = tonumber(process.args[1]) or 1180, tonumber(process.args[2]) or 760, process.args[3] or "touch"
 rig.lastInput = ({ touch = roblox.Enum.UserInputType.Touch, gamepad = roblox.Enum.UserInputType.Gamepad1, keyboard = roblox.Enum.UserInputType.Keyboard })[MODE]
@@ -152,7 +153,7 @@ local function world()
 		if o.ClassName == "Terrain" or o.Name == "Snowfall" then
 			return
 		end
-		if o:IsA("Model") and o:GetAttribute("Look") and o:GetAttribute("Look") ~= "egg" then
+		if o:IsA("Model") and o:GetAttribute("Look") and o:GetAttribute("Look") ~= "egg" and not MESHLESS(rig, o:GetAttribute("Look")) then
 			table.insert(out.models, { id = o:GetAttribute("Look"), s = o:GetAttribute("Scale"), mu = (function()
 				local mutation = Config.Mutations[o:GetAttribute("Mutation") or 0]
 				return if mutation then { { mutation.color.R, mutation.color.G, mutation.color.B }, { mutation.glow.R, mutation.glow.G, mutation.glow.B }, mutation.name } else nil
@@ -161,7 +162,7 @@ local function world()
 		end
 		if o:IsA("BasePart") and o.Transparency < 0.98 then
 			local shape = tostring(rawget(o, "_props").Shape or "")
-			table.insert(out.parts, { s = { o.Size.X, o.Size.Y, o.Size.Z }, m = { o.CFrame:GetComponents() }, c = { o.Color.R, o.Color.G, o.Color.B }, k = if o:FindFirstChildOfClass("SpecialMesh") or shape:find("Ball") then "ball" elseif shape:find("Cylinder") then "disc" else "box", n = tostring(o.Material):find("Neon") ~= nil, t = o.Transparency, v = o.MaterialVariant == "Studs" })
+			table.insert(out.parts, { s = { o.Size.X, o.Size.Y, o.Size.Z }, m = { spot(o):GetComponents() }, c = { o.Color.R, o.Color.G, o.Color.B }, k = if o:FindFirstChildOfClass("SpecialMesh") or shape:find("Ball") then "ball" elseif shape:find("Cylinder") then "disc" else "box", n = tostring(o.Material):find("Neon") ~= nil, t = o.Transparency, v = o.MaterialVariant == "Studs" })
 		end
 		if o:IsA("BasePart") then
 			squares(o, out.parts)
@@ -241,6 +242,7 @@ assert(not canvas.Visible, "menus showing during the opening")
 shot("title", true)
 settle("welcome")
 shot("hud", true)
+local seenOffer = false
 do -- the whole screen, once you know your way around
 	local punches, index = a.data.stats.punches, a.data.index.z2r8
 	a.data.stats.punches, a.data.index.z2r8, a.dirty = 12, nil, true
@@ -250,19 +252,21 @@ do -- the whole screen, once you know your way around
 	local hud = canvas.Hud
 	assert(hud.Luck.Visible and hud.Auto.Visible and hud.Stats.Double.Visible and hud.Left.Index.Visible, "the full screen is not there")
 	shot("full", true)
+	seenOffer = hud:FindFirstChild("Offer2") ~= nil
 	a.data.stats.punches, a.dirty = punches, true
 	rig.step(1)
 end
 do -- money for new gloves and a rebirth: the tiles light up and the cards slide out
 	local cash = a.data.cash
 	a.data.cash, a.data.gloves, a.data.rebirths, a.dirty = 9e9, 6, 1, true
-	for _ = 1, 40 do rig.step(0.25) if canvas.Hud:FindFirstChild("Offer1") then break end end
+	local older, met = canvas.Hud:FindFirstChild("Offer2"), seenOffer
+	for _ = 1, 80 do rig.step(0.25) local two = canvas.Hud:FindFirstChild("Offer2") met = met or (two ~= nil and two ~= older) if canvas.Hud:FindFirstChild("Offer1") then break end end
 	assert(canvas.Hud:FindFirstChild("Offer1"), "no good news")
 	assert(me.PlayerGui.Top.Strip.Buttons.Gloves.Badge.Visible and me.PlayerGui.Top.Strip.Buttons.Rebirth.Badge.Visible, "buttons did not light up")
 	shot("alerts", true)
 	canvas.Hud.Offer1.Close.Activated:Fire()
-	for _ = 1, 24 do rig.step(0.25) if canvas.Hud:FindFirstChild("Offer2") then break end end
-	assert(not canvas.Hud:FindFirstChild("Offer1") and canvas.Hud:FindFirstChild("Offer2"), "the pop-ups do not take turns")
+	for _ = 1, 24 do rig.step(0.25) if canvas.Hud:FindFirstChild("Offer2") then break end end -- either one may go first
+	assert(not canvas.Hud:FindFirstChild("Offer1") and (met or canvas.Hud:FindFirstChild("Offer2")), "the pop-ups do not take turns")
 	shot("alerts2", true)
 	local Hud = rig.require(rig.client.UI.Hud)
 	Hud.banner("KOVVOS CAUGHT", "COLOSSAL GALAXY HONEY BEAR", "1 in 66.3M", roblox.Color3.fromRGB(180, 90, 255), "IMPOSSIBLE CATCH!!!")

@@ -17,7 +17,7 @@ local W, L, H = Config.Lane.HalfWidth, Config.Lane.ZoneLength, Config.Lane.WallH
 -- Anyone past the fourth is sent to a server of their own (see Main).
 local PLOTS = Config.MaxPlayers
 local HW, HL = Config.Hub.HalfWidth, Config.Hub.Length
-local SNOW, WOOD, DARK, GOLD, RED = rgb(248, 252, 255), rgb(150, 74, 40), rgb(34, 30, 46), rgb(255, 196, 40), rgb(228, 36, 48)
+local SNOW, WOOD, DARK, GOLD, RED = rgb(248, 252, 255), rgb(138, 78, 48), rgb(34, 30, 46), rgb(255, 196, 40), rgb(228, 36, 48)
 local TILE = 12.5
 local PW, PD = Config.PenSize.Width, Config.PenSize.Depth
 
@@ -661,13 +661,7 @@ local function hub(map)
 			stall(group, CFrame.identity, words, stripe, function(counter)
 				goods(group, counter)
 			end)
-			-- The shopkeeper stands behind the counter.
-			local size = ModelLibrary.bounds(keeper)
-			local animal = ModelLibrary.build(keeper, { scale = 8.6 / size.Y })
-			animal:PivotTo(cf(0, 0.6, 0.2))
-			animal.Name = "Keeper"
-			animal.Parent = group
-			-- Marks where it stands, so each device can bring it to life.
+			-- The shopkeeper stands behind the counter. This marks the spot, and each device brings it to life.
 			local spot = part(group, v(1, 8.6, 1), v(0, 4.9, 0.4), SNOW, { Transparency = 1, CanCollide = false, CanQuery = false, Name = "KeeperSpot" })
 			spot:SetAttribute("Animal", keeper)
 		end)

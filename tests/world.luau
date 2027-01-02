@@ -3,6 +3,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local rig = require("./rig")
+local MESHLESS = require("./bricks").meshless
 rig.run(rig.server.Main)
 rig.step(1)
 for _, e in rig.errors do
@@ -16,7 +17,7 @@ local function walk(o)
 	if o.ClassName == "Terrain" then
 		return
 	end
-	if o:IsA("Model") and o:GetAttribute("Look") then
+	if o:IsA("Model") and o:GetAttribute("Look") and not MESHLESS(rig, o:GetAttribute("Look")) then
 		table.insert(models, { id = o:GetAttribute("Look"), s = o:GetAttribute("Scale"), m = { o:GetPivot():GetComponents() } })
 		return
 	end

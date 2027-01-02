@@ -236,8 +236,12 @@ function Kit.button(words, color, size, onClick, textSize, icon)
 end
 
 Kit.lit = {}
+Kit.turning = {} -- gradients that go round and round
 game:GetService("RunService").RenderStepped:Connect(function()
 	local now = os.clock()
+	for _, gradient in Kit.turning do
+		gradient.Rotation = now * 80 % 360
+	end
 	for i, one in Kit.lit do
 		if one.on then
 			local t = (now + i * 0.23) % 1.6
@@ -297,20 +301,35 @@ end
 
 -- Square icon button with its name along the bottom, like Shop and Index.
 function Kit.tile(icon, words, color, size, onClick)
-	local button = Kit.button("", color, UDim2.fromOffset(size, size), onClick, 14)
-	button.root.Name = words
-	if words == "Shop" then -- rainbow behind the cart
-		button.root.UIGradient.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 240, 60)), ColorSequenceKeypoint.new(0.3, rgb(90, 240, 130)), ColorSequenceKeypoint.new(0.55, rgb(70, 190, 255)), ColorSequenceKeypoint.new(0.8, rgb(180, 90, 255)), ColorSequenceKeypoint.new(1, rgb(255, 80, 170)) })
-		button.root.UIGradient.Rotation = 60
+	local button = Kit.button("", color, UDim2.fromOffset(size * 1.14, size), onClick, 14)
+	local root = button.root
+	root.Name = words
+	-- Flat, bright and rounded, a little wider than tall, with a thick black edge.
+	for _, name in { "Studs", "Rim" } do
+		local extra = root:FindFirstChild(name)
+		if extra then
+			extra:Destroy()
+		end
 	end
-	Kit.icon(icon, { Position = UDim2.fromScale(0.06, -0.1), Size = UDim2.fromScale(0.88, 0.88), Rotation = -5, Parent = button.root })
-	Kit.text(words, size * 0.235, { Name = "Words", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.new(1.5, 0, 0, size * 0.3) }, 2.5).Parent = button.root
+	root:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0, size * 0.14)
+	root:FindFirstChildOfClass("UIStroke").Thickness = size * 0.055
+	root.UIGradient.Color = ColorSequence.new(color:Lerp(C.White, 0.08), color:Lerp(C.Ink, 0.06))
+	if words == "Shop" then -- a rainbow that keeps turning behind the cart
+		local band = {}
+		for i, c in { rgb(255, 120, 60), rgb(255, 222, 50), rgb(90, 235, 90), rgb(50, 200, 255), rgb(120, 90, 255), rgb(240, 90, 230) } do
+			band[i] = ColorSequenceKeypoint.new((i - 1) / 5, c)
+		end
+		root.UIGradient.Color = ColorSequence.new(band)
+		table.insert(Kit.turning, root.UIGradient)
+	end
+	Kit.icon(icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.43), Size = UDim2.fromOffset(size * 0.92, size * 0.92), Rotation = -3, Parent = root })
+	Kit.text(words, size * 0.25, { Name = "Words", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, size * 0.07), Size = UDim2.new(1.5, 0, 0, size * 0.3), ZIndex = 3 }, size * 0.045).Parent = root
 	-- Something is waiting here: the tile lights up gold, its picture bounces, a shine runs across, and a ribbon says why.
 	local picture = button.root:FindFirstChild("Icon_" .. icon)
 	local glow = make("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 8, 1, 8), BackgroundTransparency = 1, Visible = false, Parent = button.root }, { Kit.corner(9), Kit.stroke(5, rgb(255, 214, 50)) })
 	local clip = make("Frame", { Name = "Shine", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, Visible = false, ZIndex = 2, Parent = button.root })
 	local streak = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(-0.5, 0.5), Size = UDim2.new(0, size * 0.22, 2, 0), Rotation = 22, BackgroundColor3 = C.White, BackgroundTransparency = 0.45, ZIndex = 2, Parent = clip })
-	local ribbon = make("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.84, 0, 0, 2), Size = UDim2.new(0.8, 0, 0, size * 0.28), Rotation = 0, BackgroundColor3 = C.White, Visible = false, ZIndex = 5, Parent = button.root }, { Kit.corner(6), Kit.stroke(2.5), Kit.gradient(rgb(70, 230, 80), rgb(20, 168, 50)) })
+	local ribbon = make("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.82, 0, 0, size * 0.06), Size = UDim2.fromOffset(size * 0.76, size * 0.27), Rotation = 0, BackgroundColor3 = C.White, Visible = false, ZIndex = 5, Parent = button.root }, { Kit.corner(3), Kit.stroke(1.5, rgb(10, 92, 30)), Kit.gradient(rgb(50, 214, 74), rgb(24, 170, 52)) })
 	local word = Kit.text("", size * 0.19, { Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = ribbon }, 2)
 	local lit = { on = false, picture = picture, home = picture.Position, stroke = glow:FindFirstChildOfClass("UIStroke"), streak = streak, ribbon = ribbon }
 	table.insert(Kit.lit, lit)
@@ -319,7 +338,7 @@ function Kit.tile(icon, words, color, size, onClick)
 		clip.Visible, ribbon.Visible = lit.on, lit.on
 		word.Text = value or ""
 		if not lit.on then
-			picture.Position, picture.Rotation = lit.home, -5
+			picture.Position, picture.Rotation = lit.home, -3
 		end
 	end
 	return button

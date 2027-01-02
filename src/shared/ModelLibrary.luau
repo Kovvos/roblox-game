@@ -1,10 +1,16 @@
 --!strict
--- One way to get any animal or prop. Uses the uploaded mesh when there is one. Until then, animals are
--- built from the rounded parts they were sculpted with, and scenery from boxes.
+-- One way to get any animal or prop. Animals are always built here from plain studded bricks, so nothing has to
+-- download before they show. Scenery uses its uploaded mesh when there is one, and boxes until then.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Config = require(script.Parent.Config)
 local Shapes = require(script.Parent.Shapes) :: any
 local Voxels = require(script.Parent.Voxels) :: any
+local Bricks = {} :: { [string]: any }
+for _, zone in script.Parent.Bricks:GetChildren() do
+	for id, data in require(zone) :: any do
+		Bricks[id] = data
+	end
+end
 
 export type Options = { scale: number?, welded: boolean?, mutation: number?, fit: Vector3? }
 type Box = { name: string, size: Vector3, at: Vector3 }
@@ -17,18 +23,17 @@ local boxes: { [string]: { Box } } = {}
 local extents: { [string]: { Vector3 } } = {}
 
 function ModelLibrary.has(id: string): boolean
-	return (Shapes[id] or Voxels[id]) ~= nil
+	return (Bricks[id] or Voxels[id]) ~= nil
+end
+
+-- Animals come with the game as bricks.
+function ModelLibrary.animal(id: string): boolean
+	return Bricks[id] ~= nil
 end
 
 -- How it gets around: quad, biped, bird, serpent, bug, fins or floaty.
 function ModelLibrary.move(id: string): string
 	return if Shapes[id] then Shapes[id].move else "quad"
-end
-
--- True once the detailed mesh of a model has arrived on this machine.
-function ModelLibrary.ready(id: string): boolean
-	local folder = ReplicatedStorage:FindFirstChild("Models")
-	return folder ~= nil and folder:GetAttribute("Ready") == true and folder:FindFirstChild(id) ~= nil
 end
 
 -- Moving parts of a model and the point each one turns around.
@@ -43,8 +48,56 @@ function ModelLibrary.split(name: string): (string, string)
 end
 
 function ModelLibrary.look(id: string, key: string): (Color3, boolean)
-	local c = (Shapes[id] or Voxels[id]).looks[key] or { 10, 8, 14, 0 }
+	local c = (Bricks[id] or Voxels[id]).looks[key] or { 10, 8, 14, 0 }
 	return Color3.fromRGB(c[1], c[2], c[3]), c[4] == 1
+end
+
+type Brick = { name: string, group: string, size: Vector3, at: CFrame, flesh: boolean, color: Color3, glow: boolean }
+local piles: { [string]: { Brick } } = {}
+local function pileOf(id: string): { Brick }
+	local list = piles[id]
+	if list then
+		return list
+	end
+	list = {}
+	local data = Bricks[id]
+	local unit, origin = data.unit, Vector3.new(data.origin[1], data.origin[2], data.origin[3])
+	local tall = ModelLibrary.bounds(id).Y
+	local function put(tag: string, group: string, size: Vector3, at: CFrame, flesh: boolean)
+		local color, glow = ModelLibrary.look(id, group)
+		if flesh and not glow then
+			-- Each brick is a hair lighter or darker than the next, and the belly side sits in a little shade.
+			local p = at.Position / unit
+			local wave = math.sin(p.X * 12.9 + p.Y * 78.2 + p.Z * 37.7) * 43758.5
+			local k = 0.95 + (wave - math.floor(wave)) * 0.1 - math.max(0, 0.22 - p.Y * unit / tall) * 0.5
+			color = Color3.new(math.min(1, color.R * k), math.min(1, color.G * k), math.min(1, color.B * k))
+		end
+		local role = if glow then group elseif FACE[group] then "face" elseif group == "body" then "solid" else "accent"
+		table.insert(list, { name = `{tag}_{role}`, group = group, size = size, at = at, flesh = flesh, color = color, glow = glow })
+	end
+	for name, text in data.boxes do
+		local tag, group = ModelLibrary.split(name)
+		-- Moving parts sit a hair off the others, so two faces never share one place and flicker.
+		local snug = if tag == "M" then 0 else (string.byte(tag, 1) % 7 + string.byte(tag, -1) % 5 + 2) * 0.004 * unit
+		for x, y, z, w, h, d in string.gmatch(text, "(%d+) (%d+) (%d+) (%d+) (%d+) (%d+)") do
+			local size = Vector3.new(tonumber(w) :: number, tonumber(h) :: number, tonumber(d) :: number) * unit
+			local corner = Vector3.new(tonumber(x) :: number, tonumber(y) :: number, tonumber(z) :: number) * unit
+			put(tag, group, size + Vector3.one * snug, CFrame.new(origin + corner + size / 2), true)
+		end
+	end
+	for _, line in string.split(data.more, ";") do
+		local w = string.split(line, " ")
+		if #w < 17 then
+			continue
+		end
+		local n = table.create(15, 0)
+		for i = 1, 15 do
+			n[i] = tonumber(w[i + 2]) :: number
+		end
+		put(w[1], w[2], Vector3.new(n[1], n[2], n[3]), CFrame.new(n[4], n[5], n[6], n[7], n[8], n[9], n[10], n[11], n[12], n[13], n[14], n[15]):Orthonormalize(), false)
+	end
+	piles[id] = list
+	return list
 end
 
 local function listOf(id: string): { Box }
@@ -135,7 +188,7 @@ function ModelLibrary.build(id: string, options: Options?): Model
 	end
 	local folder = ReplicatedStorage:FindFirstChild("Models")
 	-- On the server a model is whole the moment it is there. Players wait until the full set has reached them.
-	local template = folder and (ModelLibrary.server or folder:GetAttribute("Ready")) and folder:FindFirstChild(id)
+	local template = not Bricks[id] and folder and (ModelLibrary.server or folder:GetAttribute("Ready")) and folder:FindFirstChild(id)
 	if template then
 		for _, piece in template:GetChildren() do
 			local source = piece :: MeshPart
@@ -156,44 +209,18 @@ function ModelLibrary.build(id: string, options: Options?): Model
 				end
 			end
 		end
-	elseif Shapes[id] then
-		for _, line in string.split(Shapes[id].shapes, ";") do
-			local w = string.split(line, " ")
-			local tag, group, kind = w[1], w[2], w[3]
-			local n = table.create(15, 0)
-			for i = 1, 15 do
-				n[i] = tonumber(w[i + 3]) :: number
-			end
-			local color, glow = ModelLibrary.look(id, group)
-			local frame = CFrame.new(n[4] * scale, n[5] * scale, n[6] * scale, n[7], n[8], n[9], n[10], n[11], n[12], n[13], n[14], n[15])
-			local role = if glow then group elseif FACE[group] then "face" elseif group == "body" then "solid" else "accent"
-			local function add(size: Vector3, at: CFrame, round: boolean)
-				local part = Instance.new("Part")
-				part.Size = size * scale
-				part.CFrame = at
-				part.Color = color
-				part.Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
-				if round then
-					local mesh = Instance.new("SpecialMesh")
-					mesh.MeshType = Enum.MeshType.Sphere
-					mesh.Parent = part
-				else
-					part.Shape = Enum.PartType.Cylinder
-				end
-				repaint(part, role, glow, tag)
-				keep(part, `{tag}_{group}`)
-			end
-			if kind == "b" then
-				add(Vector3.new(n[1], n[2], n[3]), frame, true)
-			else -- a tapering limb: a rounded end on a cylinder
-				local r0, r1, length = n[1], n[2], n[3]
-				local mid = (r0 + r1) * 0.94
-				add(Vector3.new(length, mid, mid), frame * CFrame.new(0, 0, -length / 2 * scale) * CFrame.Angles(0, math.pi / 2, 0), false)
-				add(Vector3.one * r0 * 2, frame, true)
-				if r1 > 0.09 then
-					add(Vector3.one * r1 * 2, frame * CFrame.new(0, 0, -length * scale), true)
-				end
-			end
+	elseif Bricks[id] then
+		for _, brick in pileOf(id) do
+			local tag, role = ModelLibrary.split(brick.name)
+			local part = Instance.new("Part")
+			part.Size = brick.size * scale
+			part.CFrame = brick.at.Rotation + brick.at.Position * scale
+			part.Color = brick.color
+			part.Material = if brick.glow then Enum.Material.Neon elseif brick.flesh then Enum.Material.Plastic else Enum.Material.SmoothPlastic
+			part.MaterialVariant = if brick.flesh and not brick.glow then "Studs" else ""
+			part.CastShadow = brick.flesh and not brick.glow
+			repaint(part, if brick.glow then brick.group else role, brick.glow, tag)
+			keep(part, brick.name)
 		end
 	else
 		for _, box in listOf(id) do
@@ -211,7 +238,6 @@ function ModelLibrary.build(id: string, options: Options?): Model
 	end
 	model:SetAttribute("Scale", scale)
 	model:SetAttribute("Look", id)
-	model:SetAttribute("Plain", if Shapes[id] and not template then true else nil)
 	model:SetAttribute("Mutation", if mutation then o.mutation else nil)
 	local core = main :: BasePart
 	model.PrimaryPart = core

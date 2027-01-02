@@ -319,9 +319,7 @@ local function pens()
 			end
 			for uid, body in shown do
 				local item = want[uid]
-				-- Swaps the simple stand-in for the real thing if its mesh turned up late.
-				local better = body.rig.model:GetAttribute("Plain") and ModelLibrary.ready(body.rig.model.Name)
-				if item and not better and math.abs(item.k / body.k - 1) < 0.02 then
+				if item and math.abs(item.k / body.k - 1) < 0.02 then
 					body.home = Vector2.new(item.at.X, item.at.Z)
 					body.gui:GetChildren()[3].Text = `{Format.cash(item.owned[5])}/s`
 				else
@@ -368,13 +366,6 @@ local function pens()
 			end
 		end
 		pen:GetAttributeChangedSignal("Pen"):Connect(draw)
-		-- On a brand new server the animals may still be arriving. Better to wait a moment than to show stand-ins.
-		local models = ReplicatedStorage:WaitForChild("Models")
-		local began = os.clock()
-		while not models:GetAttribute("Ready") and os.clock() - began < 15 do
-			task.wait(0.1)
-		end
-		models:GetAttributeChangedSignal("Ready"):Connect(draw)
 		draw()
 	end
 	for _, pen in folder:GetChildren() do
@@ -398,6 +389,11 @@ local function pens()
 				local away = body.at.Position - eye
 				local behind = away.Magnitude > 40 + body.tall and away.Unit:Dot(workspace.CurrentCamera.CFrame.LookVector) < 0.15
 				body.skip = if near and not behind then 1 elseif seen then 3 else 0
+				-- Far pens are put away completely, so they cost nothing to draw.
+				local home = if seen then workspace else nil
+				if body.rig.model.Parent ~= home and body.pen.Parent then
+					body.rig.model.Parent, body.shade.Parent = home, home
+				end
 				if seen then
 					table.insert(lively, body)
 				end
@@ -695,10 +691,6 @@ local function keepers()
 			rig.model.Name, rig.model.Parent = "Shopkeeper", workspace
 			table.insert(crew, { rig = rig, at = d.CFrame * cf(0, -tall / 2, 0), tall = tall, act = 0, next = 0 })
 			Rig.pose(rig, crew[#crew].at, "idle", 0)
-			local still = d.Parent:FindFirstChild("Keeper")
-			if still then
-				still:Destroy()
-			end
 		end
 	end
 	RunService.RenderStepped:Connect(function()

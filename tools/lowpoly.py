@@ -1,7 +1,7 @@
 """Builds the sculpts in build/sculpts.json out of thin studded brick plates, with smooth horns, teeth and eyes and pixel flames.
 
 Writes assets/models/ID.glb, src/shared/ModelBounds.luau (where each piece sits) and src/shared/Shapes.luau
-(the same sculpt as plain rounded parts, used until the meshes are uploaded).
+(movement, size and joints). The game itself shows the bricks from tools/bricks.py. These files are for the picture tools.
 Usage: lune run tools/export.luau all && python3 tools/lowpoly.py [id ...]
 Pieces per moving part: solid (main colour), accent, face (never recoloured), any glowing colour.
 """
@@ -191,11 +191,10 @@ if __name__ == '__main__':
         if only and item['id'] not in only: continue
         scene, bounds, tris = build(item); scene.export(f"assets/models/{item['id']}.glb", include_normals=True)
         A.append((item['id'], '\t%s = { %s },' % (item['id'], ', '.join('%s = { %s }' % (k, fmt(v)) for k, v in bounds.items()))))
-        lines = [' '.join([s['t'] or 'M', s['g'], s['k'][0], *('%.2f' % x for x in s['s']), *('%.2f' % x for x in s['m'])]) for s in item['shapes'] if s['g'] not in FIRE]
         looks = ', '.join('%s = { %d, %d, %d, %d }' % (g, *[round(x * 255) for x in l['c']], l['glow']) for g, l in item['looks'].items() if any(s['g'] == g for s in item['shapes']))
         joints = ', '.join('%s = { %s }' % (k, fmt(v)) for k, v in item['joints'].items() if k != '_')
         core = [np.array(v) for k, v in bounds.items() if k.split('_')[0] not in ('O', 'C') and k.split('_')[1] not in FIRE]  # halos and orbiting shards don't count as size
         lo = np.min([v[:3] - v[3:] / 2 for v in core], 0); hi = np.max([v[:3] + v[3:] / 2 for v in core], 0)
-        B.append((item['id'], '\t%s = { move = "%s", coat = "%s", low = { %s }, high = { %s }, joints = { %s }, looks = { %s }, shapes = "%s" },' % (item['id'], item['move'], item.get('coat') or 'fur', fmt(lo), fmt(hi), joints, looks, ';'.join(lines))))
+        B.append((item['id'], '\t%s = { move = "%s", coat = "%s", low = { %s }, high = { %s }, joints = { %s }, looks = { %s } },' % (item['id'], item['move'], item.get('coat') or 'fur', fmt(lo), fmt(hi), joints, looks)))
         print(item['id'], tris, len(bounds), flush=True)
     merge('src/shared/ModelBounds.luau', A); merge('src/shared/Shapes.luau', B)
