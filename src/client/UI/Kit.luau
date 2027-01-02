@@ -634,13 +634,20 @@ function Kit.startFocus(gui, canvas)
 			local pad = Input.mode == "gamepad"
 			local at = GuiService.SelectedObject
 			if pad and current then
-				if not at or not at:IsDescendantOf(current.root) then
+				-- A page laid over the window takes the highlight until it is gone.
+				local over = current.root:FindFirstChild("Picker")
+				if over and over.Visible then
+					if not at or not at:IsDescendantOf(over) then
+						local people = over:FindFirstChild("People")
+						GuiService.SelectedObject = (people and people:FindFirstChildWhichIsA("TextButton")) or over:FindFirstChildWhichIsA("TextButton")
+					end
+				elseif not at or not at:IsDescendantOf(current.root) or (over and at:IsDescendantOf(over)) then
 					GuiService.SelectedObject = first(current)
 				end
 				local list = current.body:FindFirstChild("Scroll")
 				local push = Input.stick(Enum.KeyCode.Thumbstick2)
 				if list and push.Y ~= 0 then
-					list.CanvasPosition -= Vector2.new(0, push.Y * 26)
+					list.CanvasPosition -= Vector2.new(0, push.Y * math.abs(push.Y) * 44)
 				end
 			elseif at then
 				GuiService.SelectedObject = nil

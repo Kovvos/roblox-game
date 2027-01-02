@@ -58,11 +58,20 @@ local function during(seconds, fn)
 	fn(1, seconds)
 end
 
+-- Every shot feels held by a person: it breathes, drifts a little, and jolts when something lands.
+local jolt, joltAt = 0, 0
+local function kick(amount)
+	jolt, joltAt = amount, os.clock()
+end
 local function look(from, to, fov)
-	local camera = workspace.CurrentCamera
+	local camera, now = workspace.CurrentCamera, os.clock()
+	local calm = if State.setting("reduced") then 0 else 1
+	local sway = ang(math.noise(now * 0.7, 1.3) * 0.014 * calm, math.noise(now * 0.6, 7.7) * 0.018 * calm, math.noise(now * 0.5, 4.1) * 0.016 * calm)
+	local since = now - joltAt
+	local punch = jolt * math.exp(-since * 9) * math.cos(since * 26) * calm
 	camera.CameraType = Enum.CameraType.Scriptable
-	camera.CFrame = CFrame.lookAt(from, to) * Fx.shaken()
-	camera.FieldOfView = fov or 70
+	camera.CFrame = CFrame.lookAt(from, to) * sway * ang(0, 0, punch * 0.006) * Fx.shaken()
+	camera.FieldOfView = math.clamp((fov or 70) - punch, 20, 110)
 end
 
 -- "Tap", "Click" or "Press", to match how they're playing.
@@ -146,40 +155,50 @@ local function stripCorner(): CFrame
 	return cf(x, 3.6, 8) -- looks down the lane, along -Z
 end
 
--- Glove salute, then the camera swings round behind the shoulder.
-function Cinematic.intro()
-	local home = stripCorner()
-	local boxer = double()
-	if not boxer then
+-- Over your shoulder for a beat, then the camera tears down the lane to your biome and pulls up there.
+function Cinematic.intro(goal, zone)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
 		return
 	end
-	stage.Visible, skipped, listening = true, false, true
+	local home = stripCorner()
+	stage.Visible, skipped, listening = true, false, false
 	skipLabel.Visible = false
-	boxer.root.CFrame = home
-	Sound.play("swing", 0.8, 0.4)
-	local glinted = false
-	during(0.85, function(t)
-		local e = 1 - (1 - t) ^ 3
-		boxer.root.CFrame = home
-		boxer.pose("RightShoulder", ang(math.rad(150 * e), 0, math.rad(-22 * e)))
-		boxer.pose("RightElbow", ang(math.rad(38 * e), 0, 0))
-		boxer.pose("LeftShoulder", ang(math.rad(64 * e), 0, math.rad(24 * e)))
-		boxer.pose("LeftElbow", ang(math.rad(88 * e), 0, 0))
-		look((home * cf(1.8 - e * 0.8, 1.4, -8.4 + e * 1.4)).Position, (home * cf(0, 1.5, 0)).Position, 62 - e * 8)
-		if t > 0.5 and not glinted then
-			glinted = true
-			Fx.glint((home * cf(1.6, 4.4, -0.8)).Position, 5, C.White, 0.6)
-			Sound.play("ping", 1.8, 0.4)
+	root.CFrame = home
+	local start = workspace.CurrentCamera.CFrame
+	local behind = CFrame.lookAt((home * cf(2.6, 2.4, 6.5)).Position, (home * cf(0, 1.6, -30)).Position)
+	Sound.play("windup", 1, 0.5)
+	during(0.34, function(t)
+		local e = t * t * (3 - 2 * t)
+		local at = start:Lerp(behind, e)
+		look(at.Position, at.Position + at.LookVector * 20, 70 - e * 14)
+	end)
+	local long = math.abs(goal.Position.Z - behind.Position.Z)
+	Sound.play("lunge", 0.9, 0.7)
+	local streaks = 0
+	during(0.45 + math.min(0.75, long / 900), function(t)
+		local e = if t < 0.5 then 4 * t ^ 3 else 1 - (-2 * t + 2) ^ 3 / 2
+		local at = behind.Position:Lerp(goal.Position, e) + v(0, math.sin(e * math.pi) * math.min(10, long * 0.05), 0)
+		look(at, at + v(0, -2.4 - math.sin(e * math.pi) * 2, -24), 56 + math.sin(t * math.pi) * 42 + e * 14)
+		if t > streaks and long > 60 then
+			streaks += 0.07
+			for i = -1, 1, 2 do
+				local side = at + v(i * math.random(9, 20), math.random(-7, 7), -40)
+				Fx.streak(side, side + v(0, 0, -30), 0.14, C.White, 0.25)
+			end
 		end
 	end)
-	during(0.5, function(t)
-		local e = t * t * (3 - 2 * t)
-		local a = math.rad(180 * e)
-		local eye = home * ang(0, a, 0) * cf(0, 1.6 + 5 * e, -7 - e * 3)
-		look(eye.Position, (home * cf(0, 1.5, -30 * e)).Position, 54 + e * 16)
+	Sound.play("thud", 0.8, 0.5)
+	kick(9)
+	-- The name of the place lands with the camera.
+	local name = Kit.text(zone.name, 74 * Kit.k, { Name = "Place", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.3), Size = UDim2.new(1, 0, 0, 90), TextColor3 = zone.top, ZIndex = 36, Parent = stage }, 8 * Kit.k)
+	local size = make("UIScale", { Scale = 1.5, Parent = name })
+	Kit.tween(size, 0.18, { Scale = 1 }, Enum.EasingStyle.Quint)
+	during(0.5, function()
+		look(goal.Position, goal.Position + v(0, -2.4, -24), 70)
 	end)
-	boxer.done()
-	listening, stage.Visible = false, false
+	name:Destroy()
+	stage.Visible = false
 end
 
 local REEL = { [2] = rgb(120, 255, 80), [3] = rgb(90, 190, 255), [4] = rgb(255, 206, 70), [5] = rgb(196, 100, 255), [6] = rgb(255, 110, 200), [20] = rgb(255, 255, 255) }
@@ -398,39 +417,65 @@ local function reels(result)
 	}
 end
 
--- The gift box an animal gets packed into.
-local function makeBox(color, ribbon)
+-- The crate an animal gets packed into: courses of studded bricks in its own colour, a pale band, and light
+-- inside that breaks through more cracks with every hit.
+local function makeBox(color, band)
 	local model = Instance.new("Model")
 	model.Name = "Crate"
-	local function add(name, size, at, tint, neon)
+	local function add(name, size, at, hue, neon)
 		local p = Instance.new("Part")
-		p.Name, p.Size, p.CFrame, p.Color = name, size, cf(at), tint
+		p.Name, p.Size, p.CFrame, p.Color = name, size, if typeof(at) == "CFrame" then at else cf(at), hue
 		p.Material, p.MaterialVariant = if neon then Enum.Material.Neon else Enum.Material.Plastic, if neon then "" else "Studs"
 		p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch = true, false, false, false
 		p.Parent = model
 		return p
 	end
-	model.PrimaryPart = add("Side", v(8, 6.6, 8), v(0, 3.3, 0), color)
-	add("Lid", v(8.8, 1.9, 8.8), v(0, 7.3, 0), color:Lerp(C.White, 0.16))
-	for i = 0, 3 do -- corner posts
-		add("Edge", v(1.1, 6.7, 1.1), v(if i % 2 == 0 then 3.8 else -3.8, 3.35, if i < 2 then 3.8 else -3.8), color:Lerp(C.Ink, 0.3))
+	model.PrimaryPart = add("Side", v(7.4, 7.2, 7.4), v(0, 3.7, 0), color:Lerp(C.Ink, 0.12))
+	-- Steps in at the top and bottom, like something stacked by hand.
+	for i, row in { { 7.0, 0.9, 0.45 }, { 8.0, 1.5, 1.6 }, { 8.4, 1.5, 3.05 }, { 8.4, 1.4, 5.3 }, { 7.8, 1.2, 6.5 }, { 6.4, 0.9, 7.45 }, { 4.2, 0.8, 8.2 } } do
+		add("Side", v(row[1], row[2], row[1]), v(0, row[3], 0), color:Lerp(if i % 2 == 0 then C.White else C.Ink, 0.05 + i % 3 * 0.02))
 	end
-	add("Ribbon", v(1.7, 8.4, 9), v(0, 4.2, 0), ribbon, true)
-	add("Ribbon", v(9, 8.4, 1.7), v(0, 4.2, 0), ribbon, true)
-	for _, s in { -1, 1 } do
-		add("Ribbon", v(3.1, 1.7, 1.5), v(s * 1.7, 9.2, 0), ribbon, true)
-		add("Ribbon", v(1.3, 1.1, 1.3), v(s * 3.1, 9.8, 0), ribbon, true)
+	add("Band", v(8.7, 0.95, 8.7), v(0, 4.15, 0), band)
+	-- Jagged lines of light on the front and both sides, hidden until the crate starts to give.
+	for face = 0, 2 do
+		local turn = ang(0, ({ 0, math.pi / 2, -math.pi / 2 })[face + 1], 0)
+		for c = 1, 3 do -- each one is a single zigzag that runs the whole way across, thick in the middle
+			local points, count = {}, 9
+			for k = 0, count do
+				points[k] = v(-3.9 + k / count * 7.8, ({ 2.1, 3.7, 5.7 })[c] + math.sin(k * 2.7 + c * 1.9 + face) * 0.62 + (if k % 2 == 0 then 0.34 else -0.34), 0)
+			end
+			for k = 1, count do
+				local from, to = points[k - 1], points[k]
+				local mid, gap = (from + to) / 2, to - from
+				local p = add("Crack", v(gap.Magnitude + 0.12, 0.14 + 0.26 * math.sin(k / (count + 1) * math.pi), 0.16), turn * cf(mid.X, mid.Y, 4.3) * ang(0, 0, math.atan2(gap.Y, gap.X)), C.White, true)
+				p.Transparency = 1
+				p:SetAttribute("At", ((c * 2) % 3) / 3 * 0.66 + math.abs(k - (count + 1) / 2) / (count / 2) * 0.34) -- spreads out from the middle
+			end
+		end
 	end
+	local lamp = Instance.new("PointLight")
+	lamp.Name, lamp.Brightness, lamp.Range, lamp.Shadows, lamp.Parent = "Glow", 0, 30, false, model.PrimaryPart
 	model.PrimaryPart.PivotOffset = model.PrimaryPart.CFrame:Inverse()
 	model.Parent = workspace
 	return model
 end
 local function tint(box, color, glow)
-	for _, p in box:GetChildren() do
-		if p:IsA("BasePart") then
-			p.Color = if p.Name == "Ribbon" then glow elseif p.Name == "Edge" then color:Lerp(C.Ink, 0.3) elseif p.Name == "Lid" then color:Lerp(C.White, 0.16) else color
+	for i, p in box:GetChildren() do
+		if p:IsA("BasePart") and p.Name ~= "Crack" then
+			p.Color = if p.Name == "Band" then glow else color:Lerp(C.Ink, i % 3 * 0.06)
 		end
 	end
+end
+-- open runs from 0 to 1: how much light is getting out.
+local function crack(box, open, color)
+	for _, p in box:GetChildren() do
+		if p.Name == "Crack" then
+			p.Transparency = if p:GetAttribute("At") < open then 0 else 1
+			p.Color = color:Lerp(C.White, 0.25)
+		end
+	end
+	local lamp = box.PrimaryPart.Glow
+	lamp.Color, lamp.Brightness, lamp.Range = color, open * 5, 24 + open * 36
 end
 
 local function blackout(to, seconds)
@@ -456,8 +501,7 @@ function Cinematic.play(result, target, quick: boolean?)
 	-- 1. Wind-up
 	if boxer then
 		boxer.root.CFrame = home
-		Sound.play("bass", 0.6, 0.5)
-		local charge = 0
+		Sound.play("windup", 0.95, 0.7)
 		during(if quick then 0.35 else 0.62, function(t)
 			local e = 1 - (1 - t) ^ 2
 			boxer.root.CFrame = home * cf(0, -0.35 * e, 0) * ang(0, math.rad(-42 * e), 0)
@@ -466,17 +510,14 @@ function Cinematic.play(result, target, quick: boolean?)
 			boxer.pose("LeftShoulder", ang(math.rad(88 * e), 0, 0))
 			boxer.pose("LeftElbow", ang(math.rad(40 * e), 0, 0))
 			look((home * cf(8.5 - e * 1.6, 1.2, -3.5)).Position, (home * cf(0, 0.8, 0)).Position, 60 - e * 12)
-			if t > charge then
-				charge += 0.2
-				Fx.ring(home * cf(1.6, 0, 1.4), Config.Gloves[State.data.glove].trim, 4.5, 0.3, ang(math.pi / 2, 0, 0), 0.4)
-			end
 		end)
 		Fx.cracks(home.Position * v(1, 0, 1) + v(0, 0.35, 0), 6)
 		Fx.dust(home.Position * v(1, 0, 1) + v(0, 0.6, 0), 9, 2.6)
 		Fx.bricks(home.Position * v(1, 0, 1) + v(0, 0.6, 0), { rgb(255, 190, 40), rgb(240, 140, 30) }, 9, 20, 1, 0.2)
 		Fx.shake(0.9, 0.4)
-		Sound.play("lunge", 0.8, 0.7)
-		Sound.play("thud", 0.6, 0.8)
+		Sound.play("lunge", 1, 0.8)
+		Sound.play("thud", 0.8, 0.8)
+		kick(12)
 		during(0.2, function(t)
 			boxer.root.CFrame = home * cf(0, 0, -t * 2.4) * ang(0, math.rad(-42 + 78 * t), 0)
 			boxer.pose("RightShoulder", ang(math.rad(-62 + 152 * t), 0, 0))
@@ -492,7 +533,7 @@ function Cinematic.play(result, target, quick: boolean?)
 	local spin = reels(result)
 	local from, to = home.Position + v(0, 1.6, -6), spot + v(0, math.max(3.6, target.tall * 0.5), 0)
 	local length = if quick then math.min(1.5, spin.length) else spin.length
-	local puff, swirl = 0, 0
+	local puff, swirl, last = 0, 0, from
 	during(length, function(t, now)
 		-- Cruise for the reels, then dive at the target.
 		local along = if t < 0.86 then t / 0.86 * 0.5 else 0.5 + ((t - 0.86) / 0.14) ^ 2 * 0.5
@@ -502,8 +543,10 @@ function Cinematic.play(result, target, quick: boolean?)
 		spin.step(now * (spin.length / length))
 		local side = cf(at) * ang(0, math.rad(24 - t * 30), 0)
 		look((side * cf(9 - 6 * t, 4.5, 16)).Position, at + v(0, 0, -10), 74 + 12 * math.max(0, t - 0.8) * 5)
+		Fx.streak(last, at, 1.5, C.White, 0.5) -- one long ribbon of air behind it
+		last = at
 		if now > puff then
-			puff = now + 0.045
+			puff = now + 0.09
 			local ring = Fx.part(v(2.6, 2.6, 2.6), at + v(0, 0, 3), if math.floor(now * 14) % 2 == 0 then C.White else Config.Gloves[State.data.glove].trim, { Transparency = 0.25, Shape = Enum.PartType.Ball })
 			Kit.tween(ring, 0.4, { Size = v(0.2, 0.2, 0.2), Transparency = 1 })
 			game:GetService("Debris"):AddItem(ring, 0.42)
@@ -515,7 +558,7 @@ function Cinematic.play(result, target, quick: boolean?)
 			if worn >= 5 then -- better gloves throw sparks in their own colour
 				Fx.burst(at, { Config.Gloves[worn].trim, C.White }, worn - 2, 12, 1)
 			end
-			Sound.play("swing", 1.4, 0.16)
+			Sound.play("swing", 1.2, 0.12)
 		end
 	end)
 	spin.fold()
@@ -528,15 +571,13 @@ function Cinematic.play(result, target, quick: boolean?)
 		Fx.ring(cf(to), C.White, 20, 0.45, ang(math.pi / 2, 0, 0), 2.4)
 		Fx.burst(to, { C.Gold, C.White, C.Orange }, 24, 30, 1.2)
 		Fx.shake(1.5, 0.45)
-		local pow, pop = words("POW!", 120, 0.4, C.Gold, { Rotation = -9 })
-		pop(0.2, 0.18)
+		Fx.spikes(to, C.White, 9 * math.max(1, target.tall / 11), 0.3)
+		kick(16)
 		local eye = ground + v(13, 6, 22) * math.max(1, target.tall / 11)
-		during(0.13, function() -- the freeze that makes a hit feel heavy
+		during(0.16, function() -- the freeze that makes a hit feel heavy
 			look(eye, to, 58)
 		end)
-		task.delay(0.35, function()
-			pow:Destroy()
-		end)
+		Sound.play("swing", 0.7, 0.4)
 		during(0.7, function(t)
 			local up = math.sin(t * math.pi) * 15
 			Rig.pose(rig, seat * cf(0, up, 5 * t) * ang(-t * math.pi * 4, 0, t * 2), "still", 0)
@@ -545,23 +586,43 @@ function Cinematic.play(result, target, quick: boolean?)
 		end)
 	end
 
-	-- 4. Boxed! Every punch makes the box bigger, up to the size that was really rolled.
-	-- The world goes dark and violet around the glow of the box.
-	Sky.grade({ Brightness = -0.1, Contrast = 0.3, Saturation = 0.45 }, 0.4)
-	if tier >= 2 then
-		Sky.force("galaxy")
+	-- 4. Boxed! You run in and hit the crate yourself. Every hit makes it bigger, up to the size that was really rolled.
+	-- Night falls around it, so the only light is what gets out through the cracks.
+	if not quick then
+		Sky.grade({ Brightness = -0.04, Contrast = 0.2, Saturation = 0.25 }, 0.3)
+		Sky.force("dark")
 	end
-	local box = makeBox(if animal.rarity == 1 then rgb(228, 36, 48) else rare.color:Lerp(C.Ink, 0.12), if animal.rarity == 5 then C.Red else C.White)
+	glove.Parent = nil
+	local box = makeBox(if animal.rarity == 1 then rgb(206, 60, 52) else rare.color:Lerp(C.Ink, 0.25), if animal.rarity == 5 then C.Red else rgb(236, 232, 246))
 	table.insert(trash, box)
 	rig.model.Parent = nil
 	local center = ground + v(0, 4 * big, 0)
-	local oneIn = Kit.text("", 46 * Kit.k, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.2), Size = UDim2.new(1, 0, 0, 56), ZIndex = 36, Parent = stage }, 5)
-	local sizeLabel, sizePop = words("", 54, 0.29, C.White)
-	local catchLabel, catchPop = words("", 66, 0.36, C.White, { Rotation = -3 })
+	local oneIn = Kit.text("", 46 * Kit.k, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.17), Size = UDim2.new(1, 0, 0, 56), ZIndex = 36, Parent = stage }, 5)
+	local sizeLabel, sizePop = words("", 52, 0.86, C.White)
+	local catchLabel, catchPop = words("", 66, 0.26, C.White, { Rotation = -3 })
 	local scaleNow, shownOdds = 0.9 * big, animal.odds
+	local lens = 60
 	local function camera(extra)
-		local reach = 17 + scaleNow * 12 + (extra or 0)
-		look(ground + v(math.sin(os.clock() * 0.5) * 3, 5 + scaleNow * 4.5, reach), ground + v(0, 3.6 * scaleNow, 0), 64)
+		local reach = 18 + scaleNow * 13 + (extra or 0)
+		look(ground + v(math.sin(os.clock() * 0.4) * 2.4, 3.4 + scaleNow * 3.6, reach), ground + v(0, 3.9 * scaleNow, 0), lens)
+	end
+	-- Where you stand for a hit: beside the crate, a step toward the camera, facing it.
+	local function stand(side, away)
+		local out = (4.4 * scaleNow + 1.8 + (away or 0))
+		local at = ground + v(side * out, 3, 3 * scaleNow)
+		return CFrame.lookAt(at, v(center.X, at.Y, center.Z))
+	end
+	local function strike(t, side) -- t: 0 cocked, 1 landed
+		if boxer then
+			local lead, rest = if side > 0 then "Left" else "Right", if side > 0 then "Right" else "Left"
+			boxer.pose(lead .. "Shoulder", ang(math.rad(-50 + 145 * t), 0, 0))
+			boxer.pose(lead .. "Elbow", ang(math.rad(100 * (1 - t)), 0, 0))
+			boxer.pose(rest .. "Shoulder", ang(math.rad(70 - 60 * t), 0, 0))
+			boxer.pose(rest .. "Elbow", ang(math.rad(70), 0, 0))
+			boxer.pose("RightHip", ang(math.rad(38 * (1 - t) - 24 * t), 0, 0))
+			boxer.pose("LeftHip", ang(math.rad(-30 * (1 - t) + 20 * t), 0, 0))
+			boxer.pose("Waist", ang(0, math.rad((if side > 0 then -1 else 1) * (30 - 60 * t)), 0))
+		end
 	end
 	local base = 1
 	local function setBox(k, turn, squash)
@@ -571,11 +632,21 @@ function Cinematic.play(result, target, quick: boolean?)
 		end
 		box:PivotTo(cf(ground + v(0, squash or 0, 0)) * ang(0, turn or 0, 0))
 	end
-	Sound.play("thud", 0.7, 0.9)
+	local spotNow = stand(-1, 22)
+	during(0.24, function(t)
+		setBox(scaleNow, 0, (1 - t * t) * 22)
+		if boxer then
+			boxer.root.CFrame = spotNow
+		end
+		camera()
+	end)
+	Sound.play("boxed", 1, 0.9)
 	Fx.ring(ground + v(0, 0.4, 0), rare.color, 16, 0.5)
+	Fx.smoke(ground + v(0, 0.8, 0), 6, 3 * big, 9 * big)
 	Fx.shake(0.8, 0.3)
-	during(0.3, function(t)
-		setBox(scaleNow, 0, (1 - t) ^ 2 * 16)
+	kick(8)
+	during(0.2, function(t) -- it squashes, then settles
+		setBox(scaleNow, math.sin(t * 16) * (1 - t) * 0.05, math.sin(t * math.pi) * 0.5)
 		camera()
 	end)
 	local steps = math.min(6, best.s + (if best.m > 1 then 1 else 0) + (if tier >= 5 then 1 else 0))
@@ -593,26 +664,45 @@ function Cinematic.play(result, target, quick: boolean?)
 		local before, oddsFrom = scaleNow, shownOdds
 		shownOdds = if last then best.oneIn else animal.odds * info.base
 		local side = if step % 2 == 0 then 1 else -1
-		during(0.3, function(t) -- glove winds in
-			glove:PivotTo(CFrame.lookAt(center + v(side * (16 - 10 * t ^ 3) * math.max(1, scaleNow * 0.8), 5 * (1 - t), 8 * (1 - t)), center) * ang(0, 0, t * 3))
-			camera()
+		-- You dash in from wherever the last hit left you, over the top of the blast, and hit it from the other side.
+		local leave, arrive = if boxer then boxer.root.CFrame else spotNow, stand(-side)
+		Sound.play("swing", 0.9 + step * 0.05, 0.4)
+		during(math.max(0.16, 0.3 - step * 0.025), function(t)
+			local e = t ^ 1.6
+			if boxer then
+				boxer.root.CFrame = leave:Lerp(arrive, e) + v(0, math.sin(t * math.pi) * (2 + scaleNow * 2.4), 0)
+			end
+			strike(math.max(0, (t - 0.7) / 0.3), -side)
+			camera(-2 * t)
 		end)
+		if boxer then
+			boxer.root.CFrame = arrive
+		end
+		strike(1, -side)
 		local color = if last and best.m > 1 then mutation.glow else info.color
 		Sound.punch(0.4 + step / steps * 0.6)
-		Sound.play("ping", 0.7 + step * 0.13, 0.5)
-		Fx.flash(center + v(side * 4 * scaleNow, 0, 0), C.White, 16 + step * 4, 0.24)
-		Fx.ring(ground + v(0, 0.4, 0), color, (22 + step * 7) * math.max(1, big), 0.6, nil, 2 + step * 0.5)
+		Sound.play("crack", 1.1 - step * 0.05, 0.5)
+		Sound.play("ping", 2 ^ (({ 0, 2, 4, 7, 9, 12 })[step] / 12) * 0.8, 0.3)
+		kick(6 + step * 2.4)
+		crack(box, step / steps, if last and best.m > 1 then mutation.glow else color)
+		local touch = center + v(-side * 4 * scaleNow, 0, 2.6 * scaleNow)
+		Fx.flash(touch, C.White, 7 + step * 2, 0.16)
+		Fx.ring(ground + v(0, 0.4, 0), color, (22 + step * 7) * math.max(1, big), 0.6, nil, 0.7 + step * 0.12)
 		Fx.swirl(center, color, 8 * goal, 2)
 		Fx.slash(center, C.White, 7 * goal + 3, side)
 		Fx.slash(center, color, 9 * goal + 4, -side)
-		Fx.spikes(center + v(0, 0, 3.4 * goal), color, 4.5 * goal + 2, 0.34)
-		Fx.ring(cf(center + v(0, 0, 3.2 * goal)), C.White, 6 * goal + 3, 0.34, ang(math.pi / 2, 0, 0), 0.9)
-		Fx.dust(ground + v(0, 0.8, 0), 5 + step, 2 + step * 0.3)
+		Fx.spikes(touch + v(0, 0, 1), C.White, 3.4 * goal + 2, 0.26)
+		Fx.smoke(touch, 3 + step // 2, 1.6 * goal + 0.6, 4 * goal + 3)
+		Fx.bricks(touch, { box.PrimaryPart.Color, color }, 4 + step * 2, 16 + step * 3, 0.5 + goal * 0.3, 0.2)
 		Fx.burst(center, { color, C.White }, 12 + step * 4, 24 + step * 5, 1 + step * 0.12)
 		Fx.shake(0.5 + step * 0.22, 0.35)
 		if last and best.m > 1 then
 			tint(box, mutation.color, mutation.glow)
 		end
+		if last and tier >= 2 and not quick then
+			Sky.force("galaxy")
+		end
+		during(0.05 + step * 0.008, camera) -- held for a blink on contact
 		if tierNow > 1 then
 			sizeLabel.Text, sizeLabel.TextColor3 = string.upper(info.name) .. "!", info.color
 			sizePop(1.9)
@@ -630,7 +720,10 @@ function Cinematic.play(result, target, quick: boolean?)
 			local wobble = math.sin(t * 22) * (1 - t) * 0.16
 			scaleNow = before + (goal - before) * (1 - (1 - t) ^ 3) * (1 + math.sin(t * math.pi) * 0.14)
 			setBox(scaleNow, wobble * side)
-			glove:PivotTo(CFrame.lookAt(center + v(side * (6 + 12 * t) * scaleNow, 6 * t, 4 * t), center))
+			if boxer then -- the blast throws you back a little, and you land on your feet
+				boxer.root.CFrame = stand(-side, t * 2.2) + v(0, math.sin(math.min(1, t * 1.4) * math.pi) * 1.6, 0)
+			end
+			strike(1 - math.min(1, t * 1.5), -side)
 			local n = oddsFrom + (shownOdds - oddsFrom) * math.min(1, t * 1.6)
 			oneIn.Text = `[1 in {Format.commas(n)}]`
 			oneIn.TextColor3 = if title > 0 then Config.Catches[title].color else C.White
@@ -641,32 +734,55 @@ function Cinematic.play(result, target, quick: boolean?)
 	glove:Destroy()
 
 	-- 5. Lights out for the rarest ones
-	if tier >= 5 and not skipped and not quick then
-		blackout(0, 0.18)
-		Sound.play("bass", 0.4, 0.9)
+	if tier >= 4 and not skipped and not quick then
+		blackout(0, 0.35)
 		oneIn.Visible, sizeLabel.Visible, catchLabel.Visible = false, false, false
-		local star = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(300, 300), BackgroundTransparency = 1, ZIndex = 34, Parent = stage })
-		for i = 0, 1 do
-			make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = if i == 0 then UDim2.new(1, 0, 0, 13) else UDim2.new(0, 13, 1, 0), BackgroundColor3 = C.White, ZIndex = 34, Parent = star }, { make("UIGradient", { Rotation = i * 90, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }) })
+		-- One point of light in the dark. It beats like a heart, a thin ring leaves it every time, and each beat is bigger.
+		local glow = if best.m > 1 then mutation.glow else rare.color
+		local K = Kit.k
+		local home = make("Frame", { Name = "Heart", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(10, 10), BackgroundTransparency = 1, ZIndex = 34, Parent = stage })
+		local lights = {}
+		for i, share in { 1, 0.62, 0.34 } do
+			lights[i] = make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, Image = require(Shared.Art).glow or "", ImageColor3 = glow:Lerp(C.White, (i - 1) * 0.5), ZIndex = 34, Parent = home })
+			lights[i]:SetAttribute("Share", share)
 		end
-		local core = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), BackgroundColor3 = mutation.glow, ZIndex = 35, Parent = star }, { Kit.corner(40) })
-		local zoom = make("UIScale", { Scale = 0.1, Parent = star })
-		during(1.35, function(t)
-			zoom.Scale = 0.1 + math.abs(math.sin(t * math.pi * 2.5)) * 0.4 + t ^ 5 * 5
-			star.Rotation = t * 90
-			core.BackgroundColor3 = mutation.glow:Lerp(rare.color, math.abs(math.sin(t * 9)))
+		local function size(px)
+			for _, light in lights do
+				local s = px * light:GetAttribute("Share") * K
+				light.Size = UDim2.fromOffset(s, s)
+			end
+		end
+		size(0)
+		for beat = 1, 4 do
+			if skipped then
+				break
+			end
+			Sound.play("heart", 0.9 + beat * 0.06, 0.5 + beat * 0.12)
+			Input.rumble(0.3 + beat * 0.12, 0.12)
+			local hoop = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 20), BackgroundTransparency = 1, ZIndex = 33, Parent = home }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), make("UIStroke", { Thickness = 2.5 * K, Color = glow, Transparency = 0.2 }) })
+			Kit.tween(hoop, 0.9, { Size = UDim2.fromOffset(1100 * K, 1100 * K) })
+			Kit.tween(hoop.UIStroke, 0.9, { Transparency = 1 })
+			during(0.62 - beat * 0.06, function(t)
+				size((70 + beat ^ 1.7 * 42) * (1 + math.exp(-t * 7) * 0.7))
+			end)
+		end
+		Sound.play("tunnel", 1, 0.8)
+		during(0.22, function(t)
+			size(520 + t ^ 2 * 2600)
 		end)
-		star:Destroy()
+		home:Destroy()
 	end
 
 	-- 6. The reveal. First a split second of pure white with its shadow bursting out of speed lines.
 	skipped = false
 	local function silhouette()
 		local Art = require(Shared.Art)
-		local page = make("Frame", { Name = "Shadow", Size = UDim2.new(1, 600, 1, 600), Position = UDim2.fromOffset(-300, -300), BackgroundColor3 = C.White, ZIndex = 36, Parent = stage })
-		local lines = make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = Art.rush or "", ImageTransparency = 0.25, ZIndex = 36, Parent = page })
+		local page = make("Frame", { Name = "Shadow", Size = UDim2.new(1, 600, 1, 600), Position = UDim2.fromOffset(-300, -300), BackgroundColor3 = rgb(4, 6, 14), ZIndex = 36, Parent = stage })
+		local hue = (if best.m > 1 then mutation.glow else rare.color):Lerp(C.White, 0.15)
+		local lines = make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = Art.rush or "", ImageColor3 = hue, ImageTransparency = 0.45, ZIndex = 36, Parent = page })
+		local halo = make("ImageLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(900 * Kit.k, 900 * Kit.k), BackgroundTransparency = 1, Image = Art.glow or "", ImageColor3 = hue, ZIndex = 36, Parent = page })
 		local span = 560 * Kit.k
-		local hoop = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(span * 0.5, span * 0.5), BackgroundTransparency = 1, ZIndex = 36, Parent = page }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.stroke(13 * Kit.k, C.Black or rgb(0, 0, 0)) })
+		local hoop = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(span * 0.5, span * 0.5), BackgroundTransparency = 1, ZIndex = 36, Parent = page }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.stroke(13 * Kit.k, hue) })
 		local shape = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.52), Size = UDim2.fromOffset(span * 1.05, span * 1.05), BackgroundTransparency = 1, ZIndex = 37, Parent = page })
 		if Art["pet_" .. best.a] then
 			make("ImageLabel", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Image = Art["pet_" .. best.a], ImageColor3 = rgb(0, 0, 0), ScaleType = Enum.ScaleType.Fit, ZIndex = 37, Parent = shape })
@@ -674,8 +790,8 @@ function Cinematic.play(result, target, quick: boolean?)
 			local view = Kit.viewport(ModelLibrary.build(best.a), { ZIndex = 37, Parent = shape }, 200, 8)
 			view.ImageColor3 = rgb(0, 0, 0)
 		end
-		Sound.play("bass", 0.7, 1)
-		Sound.play("lunge", 1.2, 0.8)
+		_ = halo
+		Sound.play("slam", 1, 0.9)
 		during(0.62, function(t)
 			local e = 1 - (1 - t) ^ 4
 			shape.Size = UDim2.fromOffset(span * (0.5 + e * 0.5 + t * 0.14), span * (0.5 + e * 0.5 + t * 0.14))
@@ -691,15 +807,24 @@ function Cinematic.play(result, target, quick: boolean?)
 		silhouette()
 		skipped = false
 	end
-	local flash = make("Frame", { Size = UDim2.new(1, 600, 1, 600), Position = UDim2.fromOffset(-300, -300), BackgroundColor3 = C.White, BackgroundTransparency = if State.setting("reduced") then 0.7 else 0.05, ZIndex = 37, Parent = stage })
-	Kit.tween(flash, 0.5, { BackgroundTransparency = 1 })
+	local flash = make("Frame", { Size = UDim2.new(1, 600, 1, 600), Position = UDim2.fromOffset(-300, -300), BackgroundColor3 = C.White, BackgroundTransparency = if State.setting("reduced") then 0.8 else 0.25, ZIndex = 37, Parent = stage })
+	Kit.tween(flash, 0.3, { BackgroundTransparency = 1 })
 	black.BackgroundTransparency = 1
 	oneIn:Destroy()
 	sizeLabel:Destroy()
 	catchLabel:Destroy()
 	box:Destroy()
-	Sound.play("win", 1, 0.55)
-	Sound.chime(3 + tier, 0.9)
+	Sound.play("hatch", 1, 0.8)
+	task.delay(0.35, Sound.play, "win", 1, 0.5)
+	if tier >= 4 then
+		task.delay(0.5, Sound.play, "cheer", 1, 0.5)
+	end
+	kick(14)
+	-- It bursts: a ball of fire, clouds rolling out of it, and the crate in pieces.
+	Fx.flash(center + v(0, 2, -2), rgb(255, 150, 40), 26 * big, 0.32)
+	Fx.flash(center + v(0, 2, 0), rgb(255, 232, 150), 15 * big, 0.2)
+	Fx.smoke(center, 9, 5 * big, 15 * big)
+	Fx.bricks(center, { rare.color, rare.color:Lerp(C.Ink, 0.3), rgb(236, 232, 246) }, 16, 30, 1.4, 0.2)
 	Fx.shake(0.9, 0.4)
 	Fx.confetti(center + v(0, 3, 0), 26 + tier * 9)
 	Fx.burst(center, { rare.color, C.White, C.Gold }, 20 + tier * 4, 34, 1.4)
@@ -707,7 +832,7 @@ function Cinematic.play(result, target, quick: boolean?)
 	star.model.Parent = workspace
 	local _, extent = star.model:GetBoundingBox()
 	local tall = math.max(extent.Y, extent.X * 0.75, extent.Z * 0.55)
-	local stopRays = Fx.beams(ground + v(0, tall * 0.55, 0), C.White:Lerp(if best.m > 1 then mutation.glow else rare.color, 0.25), tall * 3.4 + 20, 20)
+	local stopRays = Fx.beams(ground + v(0, tall * 0.55, 0), C.White:Lerp(if best.m > 1 then mutation.glow else rare.color, 0.25), tall * 3.4 + 20, 26)
 	Sky.grade({ Brightness = -0.03, Contrast = 0.2, Saturation = 0.3 })
 	Fx.ring(ground + v(0, 0.4, 0), if best.m > 1 then mutation.glow else rare.color, tall * 2.2 + 8, 0.8, nil, 3)
 	Fx.dust(ground + v(0, 0.8, 0), 12, math.min(2.4, tall * 0.08 + 1))
@@ -734,18 +859,19 @@ function Cinematic.play(result, target, quick: boolean?)
 		if now > 0.35 and now < 2.95 then -- it shows off the moment it bursts out
 			Rig.act(star, cf(ground) * ang(0, math.pi, 0), "roar", now - 0.35, 2.6, now)
 		end
-		local far = tall * 1.45 + 9
+		local far = tall * 1.55 + 9 + math.max(0, 1 - now * 1.6) ^ 2 * 14 -- the camera is still arriving as it lands
 		look(ground + v(math.sin(now * 0.35) * far * 0.2, tall * 0.35 + 2.4, far + 6 * drop), ground + v(0, tall * 0.4, 0), 62)
 		local count = math.min(#title, math.floor(now * 30))
 		if count > typed then
 			typed = count
 			name.Text = string.sub(title, 1, typed)
 			if typed % 2 == 0 then
-				Sound.play("click", 1.6, 0.25)
+				Sound.play("type", 1 + math.random() * 0.15, 0.4)
 			end
 		end
 		if now > #title / 30 + 0.1 and rarity.Text == "" then
 			rarity.Text, cash.Text = rare.name, `+{Format.cash(best.income)}/s`
+			Sound.play("cash", 1, 0.45)
 		end
 		if now > sparkle then
 			sparkle = now + 0.22

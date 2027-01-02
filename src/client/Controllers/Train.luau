@@ -76,6 +76,8 @@ local function throw(character, side, angle)
 	end
 end
 
+Train.arm = throw
+
 function Train.start()
 	Net.listen("Fx", function(kind, amount, hits)
 		if kind == "hit" then
@@ -137,6 +139,9 @@ function Train.start()
 			end
 			if on ~= Train.active then
 				Train.active, ui.Visible = on, on
+				if on then
+					Hud.pick(1, true)
+				end
 			end
 			if on then -- standing still, you turn to face the bag
 				local humanoid = player.Character:FindFirstChildOfClass("Humanoid")

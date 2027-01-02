@@ -59,6 +59,11 @@ function ShopService.start()
 			session.dirty = true
 		end
 	end)
+	-- Holding one of your animals over your head, or putting it away with "".
+	NetServer.on("Hold", { "string" }, 5, 8, function(session, uid)
+		local owned = DataService.find(session, uid)
+		session.player:SetAttribute("Hold", if owned then `{owned.a}:{owned.m}` else "")
+	end)
 	NetServer.on("Pet", { "string", "string" }, 6, 10, function(session, action, uid)
 		local owned, at = DataService.find(session, uid)
 		if not owned then

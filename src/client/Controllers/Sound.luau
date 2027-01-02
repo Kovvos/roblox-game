@@ -1,5 +1,6 @@
 --!nonstrict
--- Every effect is original (tools/sounds.py) and lives in one uploaded file. SoundMap says where each one starts.
+-- Real recordings, put together by tools/foley.py. SoundMap says where each one starts inside one uploaded file.
+-- Punches have several takes in files of their own, so the same hit is never heard twice in a row.
 -- Until that file has loaded, the closest sounds that ship with Roblox stand in.
 local SoundService = game:GetService("SoundService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
@@ -11,9 +12,9 @@ local FILES = {
 	hit = "snap.mp3", thud = "collide.wav", ping = "electronicpingshort.wav", click = "clickfast.wav",
 	swing = "swordslash.wav", win = "victory.wav", bass = "bass.wav", lunge = "swordlunge.wav",
 }
-local STANDIN = { tick = "click", lock = "ping", ko = "thud", riser = "swing", crack = "hit", hatch = "win", coin = "ping", pop = "click", level = "win", error = "thud", bell = "ping", gate = "thud", roar = "bass", shine = "ping", night = "bass" }
+local STANDIN = { tick = "click", lock = "ping", ko = "thud", riser = "swing", crack = "hit", hatch = "win", coin = "ping", pop = "click", level = "win", error = "thud", bell = "ping", gate = "thud", roar = "bass", shine = "ping", night = "bass", windup = "swing", heart = "thud", slam = "bass", tunnel = "swing", boxed = "thud", cheer = "win", zip = "swing", step = "click", type = "click", cash = "ping" }
 local VOICES = 4
-local MANY = { hit = 10, thud = 8, swing = 8, ko = 4, coin = 6, ping = 10 } -- heard many times a second
+local MANY = { hit = 10, thud = 8, swing = 8, ko = 4, coin = 6, ping = 10, hit1 = 3, hit2 = 3, hit3 = 3, hit4 = 3, thud1 = 3, thud2 = 3, thud3 = 3, swing1 = 3, swing2 = 3, swing3 = 3, ko1 = 2, ko2 = 2, tick = 6, type = 6 } -- heard many times a second
 local GAP = 0.13 -- each effect is followed by a little silence, which lets its tail ring out
 local pool, turn, test = {}, {}, nil
 
@@ -33,11 +34,19 @@ end
 for name, file in FILES do
 	pool[name], turn[name] = voices(name, "rbxasset://sounds/" .. file), 0
 end
-local own = {}
+local own, takes, lastTake = {}, {}, {}
 if AudioIds.effects then
 	for name, region in SoundMap do
 		-- The punching sounds are files of their own, so nothing else can interrupt them.
 		local solo = AudioIds["fx_" .. name]
+		local family = string.match(name, "^(%a+)%d$")
+		if family then
+			if not solo then
+				continue -- a take that isn't on Roblox yet
+			end
+			takes[family] = takes[family] or {}
+			table.insert(takes[family], name)
+		end
 		own[name], turn[name] = if solo then voices(name, `rbxassetid://{solo}`) else voices(name, `rbxassetid://{AudioIds.effects}`, region), 0
 	end
 	test = own.click[1]
@@ -45,6 +54,17 @@ end
 
 function Sound.play(name: string, speed: number?, volume: number?)
 	if State.setting("sound") then
+		local family = takes[name]
+		if family then
+			local pick = math.random(#family)
+			if pick == lastTake[name] then
+				pick = pick % #family + 1
+			end
+			lastTake[name] = pick
+			if own[family[pick]][1].IsLoaded then
+				name = family[pick]
+			end
+		end
 		local list = own[name]
 		if not list or not list[1].IsLoaded then
 			list = pool[name] or pool[STANDIN[name] or ""]

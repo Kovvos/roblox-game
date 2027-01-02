@@ -3,7 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = {}
 
-Net.ToServer = { "Ready", "Lane", "Punch", "Train", "Tap", "Buy", "Glove", "Pet", "Bulk", "Rebirth", "Claim", "Code", "Setting", "Potion", "Prompt", "Gift", "Supporter", "RaidHit" }
+Net.ToServer = { "Ready", "Lane", "Punch", "Train", "Tap", "Buy", "Glove", "Hold", "Pet", "Bulk", "Rebirth", "Claim", "Code", "Setting", "Potion", "Prompt", "Gift", "Supporter", "RaidHit" }
 Net.ToClient = { "State", "Fx", "Toast", "Wild", "Caught" }
 
 local function remote(name: string): RemoteEvent

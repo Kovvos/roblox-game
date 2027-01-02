@@ -8,6 +8,7 @@ local Rules = require(Shared.Rules)
 local Net = require(Shared.Net)
 local Gloves = require(Shared.Gloves)
 local ModelLibrary = require(Shared.ModelLibrary)
+local Animals = require(Shared.Animals)
 local Art = require(Shared.Art)
 local StoreIds = require(Shared.StoreIds)
 local State = require(script.Parent.Parent.Controllers.State)
@@ -118,8 +119,7 @@ end
 game:GetService("RunService").RenderStepped:Connect(function()
 	local hit = math.sin(math.clamp((os.clock() - jab) / 0.24, 0, 1) * math.pi)
 	for _, one in punches do
-		one.hand.Rotation = hit * 24
-		one.scale.Scale = 1 + hit * 0.12
+		one.Rotation = hit * 24
 	end
 end)
 
@@ -139,13 +139,13 @@ function Hud.build(gui, open)
 		end
 		return home
 	end
-	local left = column("Left", 0, { { "shop", "Shop", rgb(120, 236, 30), K.DPadLeft, K.B }, { "index", "Index", rgb(20, 190, 255), K.DPadRight, K.N } })
-	local right = column("Right", 1, { { "paw", "Animals", rgb(255, 96, 160), K.ButtonR1, K.F } })
+	local left = column("Left", 0, { { "shop", "Shop", rgb(120, 236, 30), K.DPadLeft, K.B }, { "index", "Index", rgb(20, 190, 255), K.DPadDown, K.N } })
+	local right = column("Right", 1, { { "paw", "Animals", rgb(255, 96, 160), K.DPadRight, K.F } })
 	-- Everything else is a small round button beside Roblox's own, so nothing takes up room in the game.
 	local top = make("ScreenGui", { Name = "Top", ResetOnSpawn = false, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, ScreenInsets = Enum.ScreenInsets.TopbarSafeInsets, ClipToDeviceSafeArea = false, DisplayOrder = 2, Parent = player:WaitForChild("PlayerGui") })
 	local strip = make("Frame", { Name = "Strip", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, Parent = top })
 	local rounds = make("Frame", { Name = "Buttons", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 10, 0, 29), Size = UDim2.fromOffset(240, 44), BackgroundTransparency = 1, Parent = strip }, { Kit.list(9, true, Enum.HorizontalAlignment.Left), make("UIScale", {}) })
-	for i, item in { { "glove", "Gloves", K.ButtonY, K.G }, { "gift", "Rewards", K.DPadDown, K.H }, { "rebirth", "Rebirth", K.DPadUp, K.R }, { "potion", "Potions", K.ButtonL1, K.P } } do
+	for i, item in { { "glove", "Gloves", K.ButtonY, K.G }, { "gift", "Rewards", K.DPadUp, K.H }, { "rebirth", "Rebirth", K.ButtonB, K.R }, { "potion", "Potions", K.ButtonL3, K.P } } do
 		local one = Kit.round(item[1], item[2], 44, function()
 			open[item[2]]()
 		end)
@@ -181,41 +181,149 @@ function Hud.build(gui, open)
 			Hud.act.Swing()
 		end
 	end
-	-- The bar: your glove, then the best animal you own.
-	local bar = make("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(126, 60), BackgroundTransparency = 1, Parent = root }, { Kit.list(6, true, Enum.HorizontalAlignment.Center), make("UIScale", {}) })
+	-- The bar: your gloves, then your three best animals. The bumpers, 1 to 4 or a tap switch between them.
+	local bar = make("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(264, 60), BackgroundTransparency = 1, Parent = root }, { Kit.list(6, true, Enum.HorizontalAlignment.Center), make("UIScale", {}) })
+	local slots, picked = {}, 1
+	local title = Kit.text("", 20, { Name = "Picked", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -104), Size = UDim2.fromOffset(500, 26), TextTransparency = 1, Parent = root }, 3)
+	title.UIStroke.Transparency = 1
+	local said = 0
+	local function paint()
+		for i, slot in slots do
+			local on = i == picked
+			slot.root.UIStroke.Color, slot.root.UIStroke.Transparency, slot.root.UIStroke.Thickness = if on then C.White else rgb(0, 0, 0), if on then 0 else 0.45, if on then 3.5 else 2
+			slot.root.BackgroundTransparency = if on then 0.25 else 0.5
+			Kit.tween(slot.scale, 0.14, { Scale = if on then 1.1 else 1 }, Enum.EasingStyle.Back)
+		end
+		if Hud.point then
+			Hud.point()
+		end
+	end
+	-- quiet: put the gloves back on without a word, because something needs your hands.
+	function Hud.pick(i: number, quiet: boolean?)
+		local slot = slots[i]
+		if not slot or not slot.root.Visible or (quiet and picked == i) then
+			return
+		end
+		local again = picked == i
+		picked = i
+		paint()
+		if not again then
+			Net.fire("Hold", slot.uid or "")
+		end
+		if quiet then
+			return
+		end
+		if again and i > 1 and Hud.act.Show then
+			return Hud.act.Show()
+		end
+		Sound.play("zip", 1.1, 0.35)
+		title.Text, title.TextColor3 = slot.name or "", slot.color or C.White
+		title.TextTransparency, title.UIStroke.Transparency = 0, 0
+		said += 1
+		local mine = said
+		task.delay(1.1, function()
+			if mine == said then
+				Kit.fade(title, 0.3, 1)
+			end
+		end)
+	end
+	local function turn(by)
+		local i = picked
+		repeat
+			i = (i - 1 + by) % #slots + 1
+		until slots[i].root.Visible
+		if i ~= picked then
+			Hud.pick(i)
+		end
+	end
 	local fist, hand = Hud.slot("Glove", 1, "TextButton", bar)
-	wearing(hand)
-	table.insert(punches, { hand = hand, scale = make("UIScale", { Parent = fist }) })
+	slots[1] = { root = fist, scale = make("UIScale", { Parent = fist }) }
+	wearing(hand, function(glove)
+		slots[1].name, slots[1].color = glove.name, if glove.main.R + glove.main.G + glove.main.B < 1.3 then glove.trim else glove.main
+	end)
+	table.insert(punches, hand)
 	tapped(fist, function()
+		if picked ~= 1 then
+			return Hud.pick(1)
+		end
 		Hud.jab()
 		strike()
 	end)
-	local second, pet = Hud.slot("Best", 2, "Frame", bar)
-	local shownPet
+	for i = 2, 4 do
+		local slot, pet = Hud.slot(({ "Best", "Second", "Third" })[i - 1], i, "TextButton", bar)
+		slot.Visible = false
+		slots[i] = { root = slot, pet = pet, scale = make("UIScale", { Parent = slot }) }
+		tapped(slot, function()
+			Hud.pick(i)
+		end)
+	end
+	paint()
 	State.onChange(function(data)
-		local best, most = nil, -1
+		local list = {}
 		for _, owned in data.animals do
-			local worth = Rules.income(data, owned)
-			if worth > most then
-				best, most = owned.a, worth
-			end
+			table.insert(list, { owned = owned, worth = Rules.income(data, owned) })
 		end
-		second.Visible = best ~= nil
-		if best ~= shownPet then
-			shownPet = best
-			for _, old in pet:GetChildren() do
-				if not old:IsA("UIScale") then
-					old:Destroy()
+		table.sort(list, function(a, b)
+			return if a.worth == b.worth then a.owned.u < b.owned.u else a.worth > b.worth
+		end)
+		for i = 2, 4 do
+			local slot, item = slots[i], list[i - 1]
+			slot.root.Visible = item ~= nil and not player:GetAttribute("Training")
+			local owned = item and item.owned
+			local uid = owned and owned.u
+			if uid ~= slot.uid then
+				slot.uid = uid
+				if picked == i then -- what you held was sold or overtaken
+					Hud.pick(1, true)
 				end
-			end
-			if best then
-				picture(pet, "pet_" .. best, function()
-					return ModelLibrary.build(best)
-				end)
+				for _, old in slot.pet:GetChildren() do
+					if not old:IsA("UIScale") then
+						old:Destroy()
+					end
+				end
+				if owned then
+					slot.name, slot.color = Rules.title(owned), Config.Rarities[Animals.ById[owned.a].rarity].color
+					picture(slot.pet, "pet_" .. owned.a, function()
+						return ModelLibrary.build(owned.a)
+					end)
+				end
 			end
 		end
 	end)
-	Hud.press(fist, K.ButtonR2, K.Z, strike)
+	player:GetAttributeChangedSignal("Training"):Connect(function()
+		for i = 2, 4 do -- nothing but your gloves at the bag
+			slots[i].root.Visible = slots[i].uid ~= nil and not player:GetAttribute("Training")
+		end
+	end)
+	-- On a controller: the bumpers at both ends of the bar, and the trigger on whatever you hold.
+	local ends = {}
+	for s, code in { [-1] = K.ButtonL1, [1] = K.ButtonR1 } do
+		ends[s] = make("Frame", { Name = if s < 0 then "Left" else "Right", LayoutOrder = if s < 0 then 0 else 9, Size = UDim2.fromOffset(44, 60), BackgroundTransparency = 1, Parent = bar })
+		Kit.hint(ends[s], "hub", code, { Position = UDim2.fromScale(0.5, 0.5), Size = 42 })
+		Input.bind("hub", code, nil, function()
+			turn(s)
+		end)
+	end
+	Input.watch(function(mode)
+		ends[-1].Visible, ends[1].Visible = mode == "gamepad", mode == "gamepad"
+	end)
+	for i, code in { K.One, K.Two, K.Three, K.Four } do
+		Input.bind("hub", nil, code, function()
+			Hud.pick(i)
+		end)
+	end
+	local function use()
+		if picked == 1 then
+			strike()
+		elseif Hud.act.Show then
+			Hud.act.Show()
+		end
+	end
+	local trigger = Kit.hint(fist, "hub", K.ButtonR2)
+	Input.bind("hub", K.ButtonR2, K.Z, use)
+	function Hud.point() -- the trigger's picture sits on whatever you are holding
+		trigger.Parent = slots[picked].root
+	end
 	Kit.hint(fist, "train", K.ButtonR2, { Position = UDim2.fromOffset(4, 4), Size = 34 })
 
 	-- One short line above your glove, only when there is something to explain. The arrows on the ground do the rest.
@@ -285,13 +393,13 @@ function Hud.build(gui, open)
 			pass("luck20")
 		end
 	end)
-	Hud.press(details.root, K.ButtonR3, K.L, open.Odds)
+	Hud.press(details.root, K.ButtonL2, K.L, open.Odds)
 
 	-- Plays for you: takes you to the lane and punches by itself.
 	local auto = Kit.tile("spin", "AUTO", rgb(240, 62, 62), 48, function()
 		Hud.act.Auto()
 	end)
-	auto.root.Name, auto.root.AnchorPoint, auto.root.Position, auto.root.Parent = "Auto", Vector2.new(0.5, 1), UDim2.new(0.5, 150, 1, -6), root
+	auto.root.Name, auto.root.AnchorPoint, auto.root.Position, auto.root.Parent = "Auto", Vector2.new(0.5, 1), UDim2.new(0.5, 196, 1, -6), root
 	Hud.press(auto.root, K.ButtonX, K.T, function()
 		Hud.act.Auto()
 	end)
@@ -323,6 +431,9 @@ function Hud.build(gui, open)
 		-- With a mouse or a controller, Roblox keeps its player list in this corner.
 		deal.Position = UDim2.new(1, -22, 0, if Input.mode == "touch" then 10 else 210)
 		deal.UIScale.Scale = if compact then 0.82 else 1
+		if Input.mode ~= "touch" then -- below the luck offer, never under it
+			right.Position = UDim2.new(1, -20, 0, 420)
+		end
 		boosts.Position = if compact then UDim2.new(1, -108, 1, -4) else UDim2.new(1, -12, 1, -6)
 	end
 	Kit.onLayout(arrange)

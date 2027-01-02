@@ -202,7 +202,7 @@ end
 function Fx.beams(at, color, radius, count)
 	local parts, alive = {}, true
 	for i = 1, count do
-		parts[i] = { Fx.part(v(radius * random:NextNumber(0.008, 0.045), radius, 0.1), at, color, { Transparency = 0.7 }), (i + random:NextNumber(-0.35, 0.35)) / count * math.pi * 2, random:NextNumber(0.72, 0.9), random:NextNumber(0.1, 0.34) }
+		parts[i] = { Fx.part(v(radius * random:NextNumber(0.003, 0.016), radius, 0.1), at, color, { Transparency = 0.8 }), (i + random:NextNumber(-0.35, 0.35)) / count * math.pi * 2, random:NextNumber(0.72, 0.9), random:NextNumber(0.06, 0.2) }
 	end
 	local began = os.clock()
 	task.spawn(function()
@@ -294,6 +294,32 @@ function Fx.dust(at, count, size)
 		local s = size * random:NextNumber(0.7, 1.3)
 		local p = Fx.part(v(s, s, s), cf(at) * ang(a, a * 2, 0), Color3.fromRGB(236, 230, 222):Lerp(Color3.fromRGB(170, 158, 150), random:NextNumber()), { Material = Enum.Material.SmoothPlastic, Transparency = 0.12 })
 		fling(p, v(math.cos(a), random:NextNumber(0.1, 0.5), math.sin(a)) * size * random:NextNumber(5, 9), v(random:NextNumber(-4, 4), random:NextNumber(-4, 4), 0), random:NextNumber(0.45, 0.85), 6)
+	end
+end
+
+-- Round puffs of smoke that roll out of a blast, swell, and thin away.
+function Fx.smoke(at, count, size, speed)
+	for i = 1, few(count) do
+		local a, lift = i / count * math.pi * 2 + random:NextNumber(-0.4, 0.4), random:NextNumber(-0.1, 0.8)
+		local out = v(math.cos(a), lift, math.sin(a) * 0.6)
+		local grey = random:NextNumber(0.62, 0.92)
+		for k = 1, 3 do -- three lumps make one cloud
+			local s = size * random:NextNumber(0.55, 1) * (if k == 1 then 1 else 0.7)
+			local p = ball(Fx.part(v(s, s, s) * 0.4, at + out * size * 0.4, Color3.new(grey, grey, grey * 1.02), { Material = Enum.Material.SmoothPlastic, Transparency = 0.05 }))
+			local life = random:NextNumber(0.7, 1.15)
+			Kit.tween(p, life, { Position = at + out * speed + v(random:NextNumber(-1, 1), random:NextNumber(0, 1), random:NextNumber(-1, 1)) * size * 0.6, Size = v(s, s, s) }, Enum.EasingStyle.Quint)
+			Kit.tween(p, life, { Transparency = 1 }, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			Debris:AddItem(p, life + 0.05)
+		end
+	end
+end
+-- A white streak that hangs in the air behind something fast.
+function Fx.streak(from, to, wide, color, seconds)
+	local long = (to - from).Magnitude
+	if long > 0.05 then
+		local p = Fx.part(v(wide, wide, long), CFrame.lookAt((from + to) / 2, to), color, { Transparency = 0.45 })
+		Kit.tween(p, seconds, { Size = v(0.05, 0.05, long), Transparency = 1 })
+		Debris:AddItem(p, seconds + 0.05)
 	end
 end
 

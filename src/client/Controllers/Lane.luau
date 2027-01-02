@@ -27,6 +27,7 @@ local make, C, rgb = Kit.make, Kit.Color, Color3.fromRGB
 local v, cf, ang = Vector3.new, CFrame.new, CFrame.Angles
 local player = Players.LocalPlayer
 
+local lines = {}
 local ui, crosshair, tagLabel, tagSmall, hint, knob, slider, luckyButton, tripleButton, autoButton, powerText
 local wild, reach = {}, 100
 local yaw, pitch, forward, wantForward = 0, -0.12, 0, 0
@@ -34,6 +35,7 @@ local aiming, playing, waiting, auto, lucky, triple = false, false, 0, false, fa
 local target, wall, eyeX = nil, nil, 0
 local dragging, sliding = nil, nil
 local entered, wantAuto = 0, -100
+local arriving, snapTo, snap = false, 0, nil -- flying out to your biome; turning to an animal picked with a bumper
 
 local function motion(one, now)
 	local s = one.seed
@@ -170,8 +172,16 @@ local function enter()
 	eyeX = math.clamp(root.Position.X, -34, 34)
 	yaw, pitch, forward, wantForward = 0, -0.1, 0, 0
 	entered = os.clock()
+	Hud.pick(1, true) -- gloves on
 	Net.fire("Lane", true)
-	Cinematic.intro()
+	-- Straight out to the furthest biome you have unlocked. Nobody has to drag themselves there.
+	local zone = Rules.zones(player:GetAttribute("Power") or 0)
+	local far = Rules.range(player:GetAttribute("Power") or 0)
+	local out = math.clamp((zone - 1) * Config.Lane.ZoneLength + 6, 0, math.max(0, far - 34))
+	arriving = true
+	Cinematic.intro(cf(eyeX * (1 - math.min(1, out / 60)), 12, 14 - out), Config.Zones[zone])
+	arriving = false
+	forward, wantForward = out, out
 	for _ = 1, 4 do -- the server may not have seen us arrive yet
 		if next(wild) or not Lane.active then
 			break
@@ -181,15 +191,15 @@ local function enter()
 	end
 	if Lane.active then
 		drawWall()
-		-- Starts out looking at the nearest animal.
+		-- Starts out looking at the nearest animal in that biome.
 		local near = nil
 		for _, one in wild do
-			if not near or one.z > near.z then
+			if -one.z > out + 8 and (not near or one.z > near.z) then
 				near = one
 			end
 		end
 		if near then
-			forward = math.clamp(-near.z - 46, 0, math.max(0, reach - 34))
+			forward = math.clamp(math.max(out, -near.z - 46), 0, math.max(0, reach - 34))
 			wantForward = forward
 			local eye = v(eyeX * (1 - math.min(1, forward / 60)), 12, 14 - forward)
 			local rx, ry = CFrame.lookAt(eye, motion(near, os.clock()).Position + v(0, 4, 0)):ToOrientation()
@@ -258,12 +268,65 @@ local function tap(at: Vector2)
 	punch()
 end
 
+-- Animals are built as you get near them and parked again when far away.
+local function herd(camera, now)
+	local eye = camera.CFrame.Position
+	for _, one in wild do
+		one.at = motion(one, now)
+		local far = eye.Z - one.at.Position.Z
+		local near = far > -12 and far < 240
+		if near and not one.rig then
+			one.rig = body(one)
+			one.rig.model.Parent = workspace
+		elseif one.rig then
+			one.rig.model.Parent = if near then workspace else nil
+		end
+		if near then
+			Rig.pose(one.rig, one.at, "run", now * 0.6 + one.seed)
+		end
+	end
+end
+
+-- The bumpers jump the aim from one animal to the next, left or right, and then to the ones further off.
+local function hop(by)
+	if not aiming or auto then
+		return
+	end
+	local camera, list = workspace.CurrentCamera, {}
+	for _, one in wild do
+		if one.at then
+			local away = camera.CFrame.Position.Z - one.at.Position.Z
+			if away > 14 and away < 150 then
+				table.insert(list, { one = one, x = math.atan2(one.at.Position.X - camera.CFrame.Position.X, away) })
+			end
+		end
+	end
+	if #list == 0 then
+		return
+	end
+	table.sort(list, function(a, b)
+		return a.x < b.x
+	end)
+	local at = nil
+	for i, item in list do
+		if item.one == target or item.one == snap then
+			at = i
+		end
+	end
+	local pick = if at then (at - 1 + by) % #list + 1 elseif by > 0 then 1 else #list
+	snap, snapTo = list[pick].one, os.clock() + 0.45
+	Sound.play("zip", 1.3, 0.25)
+end
+
 local function step(dt)
+	local camera = workspace.CurrentCamera
+	local now = os.clock()
+	if arriving and Lane.active then
+		herd(camera, now)
+	end
 	if not aiming then
 		return
 	end
-	local camera = workspace.CurrentCamera
-	local now = os.clock()
 	if UserInputService:IsKeyDown(Enum.KeyCode.W) then
 		wantForward += dt * 90
 	elseif UserInputService:IsKeyDown(Enum.KeyCode.S) then
@@ -281,6 +344,13 @@ local function step(dt)
 			yaw += (ry - yaw) * math.min(1, dt * 1.8)
 			pitch += (rx - pitch) * math.min(1, dt * 1.8)
 		end
+	end
+	if snap and now < snapTo and snap.at and aim.Magnitude == 0 then
+		local rx, ry = CFrame.lookAt(camera.CFrame.Position, snap.at.Position + v(0, (snap.tall or 6) * 0.5, 0)):ToOrientation()
+		yaw += (ry - yaw) * math.min(1, dt * 14)
+		pitch += (rx - pitch) * math.min(1, dt * 14)
+	else
+		snap = nil
 	end
 	if auto then
 		-- Slides toward the most valuable animal in range, then lines it up.
@@ -311,22 +381,7 @@ local function step(dt)
 	camera.FieldOfView = 70
 	camera.CFrame = cf(eyeX * (1 - math.min(1, forward / 60)), 12 + math.sin(now * 1.3) * 0.12, 14 - forward) * ang(0, yaw, 0) * ang(pitch, 0, 0) * Fx.shaken()
 	knob.Position = UDim2.new(0.5, 0, 1 - forward / math.max(1, most), 0)
-	-- Animals are built as you get near them and parked again when far away.
-	local eye = camera.CFrame.Position
-	for _, one in wild do
-		one.at = motion(one, now)
-		local far = eye.Z - one.at.Position.Z
-		local near = far > -12 and far < 240
-		if near and not one.rig then
-			one.rig = body(one)
-			one.rig.model.Parent = workspace
-		elseif one.rig then
-			one.rig.model.Parent = if near then workspace else nil
-		end
-		if near then
-			Rig.pose(one.rig, one.at, "run", now * 0.6 + one.seed)
-		end
-	end
+	herd(camera, now)
 	local found = pickTarget(camera)
 	if found ~= target then
 		if target and target.line then
@@ -348,7 +403,7 @@ local function step(dt)
 		tagLabel.Text, tagLabel.TextColor3 = string.upper(rare.name), rare.color
 		tagSmall.Text = string.upper(animal.name)
 	end
-	for _, line in crosshair:GetChildren() do
+	for _, line in lines do
 		line.BackgroundColor3 = if target then C.Red else C.White
 	end
 end
@@ -365,7 +420,7 @@ function Lane.build(gui)
 	hint = Kit.text("AIM AT AN ANIMAL", 38, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(700, 46), Parent = ui }, 5)
 	crosshair = make("Frame", { Name = "Crosshair", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(64, 64), BackgroundTransparency = 1, Parent = ui })
 	for i = 0, 3 do
-		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(({ 0.5, 0.5, 0.12, 0.88 })[i + 1], ({ 0.12, 0.88, 0.5, 0.5 })[i + 1]), Size = if i < 2 then UDim2.fromOffset(5, 22) else UDim2.fromOffset(22, 5), BackgroundColor3 = C.White, Parent = crosshair }, { Kit.stroke(2) })
+		lines[i + 1] = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(({ 0.5, 0.5, 0.12, 0.88 })[i + 1], ({ 0.12, 0.88, 0.5, 0.5 })[i + 1]), Size = if i < 2 then UDim2.fromOffset(5, 22) else UDim2.fromOffset(22, 5), BackgroundColor3 = C.White, Parent = crosshair }, { Kit.stroke(2) })
 	end
 	tagSmall = Kit.text("", 21, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.5, -96), Size = UDim2.fromOffset(500, 28), Parent = ui }, 3)
 	tagLabel = Kit.text("", 48, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.5, -44), Size = UDim2.fromOffset(700, 56), Parent = ui }, 5)
@@ -425,12 +480,18 @@ function Lane.build(gui)
 	Kit.icon("arm", { Position = UDim2.fromOffset(-32, 0), Size = UDim2.fromOffset(28, 28), Parent = powerText })
 
 	local K = Enum.KeyCode
-	for _, item in { { luckyButton.switch, K.ButtonX, K.One, toggleLucky }, { tripleButton.switch, K.ButtonY, K.Two, toggleTriple }, { autoButton.root, K.ButtonL1, K.Three, toggleAuto }, { leave.root, K.ButtonB, K.Q, exit } } do
+	for _, item in { { luckyButton.switch, K.ButtonX, K.One, toggleLucky }, { tripleButton.switch, K.ButtonY, K.Two, toggleTriple }, { autoButton.root, K.ButtonL2, K.Three, toggleAuto }, { leave.root, K.ButtonB, K.Q, exit } } do
 		Input.bind("lane", item[2], item[3], item[4])
 		Kit.hint(item[1], "lane", item[2], { Position = UDim2.fromOffset(6, 2), Size = 38 })
 	end
 	-- There is no punch button: you tap the animal. A controller shows its trigger beside the words.
-	Input.bind("lane", K.ButtonR2, K.Space, punch)
+	Input.bind("lane", { K.ButtonR2, K.ButtonA }, K.Space, punch)
+	for by, code in { [-1] = K.ButtonL1, [1] = K.ButtonR1 } do
+		Input.bind("lane", code, if by < 0 then K.Left else K.Right, function()
+			hop(by)
+		end)
+		Kit.hint(crosshair, "lane", code, { Position = UDim2.new(0.5, by * 190, 0.5, 0), Size = 44 })
+	end
 	Kit.hint(tagLabel, "lane", K.ButtonR2, { Position = UDim2.new(0.5, 0, 1, 118), Size = 56 })
 	Kit.hint(slider, "lane", K.Thumbstick1, { Position = UDim2.new(1, 14, 0.5, 0), Size = 48 })
 	Kit.hint(hint, "lane", K.Thumbstick2, { Position = UDim2.new(0.5, 250, 0.5, 0), Size = 46 })

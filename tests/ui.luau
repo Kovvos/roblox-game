@@ -566,7 +566,7 @@ for _, device in { "gamepad", "keyboard" } do
 	rig.moveTo(me, roblox.Vector3.new(0, 4, 100))
 	rig.step(1)
 	assert(Control.context() == "hub", Control.context())
-	for name, codes in { Shop = { K.DPadLeft, K.B }, Index = { K.DPadRight, K.N }, Gloves = { K.ButtonY, K.G }, Rebirth = { K.DPadUp, K.R }, Animals = { K.ButtonR1, K.F }, Rewards = { K.DPadDown, K.H }, Potions = { K.ButtonL1, K.P }, Settings = { K.ButtonSelect, K.K }, Odds = { K.ButtonR3, K.L } } do
+	for name, codes in { Shop = { K.DPadLeft, K.B }, Index = { K.DPadDown, K.N }, Gloves = { K.ButtonY, K.G }, Rebirth = { K.ButtonB, K.R }, Animals = { K.DPadRight, K.F }, Rewards = { K.DPadUp, K.H }, Potions = { K.ButtonL3, K.P }, Settings = { K.ButtonSelect, K.K }, Odds = { K.ButtonL2, K.L } } do
 		press(codes[if device == "gamepad" then 1 else 2])
 		assert(made[name].visible, `{device}: {name} did not open`)
 		if device == "gamepad" then
@@ -580,6 +580,24 @@ for _, device in { "gamepad", "keyboard" } do
 		press(close, device == "gamepad")
 		assert(not made[name].visible, `{device}: {name} did not close`)
 	end
+	-- The bar: bumpers or numbers switch what you hold, and the gloves go back on for the punch zone.
+	rig.require(rig.server.Services.DataService).give(a, "z1r7", 2, 1)
+	a.dirty = true
+	awaken()
+	rig.step(1)
+	assert(canvas.Hud.Bar.Best.Visible, "no animal in the bar")
+	press(if device == "gamepad" then K.ButtonR1 else K.Two)
+	rig.step(0.5)
+	assert((me:GetAttribute("Hold") or "") ~= "" and rig.workspace:FindFirstChild("Carried"), `{device}: the animal is not in your hands`)
+	local stand = me.Character:GetPivot().Position
+	rig.workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(stand + roblox.Vector3.new(7, 5, -15), stand + roblox.Vector3.new(0, 2.5, 0))
+	rig.step(0.1)
+	rig.workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(stand + roblox.Vector3.new(7, 5, -15), stand + roblox.Vector3.new(0, 2.5, 0))
+	shot("hold_" .. device, true)
+	press(if device == "gamepad" then K.ButtonR2 else K.Z)
+	press(if device == "gamepad" then K.ButtonL1 else K.One)
+	rig.step(0.5)
+	assert(me:GetAttribute("Hold") == "" and not rig.workspace:FindFirstChild("Carried"), "the animal was not put away")
 	-- Chatting must never open menus.
 	press(if device == "gamepad" then K.DPadLeft else K.B, true)
 	assert(not made.Shop.visible, "a claimed press opened the shop")
@@ -599,6 +617,11 @@ for _, device in { "gamepad", "keyboard" } do
 	rig.moveTo(me, roblox.Vector3.new(0, 4, 8))
 	rig.step(4)
 	assert(Control.context() == "lane", Control.context())
+	shot("aim_" .. device, true)
+	if device == "gamepad" then
+		press(K.ButtonR1)
+		press(K.ButtonL1)
+	end
 	local start, tries = a.data.stats.punches, 0
 	while a.data.stats.punches == start and tries < 200 do
 		tries += 1

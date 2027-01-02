@@ -13,6 +13,7 @@ local Controllers, UI = script.Parent:WaitForChild("Controllers"), script.Parent
 local Kit = require(UI.Kit)
 local Hud = require(UI.Hud)
 local Panels = require(UI.Panels)
+local Carry = require(Controllers.Carry)
 local Cinematic = require(Controllers.Cinematic)
 local Fx = require(Controllers.Fx)
 local Guide = require(Controllers.Guide)
@@ -292,6 +293,7 @@ TextChatService.OnIncomingMessage = function(message)
 end
 
 Hud.act.Train, Hud.act.Box, Hud.act.Swing, Hud.act.Auto = Train.go, Lane.go, Train.swing, Lane.auto
+Hud.act.Show = Carry.show
 -- The opening plays the moment the map is here. There is no loading card any more, only black until the first frame.
 task.spawn(function()
 	workspace:WaitForChild("Map"):WaitForChild("Stations")
@@ -311,6 +313,7 @@ Music.start()
 World.start(open, Panels.made)
 Lane.start()
 Train.start()
+Carry.start()
 Raid.start()
 Night.start()
 Guide.start()

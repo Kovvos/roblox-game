@@ -11,6 +11,7 @@ local rgb = Color3.fromRGB
 local MOODS = {
 	day = { sky = "day", clock = 14, ambient = rgb(166, 169, 174), outdoor = rgb(178, 181, 186), bright = 1.25, air = rgb(96, 160, 255), density = 0.1, tint = rgb(255, 255, 255), aurora = 0 },
 	night = { sky = "night", clock = 14, ambient = rgb(146, 150, 182), outdoor = rgb(152, 157, 190), bright = 1, air = rgb(90, 50, 190), density = 0.12, tint = rgb(236, 238, 255), aurora = 0.75 },
+	dark = { sky = "galaxy", clock = 14, ambient = rgb(44, 42, 62), outdoor = rgb(40, 38, 58), bright = 0.15, air = rgb(30, 14, 60), density = 0.24, tint = rgb(240, 236, 255), aurora = 0.4 },
 	frost = { sky = "day", clock = 14, ambient = rgb(160, 168, 200), outdoor = rgb(168, 180, 212), bright = 1.15, air = rgb(150, 200, 255), density = 0.16, tint = rgb(236, 246, 255), aurora = 0.5 },
 	ember = { sky = "night", clock = 14, ambient = rgb(186, 128, 116), outdoor = rgb(190, 126, 112), bright = 1.15, air = rgb(130, 30, 20), density = 0.2, tint = rgb(255, 232, 220), aurora = 0 },
 	galaxy = { sky = "galaxy", clock = 14, ambient = rgb(162, 150, 194), outdoor = rgb(168, 154, 202), bright = 1.15, air = rgb(104, 34, 196), density = 0.16, tint = rgb(250, 244, 255), aurora = 1 },
@@ -117,7 +118,7 @@ function Sky.start()
 			if name ~= last then
 				last = name
 				local mood = MOODS[name]
-				local t = 0.9
+				local t = if name == "dark" then 0.25 elseif forced then 0.45 else 0.9
 				paint(mood.sky)
 				Kit.tween(Lighting, t, { ClockTime = mood.clock, Ambient = mood.ambient, OutdoorAmbient = mood.outdoor, Brightness = mood.bright })
 				Kit.tween(Lighting.Atmosphere, t, { Color = mood.air, Decay = mood.air, Density = mood.density })

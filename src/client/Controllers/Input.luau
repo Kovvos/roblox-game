@@ -5,7 +5,7 @@ local GuiService = game:GetService("GuiService")
 local HapticService = game:GetService("HapticService")
 local UserInputService = game:GetService("UserInputService")
 local Players = game:GetService("Players")
-local Input = { mode = "keyboard", vibrate = function() return true end, contextOf = function() return "hub" end }
+local Input = { mode = "keyboard", vibrate = function() return true end, contextOf = function() return "hub" end, prompted = function() return false end }
 local K = Enum.KeyCode
 local binds, watchers, sticks = {}, {}, { [K.Thumbstick1] = Vector2.zero, [K.Thumbstick2] = Vector2.zero }
 local current = "hub"
@@ -55,10 +55,12 @@ function Input.update()
 	end
 end
 
--- Runs fn when the controller button or key is pressed on that screen.
+-- Runs fn when the controller button (or any of a list of them) or key is pressed on that screen.
 function Input.bind(context: string, pad, key, fn)
 	binds[context] = binds[context] or {}
-	for _, code in { pad or false, key or false } do
+	local list = if type(pad) == "table" then table.clone(pad) else { pad or false }
+	table.insert(list, key or false)
+	for _, code in list do
 		if code then
 			assert(not binds[context][code], `{code.Name} is already used on {context}`)
 			binds[context][code] = fn
@@ -146,6 +148,9 @@ function Input.start()
 		-- With a menu open Roblox claims every controller press, but B and the bumpers are still ours.
 		if taken and not (pad and current == "panel") then
 			return
+		end
+		if input.KeyCode == K.ButtonX and current == "hub" and Input.prompted() then
+			return -- standing at an upgrade pad, this button buys the upgrade
 		end
 		local fn = binds[current] and binds[current][input.KeyCode]
 		if fn then

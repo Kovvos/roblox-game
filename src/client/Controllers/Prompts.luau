@@ -50,6 +50,9 @@ function Prompts.start()
 		open[prompt] = gui
 	end)
 	ProximityPromptService.PromptHidden:Connect(hide)
+	Input.prompted = function()
+		return next(open) ~= nil
+	end
 	task.spawn(function()
 		while true do
 			task.wait(0.4)
