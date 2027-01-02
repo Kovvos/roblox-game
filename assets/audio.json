@@ -1,7 +1,55 @@
 {
  "effects": {
-  "asset": 108635191624271,
-  "hash": "b4183b60ef277bdc"
+  "asset": 73287845835627,
+  "hash": "d7628b109a4848f7"
+ },
+ "fx_hit1": {
+  "asset": 122303129785598,
+  "hash": "ecc5abe3c1602fa6"
+ },
+ "fx_hit2": {
+  "asset": 109900913207943,
+  "hash": "564a81148aaa08b2"
+ },
+ "fx_hit3": {
+  "asset": 134077380616344,
+  "hash": "6d52fe6e6ce97340"
+ },
+ "fx_hit4": {
+  "asset": 115598462717423,
+  "hash": "ec46f87d441eb5a5"
+ },
+ "fx_ko1": {
+  "asset": 116631739215388,
+  "hash": "278abe0ea9e37ebf"
+ },
+ "fx_ko2": {
+  "asset": 76792335531437,
+  "hash": "38461df729913c96"
+ },
+ "fx_swing1": {
+  "asset": 128811272997906,
+  "hash": "539484627ee5daf6"
+ },
+ "fx_swing2": {
+  "asset": 75063522664331,
+  "hash": "861e9959499128f5"
+ },
+ "fx_swing3": {
+  "asset": 111670518073934,
+  "hash": "a8dbee31d3b42170"
+ },
+ "fx_thud1": {
+  "asset": 93719246969935,
+  "hash": "b5a5c64f079e69d6"
+ },
+ "fx_thud2": {
+  "asset": 97790609630418,
+  "hash": "1aa80b49acbe2c0c"
+ },
+ "fx_thud3": {
+  "asset": 106705605941061,
+  "hash": "3063355551d65be0"
  },
  "music_boss": {
   "asset": 102952982998575,
