@@ -125,7 +125,6 @@ S['arrow']=sv(128,96,'<path d="M10 48 L62 10 V32 H116 V64 H62 V86 Z" fill="#ff3b
 S['beams']=sv(512,512,'<defs><radialGradient id="r"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".45" stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>'+''.join(f'<path d="M256 256 L{256+250*math.cos(a-w):.0f} {256+250*math.sin(a-w):.0f} L{256+250*math.cos(a+w):.0f} {256+250*math.sin(a+w):.0f} Z" fill="url(#r)"/>' for a,w in((i/14*math.tau,.13 if i%2 else .07) for i in range(14))))
 S['star4']=sv(128,128,f'<polygon points="{star(64,64,62,13,4)}" fill="#fff"/>')
 S['hand']=sv(128,128,'<circle cx="64" cy="64" r="62" fill="#000" fill-opacity=".45"/><path d="M40 34 a16 16 0 1 1 26 8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M47 34 c0-9 13-9 13 0 v26 l26 7 c8 2 10 7 9 14 l-5 24 h-34 l-20-26 c-5-7 4-14 10-8 l1 1 Z" fill="#fff"/>')
-S['punch']=sv(512,512,f"""<defs><radialGradient id="p" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="#ff5a55"/><stop offset=".55" stop-color="#e01f28"/><stop offset="1" stop-color="#8d0814"/></radialGradient>{g('q','#ffffff','#ffffff')}</defs><circle cx="256" cy="256" r="246" fill="#2a0408"/><circle cx="256" cy="256" r="228" fill="#a30d1a"/><circle cx="256" cy="256" r="210" fill="url(#p)" stroke="#5c0610" stroke-width="6"/><ellipse cx="256" cy="140" rx="150" ry="72" fill="#fff" fill-opacity=".2"/>""")
 if __name__=='__main__':
     import tempfile
     d=tempfile.mkdtemp()

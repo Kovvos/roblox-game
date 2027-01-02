@@ -72,35 +72,38 @@ end
 
 function Raid.build(gui)
 	ui = make("Frame", { Name = "Raid", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, Parent = gui })
-	local top = make("Frame", { Name = "Top", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -60, 1, -30), Size = UDim2.fromOffset(460, 104), BackgroundTransparency = 1, Parent = ui })
+	local top = make("Frame", { Name = "Top", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -30), Size = UDim2.fromOffset(460, 104), BackgroundTransparency = 1, Parent = ui })
 	Kit.text("FROSTMAW", 36, { TextColor3 = C.Cyan, Parent = top }, 5)
 	local bar
 	bar, fill = Kit.bar(UDim2.new(1, 0, 0, 34), C.Blue)
 	bar.Position, bar.Parent = UDim2.fromOffset(0, 46), top
 	health = Kit.text("", 20, { Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = bar })
-	Kit.text("Punch fast. Jump over the ice waves!", 18, { Position = UDim2.fromOffset(0, 84), Parent = top })
-	local big = make("TextButton", { Name = "Punch", Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -200, 1, -40), Size = UDim2.fromOffset(170, 170), BackgroundColor3 = C.White, Parent = ui }, { Kit.corner(85), Kit.stroke(7), Kit.gradient(rgb(255, 84, 74), rgb(176, 0, 18)) })
-	Kit.icon("glove", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(94, 94), Parent = big })
-	Kit.text("PUNCH!", 27, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Parent = big }, 4)
-	big.InputBegan:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+	Kit.text("Tap fast to punch! Jump over the ice waves!", 18, { Position = UDim2.fromOffset(0, 84), Parent = top })
+	Input.bind("raid", Enum.KeyCode.ButtonR2, Enum.KeyCode.F, hit)
+	Kit.hint(top, "raid", Enum.KeyCode.ButtonR2, { Position = UDim2.new(1, 34, 0, 62), Size = 52 })
+	UserInputService.InputBegan:Connect(function(input, taken)
+		if not taken and input.UserInputType == Enum.UserInputType.MouseButton1 then
 			hit()
 		end
 	end)
-	Input.bind("raid", Enum.KeyCode.ButtonR2, Enum.KeyCode.F, hit)
-	Kit.hint(big, "raid", Enum.KeyCode.ButtonR2, { Position = UDim2.fromScale(0.12, 0.14), Size = 52 })
-	UserInputService.InputBegan:Connect(function(input, taken)
-		if not taken and input.UserInputType == Enum.UserInputType.MouseButton1 then
+	UserInputService.TouchTapInWorld:Connect(function(_, taken)
+		if not taken then
 			hit()
 		end
 	end)
 end
 
 function Raid.knockout()
-	falling = os.clock()
-	Fx.confetti(at + Vector3.new(0, 12, 0), 60)
-	Fx.ring(at + Vector3.new(0, 1, 0), C.Gold, 50, 1, nil, 5)
 	Sound.play("win", 1, 0.6)
+	if not boss or not player:GetAttribute("Raiding") then
+		return
+	end
+	task.spawn(function()
+		Hud.show(false)
+		Cinematic.victory(boss, at, 32)
+		falling = os.clock() - 5
+		Hud.show(true)
+	end)
 end
 
 local met = false -- seen its entrance this visit
@@ -122,7 +125,7 @@ function Raid.start()
 	task.spawn(function()
 		while true do
 			task.wait(5)
-			if boss and not falling and not Cinematic.playing() and player:GetAttribute("Raiding") then
+			if boss and not falling and workspace:GetAttribute("RaidOpen") and not Cinematic.playing() and player:GetAttribute("Raiding") then
 				slam()
 			end
 		end

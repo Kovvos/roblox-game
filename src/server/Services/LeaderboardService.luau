@@ -34,7 +34,9 @@ function LeaderboardService.start(map)
 			for _, board in BOARDS do
 				local list = {}
 				for player, session in Sessions.all() do
-					table.insert(list, { id = player.UserId, value = board.read(session.data) })
+					if session.data.flags < 3 then -- caught cheating again and again: no place on the board
+						table.insert(list, { id = player.UserId, value = board.read(session.data) })
+					end
 				end
 				table.sort(list, function(a, b)
 					return a.value > b.value

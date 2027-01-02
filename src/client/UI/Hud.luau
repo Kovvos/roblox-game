@@ -102,31 +102,11 @@ function Hud.slot(name, number, class, parent)
 	return slot, hand
 end
 
--- The big round red button you punch with in the zone.
-function Hud.punchButton(props, strike)
-	props.Text, props.AutoButtonColor, props.BackgroundTransparency = "", false, 1
-	local button = make("TextButton", props)
-	local face = make("Frame", { Name = "Face", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = button }, { make("UIScale", {}) })
-	if Art.punch then
-		make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art.punch, ScaleType = Enum.ScaleType.Fit, Parent = face })
-	else
-		make("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.Red, Parent = face }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Kit.stroke(6, rgb(90, 8, 16)) })
-	end
-	local hand = make("Frame", { Name = "Hand", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromScale(0.5, 0.5), BackgroundTransparency = 1, ZIndex = 3, Parent = face }, { make("UIScale", {}) })
-	Kit.text("PUNCH", 26, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.77), Size = UDim2.fromScale(0.9, 0.16), ZIndex = 4, Parent = face }, 3.5)
-	wearing(hand)
-	tapped(button, function()
-		Hud.jab()
-		strike()
-	end)
-	table.insert(punches, { hand = hand, scale = face.UIScale, big = true })
-	return button
-end
 game:GetService("RunService").RenderStepped:Connect(function()
 	local hit = math.sin(math.clamp((os.clock() - jab) / 0.24, 0, 1) * math.pi)
 	for _, one in punches do
 		one.hand.Rotation = hit * 24
-		one.scale.Scale = 1 + hit * (if one.big then -0.1 else 0.12)
+		one.scale.Scale = 1 + hit * 0.12
 	end
 end)
 

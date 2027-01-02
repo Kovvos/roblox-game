@@ -78,7 +78,7 @@ function Signal:Fire(...)
 end
 
 local EVENTS = {}
-for _, name in { "Triggered", "PromptButtonHoldBegan", "InputBegan", "InputEnded", "Activated", "Changed", "Touched", "PlayerAdded", "PlayerRemoving", "CharacterAdded", "Died", "OnServerEvent", "OnClientEvent", "Heartbeat", "RenderStepped", "PreSimulation", "TouchTapInWorld", "PromptShown", "PromptHidden", "PromptTriggered", "JumpRequest", "ChildAdded", "Destroying", "MouseButton1Down", "LastInputTypeChanged", "GamepadDisconnected", "InputChanged", "ChildRemoved", "PromptGamePassPurchaseFinished" } do
+for _, name in { "Triggered", "PromptButtonHoldBegan", "InputBegan", "InputEnded", "Activated", "Changed", "Touched", "PlayerAdded", "PlayerRemoving", "CharacterAdded", "Died", "OnServerEvent", "OnClientEvent", "Heartbeat", "RenderStepped", "PreSimulation", "TouchTapInWorld", "DescendantAdded", "PromptShown", "PromptHidden", "PromptTriggered", "JumpRequest", "ChildAdded", "Destroying", "MouseButton1Down", "LastInputTypeChanged", "GamepadDisconnected", "InputChanged", "ChildRemoved", "PromptGamePassPurchaseFinished" } do
 	EVENTS[name] = true
 end
 local COMPUTED = { SelectedObject = true, SelectionImageObject = true, TouchControlsEnabled = true, AutoSelectGuiEnabled = true, GamepadEnabled = true, EvaluateStateMachine = true, LocalTransparencyModifier = true, FontFace = true, WorldPosition = true, OnIncomingMessage = true, ProcessReceipt = true, IsPlaying = true, PivotOffset = true, HipHeight = true, RigType = true, Health = true, Font = true, AbsoluteSize = true, AbsolutePosition = true, ViewportSize = true, Character = true, LocalPlayer = true, UserId = true, DisplayName = true, TouchEnabled = true, MouseEnabled = true, CharacterAutoLoads = true, WorldPosition = true, UserInputState = true, AssemblyLinearVelocity = true, AssemblyAngularVelocity = true, Transform = true, CurrentCamera = true, CanvasPosition = true, Adornee = true, TextFits = true }
@@ -403,6 +403,8 @@ function M:InputHoldBegin() -- a prompt with no hold time goes off at once
 	self.Triggered:Fire(rig.game:GetService("Players").LocalPlayer)
 end
 function M:InputHoldEnd() end
+function M:RegisterCollisionGroup() end
+function M:CollisionGroupSetCollidable() end
 function M:PromptGamePassPurchase(_, id)
 	table.insert(rig.prompted, id)
 end
@@ -808,6 +810,9 @@ function rig.moveTo(p, position)
 	p.Character.HumanoidRootPart.CFrame = CF.new(position)
 end
 
+function rig.defer(fn) -- runs something as a game thread
+	env.task.spawn(fn)
+end
 rig.server = services.ServerScriptService.Server
 rig.shared = services.ReplicatedStorage.Shared
 rig.client = services.StarterPlayer.StarterPlayerScripts.Client

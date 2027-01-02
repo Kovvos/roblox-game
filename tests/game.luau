@@ -62,7 +62,7 @@ check("can't train from far away", not A.training)
 rig.moveTo(a, A.plot.train); rig.fireAs(a, "Train", true); rig.step(5)
 check("training earns power", A.data.power >= 9 and A.data.power <= 11, A.data.power)
 local before = A.data.power
-for _ = 1, 100 do for _ = 1, 20 do rig.fireAs(a, "Tap") end; rig.step(0.05) end
+for _ = 1, 100 do for _ = 1, 6 do rig.fireAs(a, "Tap") end; rig.step(0.05) end
 check("tap spam is capped", A.data.power - before <= 50, A.data.power - before)
 rig.moveTo(b, A.plot.train); rig.fireAs(b, "Train", true); rig.step(1)
 check("can't use someone else's bag", not B.training)
@@ -230,6 +230,62 @@ for zone = 2, 6 do table.insert(line, `zone {zone}: {marks[zone] or "-"} min`) e
 print("pacing  " .. table.concat(line, ", ") .. `  (glove {real.glove}, bag {real.bag}, pen {real.slots})`)
 check("zone 2 comes within 10 minutes", marks[2] and marks[2] <= 10, marks[2])
 check("zone 6 takes at least an hour", marks[6] == nil or marks[6] >= 60, marks[6])
+
+-- Cheats: speed, teleports, flying, spam and bait.
+do
+	local function kicked(name)
+		for i = #rig.errors, 1, -1 do
+			if string.find(rig.errors[i], "KICKED " .. name, 1, true) then table.remove(rig.errors, i) return true end
+		end
+		return false
+	end
+	local z = rig.join("Zoom", 44); rig.step(2)
+	local Z = S.get(z); rig.fireAs(z, "Ready")
+	local function at() return z.Character.HumanoidRootPart.Position end
+	local home = Z.plot.spawn.Position
+	local function run(speed, seconds) -- circles the lawn in front of the pens
+		local pulled, spot = 0, V3.new(-60, 4, 60)
+		rig.moveTo(z, spot); rig.step(1); Z.lastSpot, Z.strikes = nil, 0; rig.step(0.6)
+		local dir = 1
+		for _ = 1, seconds * 10 do
+			local now = at()
+			if (now - spot).Magnitude > 1.5 then pulled += 1; spot = now end
+			spot += V3.new(dir * speed / 10, 0, 0)
+			if spot.X > 60 then dir = -1 elseif spot.X < -60 then dir = 1 end
+			rig.moveTo(z, spot); rig.step(0.1)
+		end
+		return pulled
+	end
+	check("running is fine", run(32, 12) == 0)
+	check("a laggy, bouncing runner is fine", run(44, 12) == 0)
+	rig.moveTo(z, home); rig.step(1)
+	for _, spot in { Z.plot.train, V3.new(0, 4, 8), home, V3.new(10, 4, 8), home, Z.plot.train } do
+		rig.moveTo(z, spot); rig.step(1.1)
+		check("the game's own teleports are fine", (at() - spot).Magnitude < 1, tostring(at()))
+	end
+	rig.step(10)
+	local first = V3.new(-150, 4, 60); rig.moveTo(z, first); Z.lastSpot, Z.strikes = nil, 0; rig.step(1)
+	local back = false
+	for _ = 1, 12 do rig.moveTo(z, V3.new(100, 4, 60)); rig.step(0.55); if (at() - V3.new(100, 4, 60)).Magnitude > 20 then back = true break end end
+	check("a teleport cheat is pulled back", back, tostring(at()))
+	Z.lastSpot, Z.strikes = nil, 0
+	for _ = 1, 8 do rig.moveTo(z, V3.new(0, 300, 60)); rig.step(0.55); if at().Y < 50 then break end end
+	check("flying out of the map brings you home", at().Y < 50, tostring(at()))
+	local cash = Z.data.cash
+	for _ = 1, 30 do rig.fireAs(z, "Buy", "nonsense"); rig.fireAs(z, "Pet", "sell", "nope"); rig.fireAs(z, "Glove", 12); rig.fireAs(z, "Code", "' OR 1=1"); rig.step(0.1) end
+	check("made-up requests give nothing", Z.data.glove == 1 and Z.data.cash - cash < 100 and not kicked("Zoom"))
+	for _ = 1, 30 do for _ = 1, 6 do rig.fireAs(z, "Tap") end; rig.step(0.05) end
+	check("fast tapping is not punished", not kicked("Zoom"))
+	for _ = 1, 140 do for _ = 1, 20 do rig.fireAs(z, "Tap") end; rig.step(0.05) end
+	check("flooding gets you kicked", kicked("Zoom"))
+	local y = rig.join("Bait", 45); rig.step(2); rig.fireAs(y, "GiveCash", 1e9); rig.step(0.2)
+	check("touching the bait gets you kicked", kicked("Bait") and S.get(y).data.flags == 1 and S.get(y).data.cash < 1e6)
+	check("codes cannot be read from a player's device", rig.require(rig.shared.Config).Codes == nil and rig.shared:FindFirstChild("Codes") == nil)
+	local q = rig.join("Broken", 46); rig.step(2); local Q = S.get(q)
+	check("players pass through each other", q.Character.HumanoidRootPart.CollisionGroup == "Boxers")
+	for _ = 1, 50 do rig.fireAs(q, "Glove", {}); rig.step(0.3) end
+	check("endless broken requests get you kicked", kicked("Broken"))
+end
 
 for _, e in rig.errors do print("ERROR " .. e) end
 print(`{passed} passed, {failed} failed, {#rig.errors} errors`)

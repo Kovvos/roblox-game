@@ -35,6 +35,8 @@ function ShopService.buy(session, key: string)
 			data.glove = data.gloves
 			NetServer.send(session.player, "Fx", "glove", data.gloves)
 		end
+	else
+		return
 	end
 	session.dirty = true
 	PlotService.refresh(session)

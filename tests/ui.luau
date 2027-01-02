@@ -182,6 +182,12 @@ local function fail(where)
 	for _, e in rig.errors do
 		print(`ERROR ({where}) {e}`)
 	end
+	for _, w in rig.warnings do
+		if string.find(w, "Cinematic") or string.find(w, "src/") then -- a scene that broke off is a bug too
+			table.insert(rig.errors, w)
+			print(`ERROR ({where}) {w}`)
+		end
+	end
 	if #rig.errors > 0 then
 		process.exit(1)
 	end
@@ -401,6 +407,10 @@ film("glove", { "glove", 9 }, { 1.6 })
 settle("glove")
 film("rebirth", { "rebirth", 2 }, { 1.7, 1.3 })
 settle("rebirth")
+film("bag", { "bag", Config.Bags[6].level }, { 0.7, 0.55, 0.9 })
+settle("bag")
+film("gift", { "reward", "FREE GIFT", "+$28.9M  +1 Crystals" }, { 0.9, 0.55 })
+settle("gift")
 film("hatch", { "crate", { { a = "z7r5", s = 1, m = 1, income = 5000, isNew = true }, { a = "z7r1", s = 1, m = 1, income = 50, isNew = true } } }, { 0.42, 2.95, 1.45, 0.4, 0.5, 2 })
 settle("hatch")
 -- Every message once, so a typo in a rare one can't hide.
@@ -439,7 +449,7 @@ rig.step(6)
 assert(not Cinema.playing(), "the boss entrance never ended")
 rig.workspace.CurrentCamera.CFrame = roblox.CFrame.lookAt(Config.Raid.Center + roblox.Vector3.new(8, 16, 42), Config.Raid.Center + roblox.Vector3.new(0, 8, 0))
 for i = 1, 800 do
-	canvas.Raid.Punch.InputBegan:Fire({ UserInputType = E.UserInputType.Touch })
+	rig.game:GetService("UserInputService").TouchTapInWorld:Fire(roblox.Vector2.new(400, 200), false)
 	rig.step(0.1)
 	if i == 60 then
 		shot("raid", true)

@@ -3,6 +3,7 @@
 local Shared = game:GetService("ReplicatedStorage").Shared
 local Config = require(Shared.Config)
 local Rules = require(Shared.Rules)
+local Codes = require(script.Parent.Codes)
 local DataService = require(script.Parent.DataService)
 local Grants = require(script.Parent.Grants)
 local NetServer = require(script.Parent.NetServer)
@@ -48,7 +49,7 @@ function RewardService.start()
 	end)
 	NetServer.on("Code", { "string" }, 1, 3, function(session, typed)
 		local code = string.upper(string.gsub(typed, "%s", ""))
-		local reward = Config.Codes[code]
+		local reward = Codes[code]
 		if not reward then
 			return NetServer.toast(session.player, "That code doesn't work", "bad")
 		elseif session.data.codes[code] then

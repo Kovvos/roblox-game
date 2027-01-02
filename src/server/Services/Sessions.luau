@@ -17,13 +17,16 @@ export type Session = {
 	trainAt: number,
 	taps: number,
 	raidHits: number,
+	lastSpot: Vector3?,
+	lastLook: number,
+	strikes: number,
 	restricted: boolean, -- Roblox doesn't allow this player to buy random items
 }
 local Sessions = {}
 local all: { [Player]: Session } = {}
 
 function Sessions.create(player: Player, profile: any): Session
-	local session: Session = { player = player, data = profile.Data, profile = profile, plot = nil, dirty = true, ready = false, saving = false, wild = nil, punchAt = 0, training = false, trainAt = 0, taps = 0, raidHits = 0, restricted = false }
+	local session: Session = { player = player, data = profile.Data, profile = profile, plot = nil, dirty = true, ready = false, saving = false, wild = nil, punchAt = 0, training = false, trainAt = 0, taps = 0, raidHits = 0, lastSpot = nil, lastLook = 0, strikes = 0, restricted = false }
 	all[player] = session
 	return session
 end

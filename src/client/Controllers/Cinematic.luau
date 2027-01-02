@@ -1066,6 +1066,174 @@ function Cinematic.boss(rig, at: Vector3, tall: number)
 	rig.scene = nil
 end
 
+-- Frostmaw goes down: time crawls on the last punch, it topples, and crystals rain.
+function Cinematic.victory(rig, at: Vector3, tall: number)
+	scene(function(root)
+		rig.scene = true
+		local face = CFrame.lookAt(at, at + v(0, 0, 10))
+		local chin = at + v(0, tall * 0.55, 8)
+		local boxer = double()
+		if boxer then
+			boxer.root.CFrame = cf(at + v(0, tall * 0.42, 15)) * ang(0, 0, 0)
+			boxer.pose("RightShoulder", ang(math.rad(165), 0, 0))
+			boxer.pose("LeftShoulder", ang(math.rad(-40), 0, math.rad(-20)))
+		end
+		whiteout(0.9)
+		Sound.punch(1)
+		Fx.spikes(chin, C.Gold, 20, 0.9)
+		Fx.slash(chin, C.White, 20, 1)
+		during(1, function(t) -- the slow one
+			Rig.pose(rig, face * cf(0, t * 1.5, -t * 2) * ang(t * 0.16, 0, 0), "still", 0)
+			if boxer then
+				boxer.root.CFrame = cf(at + v(0, tall * 0.42 + t * 2.4, 15 + t)) * ang(0, t * 0.3, 0)
+			end
+			look(at + v(50 - t * 6, tall * 0.5, 40 - t * 4), at + v(0, tall * 0.5, 6), 56 - t * 8)
+		end)
+		if boxer then
+			boxer.done()
+		end
+		Sound.play("swing", 0.5, 0.8)
+		during(0.75, function(t) -- over it goes
+			Rig.pose(rig, face * cf(0, math.sin(t * math.pi) * 12, -14 * t) * ang(t * math.pi * 0.5, 0, 0), "still", 0)
+			look(at + v(58, 12 + t * 6, 30), at + v(0, 14 - t * 6, -8 * t), 62)
+		end)
+		Sound.play("thud", 0.45, 1)
+		Fx.shake(2.4, 0.7)
+		Fx.cracks(at + v(0, 0.3, -18), 26)
+		Fx.dust(at + v(0, 1, -18), 16, 4)
+		Fx.ring(cf(at + v(0, 0.5, -14)), C.Cyan, 60, 0.9, nil, 6)
+		Fx.bricks(at + v(0, 3, -16), { C.Cyan, C.White, rgb(120, 190, 255) }, 40, 46, 2.4, at.Y)
+		local _, pop = words("KNOCKOUT!", 130, 0.3, C.Gold, { Rotation = -4 })
+		pop(2.8, 0.25)
+		local rain = 0
+		during(2.3, function(t, now)
+			Rig.pose(rig, face * cf(0, 0, -14) * ang(math.pi * 0.5, 0, 0), "still", 0)
+			local a = 1.25 + t * 0.9
+			look(at + v(math.sin(a) * 58, 22 - t * 5, math.cos(a) * 58), at + v(0, 8, -6), 60)
+			if now > rain then
+				rain = now + 0.12
+				Fx.bricks(at + v(math.random(-26, 26), 44, math.random(-20, 26)), { rgb(190, 110, 255), C.Cyan }, 2, 6, 2.2, at.Y)
+				Fx.confetti(at + v(math.random(-20, 20), 26, 0), 4)
+			end
+		end)
+		rig.scene = nil
+	end)
+	rig.scene = nil
+end
+
+-- A whole new kind of punching bag: the old one shakes itself to pieces and the new one drops in.
+function Cinematic.bag(plot, look2, name: string)
+	-- Looked up now: another upgrade may have swapped the bag while this waited its turn.
+	local stand = plot:FindFirstChild("BagStand")
+	local bag = stand and stand:FindFirstChild("Bag")
+	if not bag then
+		return
+	end
+	scene(function()
+		local middle, size = bag:GetBoundingBox()
+		local base = v(middle.Position.X, 0, middle.Position.Z)
+		local tall = math.max(14, middle.Position.Y + size.Y / 2 + 2)
+		local glow = look2.glow
+		-- The server has already swapped the bag, so it hides behind a pillar of light until the big moment.
+		local column = Fx.part(v(tall * 2, 11, 11), cf(base + v(0, tall, 0)) * ang(0, 0, math.pi / 2), glow, { Shape = Enum.PartType.Cylinder, Transparency = 0.05 })
+		local fire = Fx.fire(base + v(0, 0.1, 0), 9, glow, 4)
+		Sound.play("riser", 1.2, 0.5)
+		during(0.95, function(t, now)
+			column.Size = v(tall * 2, 11 + math.sin(now * 40) * 0.7, 11 + math.sin(now * 40) * 0.7)
+			fire.tall = 4 + t * 9
+			look(base + v(16 - t * 9, 6 + t * 3, -30 + t * 4), base + v(0, tall * 0.5, 0), 62 - t * 6)
+		end)
+		column:Destroy()
+		whiteout(0.9)
+		Sound.punch(1)
+		Sound.play("level", 1, 0.8)
+		Fx.pillar(base, glow, 14, 0.9)
+		Fx.ring(cf(base + v(0, 0.5, 0)), glow, 34, 0.8, nil, 3)
+		Fx.bricks(base + v(0, tall * 0.5, 0), { look2.main, look2.band, glow }, 34, 34, 1.5, 0)
+		Fx.shake(1.5, 0.5)
+		local stop = Fx.beams(base + v(0, tall * 0.5, 0), C.White:Lerp(glow, 0.4), 50, 18)
+		local _, popA = words("NEW BAG!", 44, 0.7, C.White)
+		local _, popB = words(name, 84, 0.81, glow)
+		popA(1.8)
+		popB(2.6, 0.28)
+		during(2, function(t)
+			fire.tall = 13 * (1 - t) ^ 2
+			local a = -0.5 + t * 1
+			look(base + v(math.sin(a) * 27, 7, -math.cos(a) * 27), base + v(0, tall * 0.48, 0), 60)
+		end)
+		stop()
+		fire.stop()
+	end)
+end
+
+-- A present from the game: it drops, wobbles and bursts open.
+function Cinematic.gift(title: string, reward: string)
+	scene(function(root)
+		-- Plays toward the middle of the lawn, so no wall, pen or animal is ever in the camera's way.
+		local here, lawn = root.Position * v(1, 0, 1), v(0, 0, 66)
+		local facing = if (lawn - here).Magnitude > 14 then CFrame.lookAt(here, lawn) else CFrame.lookAt(here, here + v(1, 0, 0))
+		local at = (facing * cf(0, 0, -11)).Position
+		local box = makeBox(rgb(255, 60, 150), rgb(255, 214, 60))
+		box:ScaleTo(0.7)
+		local yaw = facing.Rotation
+		local function from(x, y, z)
+			return at + (yaw * cf(x, y, z)).Position
+		end
+		during(0.4, function(t)
+			box:PivotTo(cf(at + v(0, (1 - t * t) * 40, 0)) * ang(t * 3, t * 4, 0))
+			look(from(7, 5, -19), at + v(0, 3 + 20 * (1 - t), 0), 62)
+		end)
+		Sound.play("thud", 1, 0.8)
+		Fx.dust(at + v(0, 0.6, 0), 9, 1.8)
+		Fx.ring(cf(at + v(0, 0.4, 0)), C.White, 15, 0.45, nil, 1.6)
+		Fx.shake(0.7, 0.25)
+		for knock = 1, 2 do
+			Sound.play("crack", 0.8 + knock * 0.2, 0.7)
+			during(0.34, function(t)
+				box:PivotTo(cf(at + v(0, math.sin(t * math.pi) * 2.2, 0)) * ang(0, t * 0.6, math.sin(t * 24) * 0.16 * (1 - t)))
+				look(from(7 - knock, 5, -18 + knock), at + v(0, 3, 0), 60 - knock * 3)
+			end)
+		end
+		box:Destroy()
+		whiteout(0.7)
+		Sound.play("win", 1.1, 0.6)
+		Fx.bricks(at + v(0, 4, 0), { rgb(255, 60, 150), rgb(255, 214, 60), C.White }, 26, 34, 1.5, 0)
+		Fx.confetti(at + v(0, 5, 0), 46)
+		Fx.pillar(at, C.Gold, 7, 0.7)
+		local stop = Fx.beams(at + v(0, 5, 0), C.White:Lerp(C.Gold, 0.5), 34, 16)
+		local _, popA = words(title, 82, 0.4, C.Gold)
+		local _, popB = words(reward, if #reward > 34 then 34 else 46, 0.54, C.White)
+		popA(2.6, 0.26)
+		popB(1.7)
+		during(1.7, function(t)
+			look(from(5 - t * 9, 6, -19), at + v(0, 4.5, 0), 58)
+		end)
+		stop()
+	end)
+end
+
+-- Something rare moves in: the camera swings through the pen to meet it.
+function Cinematic.arrival(at: Vector3, tall: number, glow, name: string, line: string)
+	scene(function(root)
+		local out = Vector3.new(0, 0, -1)
+		local far = tall * 1.9 + 18
+		Sound.play("riser", 1.3, 0.35)
+		fly(0.7, { (root.CFrame * cf(0, 9, 18)).Position, at, 70 }, { at + out * far + v(far * 0.5, tall * 0.25 + 3, 0), at, 62 })
+		Fx.ring(cf(v(at.X, 0.5, at.Z)), glow, tall + 10, 0.8, nil, 2.4)
+		Fx.pillar(v(at.X, 0, at.Z), glow, math.min(18, tall * 0.5 + 3), 0.9)
+		Fx.confetti(at, 24)
+		Sound.chime(6, 1)
+		local _, popA = words(name, if #name > 24 then 46 else 62, 0.78, glow)
+		local _, popB = words(line, 30, 0.87, C.White)
+		popA(2.2, 0.25)
+		popB(1.5)
+		during(1.7, function(t)
+			local a = 0.5 - t * 0.9
+			look(at + out * far * math.cos(a) + v(math.sin(a) * far, tall * 0.25 + 3 - t * 2, 0), at, 60)
+		end)
+	end)
+end
+
 -- Hatching: the shell is twelve loose pieces round a ball of light. Easing them apart makes glowing cracks.
 local function shell(scale)
 	local model = ModelLibrary.build("egg", { scale = scale })

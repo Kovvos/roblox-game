@@ -50,6 +50,12 @@ local function problem(words)
 end
 local seenErrors = 0
 local function check(where)
+	while #rig.warnings > 0 do
+		local w = table.remove(rig.warnings)
+		if string.find(w, "Cinematic") or string.find(w, "src/") then
+			problem(`a scene broke while {where}: {w}`)
+		end
+	end
 	while seenErrors < #rig.errors do
 		seenErrors += 1
 		problem(`error while {where}: {rig.errors[seenErrors]}`)
@@ -64,6 +70,13 @@ local function count(root)
 end
 local function tap()
 	Input.InputBegan:Fire({ UserInputType = E.UserInputType.MouseButton1, KeyCode = E.KeyCode.A, Position = V3(400, 200, 0) }, false)
+end
+-- A quick tap in the middle of the screen, as a finger does it.
+local function touch()
+	local input = { UserInputType = E.UserInputType.Touch, KeyCode = E.KeyCode.A, Position = V3(422, 195, 0) }
+	Input.InputBegan:Fire(input, false)
+	rig.step(0.07)
+	Input.InputEnded:Fire(input, false)
 end
 local function walk(to)
 	rig.moveTo(me, to)
@@ -121,7 +134,7 @@ local function box(times)
 			rig.step(0.1)
 		end
 		local before = s.data.stats.punches
-		canvas.Aim.Box.InputBegan:Fire({ UserInputType = E.UserInputType.Touch })
+		touch()
 		rig.step(0.6)
 		if s.data.stats.punches > before then
 			got += 1
@@ -235,7 +248,7 @@ local acts = {
 	shopring = function() local r = rig.workspace.Map.Stations:GetChildren() if root() then rig.moveTo(me, r[math.random(#r)].Position + V3(0, 3, 0)) end end,
 	tap = tap,
 	taps = function() for _ = 1, 6 do tap() rig.step(0.05) end end,
-	punch = function() canvas.Aim.Box.InputBegan:Fire({ UserInputType = E.UserInputType.Touch }) end,
+	punch = function() touch() end,
 	swing = function() canvas.Hud.Bar.Glove.InputBegan:Fire({ UserInputType = E.UserInputType.Touch }) end,
 	leave = function() canvas.Aim.Options.Exit.Activated:Fire() end,
 	lucky = function() canvas.Aim.Options.Lucky.Activated:Fire() end,

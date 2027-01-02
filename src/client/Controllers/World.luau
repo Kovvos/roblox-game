@@ -515,10 +515,14 @@ end)
 -- Drops the animals caught since `since` into the player's own pen. Returns where the first one lands.
 function World.arrive(since: number)
 	local first = nil
+	World.newest = nil
 	for _, body in bodies do
 		if body.pen:GetAttribute("Owner") == player.UserId and body.made >= since then
 			body.born, body.made = os.clock() + 0.5, 0
 			first = first or body.at.Position + v(0, body.tall * 0.4, 0)
+			if body.rare and not World.newest then
+				World.newest = { at = body.at.Position + v(0, body.tall * 0.45, 0), tall = body.tall, glow = body.glow }
+			end
 			task.delay(1.1, function()
 				if body.rig.model.Parent then
 					puff(body, "NEW!", Color3.fromRGB(120, 255, 90))

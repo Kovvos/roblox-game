@@ -8,6 +8,9 @@
       }
     },
     "ServerScriptService": {
+      "$properties": {
+        "LoadStringEnabled": false
+      },
       "Server": {
         "$path": "src/server"
       },
@@ -41,6 +44,7 @@
     "Workspace": {
       "$properties": {
         "StreamingEnabled": false,
+        "RejectCharacterDeletions": "Enabled",
         "FallenPartsDestroyHeight": -200
       }
     },

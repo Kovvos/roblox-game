@@ -218,9 +218,10 @@ local function punch()
 	Net.fire("Punch", target.u, lucky and State.data.lucky > 0, triple)
 end
 
-local function pickTarget(camera)
+-- The animal nearest a point on the screen, or nearest the crosshair.
+local function pickTarget(camera, point)
 	local best, score = nil, camera.ViewportSize.Y * (if Input.mode == "keyboard" then 0.14 else 0.22)
-	local mid = camera.ViewportSize / 2
+	local mid = point or camera.ViewportSize / 2
 	for _, one in wild do
 		if one.rig and one.rig.model.Parent then
 			local spot, onScreen = camera:WorldToViewportPoint(one.at.Position + v(0, one.tall * 0.5, 0))
@@ -233,6 +234,26 @@ local function pickTarget(camera)
 		end
 	end
 	return best
+end
+
+-- A tap on an animal turns to it and punches. A tap anywhere else punches whatever is under the crosshair.
+local function tap(at: Vector2)
+	if not aiming then
+		return
+	end
+	local camera = workspace.CurrentCamera
+	local found = pickTarget(camera, at + GuiService:GetGuiInset())
+	if found then
+		if found ~= target then
+			if target and target.line then
+				target.line:Destroy()
+				target.line = nil
+			end
+			target = found
+		end
+		pitch, yaw = CFrame.lookAt(camera.CFrame.Position, found.at.Position + v(0, found.tall * 0.5, 0)):ToOrientation()
+	end
+	punch()
 end
 
 local function step(dt)
@@ -316,7 +337,7 @@ local function step(dt)
 			Sound.play("click", 1.8, 0.2)
 		end
 	end
-	hint.Text = if target then "PUNCH!" else "AIM AT AN ANIMAL"
+	hint.Text = if not target then "AIM AT AN ANIMAL" elseif Input.mode == "gamepad" then "PUNCH!" elseif Input.mode == "touch" then "TAP TO PUNCH!" else "CLICK TO PUNCH!"
 	hint.TextColor3 = if target then C.Gold else C.White
 	tagLabel.Visible, tagSmall.Visible = target ~= nil, target ~= nil
 	if target then
@@ -353,11 +374,7 @@ function Lane.build(gui)
 	Kit.text("FAR", 18, { Position = UDim2.new(0, 0, 0, -46), Parent = slider })
 	Kit.text("NEAR", 18, { Position = UDim2.new(0, 0, 1, 26), Parent = slider })
 
-	local big = Hud.punchButton({ Name = "Box", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, -26), Size = UDim2.fromOffset(212, 212), Parent = ui }, function()
-		punch()
-	end)
-
-	local row = make("Frame", { Name = "Options", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -40, 1, -20), Size = UDim2.fromOffset(780, 60), BackgroundTransparency = 1, Parent = ui }, { Kit.list(12, true, Enum.HorizontalAlignment.Center) })
+	local row = make("Frame", { Name = "Options", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(780, 60), BackgroundTransparency = 1, Parent = ui }, { Kit.list(12, true, Enum.HorizontalAlignment.Center) })
 	local function toggleLucky()
 		if State.data.lucky < 1 then
 			lucky = false
@@ -388,16 +405,17 @@ function Lane.build(gui)
 	end
 
 	local K = Enum.KeyCode
-	for _, item in { { big, K.ButtonR2, K.Space, punch, 58 }, { luckyButton.root, K.ButtonX, K.One, toggleLucky }, { tripleButton.root, K.ButtonY, K.Two, toggleTriple }, { autoButton.root, K.ButtonL1, K.Three, toggleAuto }, { leave.root, K.ButtonB, K.Q, exit } } do
+	for _, item in { { luckyButton.root, K.ButtonX, K.One, toggleLucky }, { tripleButton.root, K.ButtonY, K.Two, toggleTriple }, { autoButton.root, K.ButtonL1, K.Three, toggleAuto }, { leave.root, K.ButtonB, K.Q, exit } } do
 		Input.bind("lane", item[2], item[3], item[4])
-		Kit.hint(item[1], "lane", item[2], if item[5] then { Position = UDim2.fromScale(0.12, 0.14), Size = item[5] } else { Position = UDim2.fromOffset(6, 2), Size = 38 })
+		Kit.hint(item[1], "lane", item[2], { Position = UDim2.fromOffset(6, 2), Size = 38 })
 	end
+	-- There is no punch button: you tap the animal. A controller shows its trigger beside the words.
+	Input.bind("lane", K.ButtonR2, K.Space, punch)
+	Kit.hint(tagLabel, "lane", K.ButtonR2, { Position = UDim2.new(0.5, 0, 1, 118), Size = 56 })
 	Kit.hint(slider, "lane", K.Thumbstick1, { Position = UDim2.new(1, 14, 0.5, 0), Size = 48 })
 	Kit.hint(hint, "lane", K.Thumbstick2, { Position = UDim2.new(0.5, 250, 0.5, 0), Size = 46 })
 	Kit.onLayout(function(compact)
-		big.Size = if compact then UDim2.fromOffset(176, 176) else UDim2.fromOffset(212, 212)
-		big.Position = if compact then UDim2.new(1, -16, 1, -14) else UDim2.new(1, -26, 1, -26)
-		row.Position = if compact then UDim2.new(0.5, -96, 1, -12) else UDim2.new(0.5, -40, 1, -20)
+		row.Position = UDim2.new(0.5, 0, 1, if compact then -12 else -20)
 		slider.Size = if compact then UDim2.fromOffset(74, 220) else UDim2.fromOffset(74, 300)
 		hint.Position = UDim2.new(0.5, 0, 0, if compact then 18 else 74)
 	end)
@@ -412,7 +430,8 @@ function Lane.build(gui)
 			return
 		end
 		if not taken and touching(input) and input ~= sliding then
-			dragging = { input = input, last = Vector2.new(input.Position.X, input.Position.Y) }
+			local at = Vector2.new(input.Position.X, input.Position.Y)
+			dragging = { input = input, last = at, from = at, began = os.clock(), far = 0 }
 		end
 	end)
 	UserInputService.InputChanged:Connect(function(input)
@@ -424,6 +443,7 @@ function Lane.build(gui)
 			local at = Vector2.new(input.Position.X, input.Position.Y)
 			local move = at - dragging.last
 			dragging.last = at
+			dragging.far = math.max(dragging.far, (at - dragging.from).Magnitude)
 			yaw -= move.X * 0.0034
 			pitch -= move.Y * 0.0034
 		elseif aiming and input.UserInputType == Enum.UserInputType.MouseWheel then
@@ -435,7 +455,13 @@ function Lane.build(gui)
 			sliding = nil
 		end
 		if dragging and (input == dragging.input or input.UserInputType == Enum.UserInputType.MouseButton1) then
+			-- A quick touch that didn't wander is a punch; anything else was aiming.
+			local quick = dragging.far < 16 and os.clock() - dragging.began < 0.35
+			local at = dragging.from
 			dragging = nil
+			if quick then
+				tap(at)
+			end
 		end
 	end)
 end
@@ -503,6 +529,15 @@ function Lane.start()
 				resume()
 			else
 				exit() -- home, to watch it land in the pen
+				local new, best = World.newest, result.results[1]
+				if new and best.placed and ok then
+					task.wait(0.75)
+					if not Lane.active and not Cinematic.playing() then
+						Hud.show(false)
+						Cinematic.arrival(new.at, new.tall, new.glow, string.upper(Rules.title(best)), "HAS MOVED INTO YOUR PEN!")
+						Hud.show(true)
+					end
+				end
 			end
 			if not result.results[1].placed then
 				Hud.toast("Your pen is full. Open Animals to swap it in.", "info")

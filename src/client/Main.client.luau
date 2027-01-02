@@ -201,6 +201,13 @@ local news = {
 	bag = function(level)
 		local tier = Rules.bagTier(level)
 		local new = tier > Rules.bagTier(level - 1)
+		if new then
+			local map = workspace:FindFirstChild("Map")
+			local plot = map and map:FindFirstChild("Plot" .. tostring(player:GetAttribute("Plot")))
+			if plot then
+				return show("bag", plot, Config.Bags[tier], Config.Bags[tier].name)
+			end
+		end
 		Hud.pop(if new then `{Config.Bags[tier].name}!` else `BAG LEVEL {level}`, if new then "BRAND NEW BAG" else "BIGGER BAG, MORE POWER", Config.Bags[tier].glow, "power", "UPGRADED!")
 		Sound.play("level", 1, 0.7)
 		local bag = World.knock(player:GetAttribute("Plot") or 0, 6)
@@ -225,6 +232,9 @@ local news = {
 		Sound.play("coin", 1, 0.7)
 	end,
 	reward = function(title, words)
+		if free() and not player:GetAttribute("Training") then
+			return show("gift", title, words)
+		end
 		Hud.pop(title, words, Kit.Color.Pink, "gift", "REWARD!")
 		Sound.chime(6, 1)
 	end,

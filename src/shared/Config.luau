@@ -100,7 +100,7 @@ Config.Night = { Every = 420, Length = 35, Power = 2 }
 Config.Pen = { Start = 4, Max = 16, PassBonus = 4, Cost = 300, Growth = 6.5 }
 Config.Inventory = 80
 Config.Train = { AutoEvery = 0.5, TapsPerSecond = 5, Radius = 14 }
-Config.Box = { Cooldown = 2.2, Wild = 7 }
+Config.Box = { Cooldown = 2.9, Wild = 7 }
 Config.Rebirth = { Cost = 5e6, Growth = 30, Income = 0.5, Luck = 0.1 }
 Config.Offline = { MaxHours = 8, Rate = 0.35 }
 
@@ -159,7 +159,6 @@ Config.Products = {
 
 Config.Gift = { Every = 600 }
 Config.Daily = { { cash = 10 }, { power = 10 }, { lucky = 1 }, { cash = 30 }, { crystals = 8 }, { lucky = 3 }, { crate = 1 } } :: { { [string]: number } } -- cash and power are minutes
-Config.Codes = { WINTER = { lucky = 2, crystals = 5 }, KNOCKOUT = { cash = 20, power = 20 } } :: { [string]: { [string]: number } }
 Config.IndexLuck = 0.02 -- luck gained per animal discovered
 
 return Config

@@ -17,7 +17,7 @@ type Session = Sessions.Session
 local TEMPLATE = {
 	version = 1, cash = 0, earned = 0, power = 0, crystals = 0, lucky = 1, glove = 1, gloves = 1, bag = 1, slots = Config.Pen.Start, rebirths = 0, best = 1, play = 0, seen = 0, giftAt = 0,
 	animals = {}, index = {}, boosts = {}, passes = {}, settings = { sound = true, music = true, reduced = false, vibration = true, fast = false }, daily = { day = 0, count = 0 },
-	codes = {}, bought = {}, receipts = {}, stats = { punches = 0, rarest = 0, raids = 0 },
+	flags = 0, codes = {}, bought = {}, receipts = {}, stats = { punches = 0, rarest = 0, raids = 0 },
 }
 
 local DataService = {}
@@ -28,6 +28,12 @@ end
 
 -- Runs once per join. Anything malformed is repaired or dropped.
 local function repair(data: Rules.Data)
+	for key, normal in TEMPLATE :: any do -- a number that isn't a sensible number goes back to its starting value
+		local value = (data :: any)[key]
+		if type(normal) == "number" and (type(value) ~= "number" or value ~= value or value < 0 or value > 1e200) then
+			(data :: any)[key] = normal
+		end
+	end
 	data.gloves = math.clamp(data.gloves, 1, #Config.Gloves)
 	data.glove = math.clamp(data.glove, 1, data.gloves)
 	data.bag = math.clamp(data.bag, 1, Config.Bag.MaxLevel)
