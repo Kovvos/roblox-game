@@ -264,7 +264,7 @@ function Hud.build(gui, open)
 		left.Position = if compact then UDim2.new(0, 14, 0, 114) else UDim2.new(0, 14, 0.44, 0)
 		stats.UIScale.Scale = if compact then 0.82 else 1
 		bar.UIScale.Scale = if compact then 0.9 else 1
-		boosts.Position = if compact then UDim2.new(1, -84, 0, 158) else UDim2.new(1, -14, 1, -190)
+		boosts.Position = if compact then UDim2.new(1, -92, 0, 158) else UDim2.new(1, -14, 1, -190)
 	end)
 
 	toasts = make("Frame", { Name = "Toasts", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -218), Size = UDim2.fromOffset(700, 130), BackgroundTransparency = 1, ZIndex = 20, Parent = gui }, { Kit.list(4) })
@@ -379,7 +379,7 @@ function Hud.build(gui, open)
 						ends = math.max(ends, workspace:GetAttribute("ServerLuckEnds") - now)
 					end
 					chip[1].Visible = ends > 0
-					chip[2].Text = Format.time(ends)
+					chip[2].Text = if ends >= 36000 then `{ends // 3600}h` else Format.short(ends)
 				end
 			end
 			task.wait(0.25)

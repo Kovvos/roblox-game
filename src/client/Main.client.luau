@@ -107,6 +107,25 @@ local function curtain()
 	end
 end
 Cinematic.changed = curtain
+-- A safety net: if nothing is using the camera or holding you, neither stays taken.
+task.spawn(function()
+	local since = nil
+	while true do
+		task.wait(0.25)
+		local camera = workspace.CurrentCamera
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local stuck = opened and not Lane.active and not Cinematic.playing() and (camera.CameraType == Enum.CameraType.Scriptable or (root and root.Anchored))
+		since = if stuck then since or os.clock() else nil
+		if since and os.clock() - since > 0.7 then
+			since = nil
+			camera.CameraType, camera.FieldOfView = Enum.CameraType.Custom, 70
+			if root then
+				root.Anchored = false
+			end
+			Hud.show(true)
+		end
+	end
+end)
 curtain()
 Fx.start()
 

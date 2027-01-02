@@ -557,6 +557,20 @@ local function hub(map)
 		end
 	end
 	cliff(folder, CFrame.lookAt(v(0, 0, HL), v(0, 0, 0)), HW * 2, look, true)
+	-- Flowers and bushes along the walls and fences, clear of every path and ring. You walk straight through them.
+	local front = HL - PD - 4
+	local beds = { v(-1.5, 0, front + 6), v(93, 0, front - 1), v(-93, 0, front - 1), v(180, 0, front - 8), v(-180, 0, front - 8), v(-180, 0, 96), v(180, 0, 92), v(-60, 0, 6), v(-120, 0, 5), v(-140, 0, 6), v(-172, 0, 8), v(62, 0, 6), v(176, 0, 10), v(-181, 0, 72), v(181, 0, 78) }
+	for i, spot in beds do
+		for k = 1, 3 do
+			local at = spot + v(random:NextNumber(-5, 5), 0, random:NextNumber(0, 5))
+			local bed = prop(folder, if (i + k) % 3 == 0 then "bush" else "flowers", v(math.clamp(at.X, 3 - HW, HW - 3), 0, at.Z), random:NextNumber(0.9, 1.5))
+			for _, p in bed:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.CanCollide, p.CanQuery, p.CastShadow = false, false, false
+				end
+			end
+		end
+	end
 	-- The orange line-up strip.
 	local cols = 14
 	local w = W * 2 / cols
@@ -898,9 +912,35 @@ local function cavern(map)
 		local h = random:NextNumber(34, 60)
 		part(folder, v(19, h, 12), cf(at) * ang(0, a, 0) * cf(0, h / 2 - 2, r + 4), if i % 2 == 0 then rgb(74, 108, 168) else rgb(92, 132, 196))
 		part(folder, v(20, 4, 13), cf(at) * ang(0, a, 0) * cf(0, h - 1, r + 4), SNOW)
+		for k = -1, 1 do -- icicles hanging from the snow on top
+			local long = random:NextNumber(4, 11)
+			local root = cf(at) * ang(0, a, 0) * cf(k * 5.6, h - 3, r - 2.6)
+			part(folder, v(2.6, long, 1.4), root * cf(0, -long / 2, 0), if k == 0 then rgb(150, 232, 255) else rgb(206, 240, 255), DECOR)
+			part(folder, v(1.3, long * 0.5, 0.9), root * cf(0, -long * 1.2, 0), rgb(236, 252, 255), DECOR)
+		end
 		if i % 2 == 0 then
 			local spot = (cf(at) * ang(0, a, 0) * cf(0, 0, r - 7)).Position
-			prop(folder, if i % 4 == 0 then "crystal" else "spire", spot, if i % 4 == 0 then 1.7 else 0.55)
+			if i ~= 22 then -- the way out is there
+				prop(folder, if i % 4 == 0 then "crystal" else "spire", spot, if i % 4 == 0 then 1.7 else 0.55)
+			end
+		end
+	end
+	-- Glowing runes round the ring, snow heaps, and torches of blue fire.
+	for i = 1, 12 do
+		local a = i / 12 * math.pi * 2
+		local spot = cf(at) * ang(0, a, 0)
+		for _, s in { -1, 1 } do
+			part(folder, v(0.7, 0.16, 4), spot * cf(s * 1.3, 0.16, 37) * ang(0, s * 0.6, 0), rgb(90, 236, 255), NEON)
+		end
+		spot *= ang(0, math.pi / 12, 0) -- keeps the way out clear
+		if i % 2 == 0 then
+			part(folder, v(3, 9, 3), spot * cf(0, 4.5, r - 20), rgb(58, 74, 120))
+			part(folder, v(4, 1.2, 4), spot * cf(0, 9.4, r - 20), SNOW)
+			for k, f in { { 2.4, 3, rgb(40, 130, 255) }, { 1.6, 4.6, rgb(90, 220, 255) }, { 0.9, 3.2, SNOW } } do
+				part(folder, v(f[1], f[2], f[1]), spot * cf(0, 10 + f[2] / 2, r - 20) * ang(0, k * 0.5, 0), f[3], NEON)
+			end
+		else
+			drift(folder, (spot * cf(0, 0, r - 10)).Position, 7)
 		end
 	end
 	local light = part(folder, v(1, 1, 1), at + v(0, 40, 0), SNOW, { Transparency = 1, CanCollide = false })

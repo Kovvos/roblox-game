@@ -160,11 +160,14 @@ local function resume()
 end
 
 local function enter()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then
+		return
+	end
 	Lane.active, World.busy = true, true
 	Kit.closeAll()
 	Hud.show(false)
 	freeze(true)
-	local root = player.Character.HumanoidRootPart
 	eyeX = math.clamp(root.Position.X, -34, 34)
 	yaw, pitch, forward, wantForward = 0, -0.1, 0, 0
 	entered = os.clock()
@@ -194,6 +197,9 @@ local function enter()
 			yaw, pitch = ry, rx
 		end
 		resume()
+	else -- reset or sent home during the wind-up: hand the camera back
+		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+		workspace.CurrentCamera.FieldOfView = 70
 	end
 end
 
@@ -351,7 +357,7 @@ function Lane.build(gui)
 		punch()
 	end)
 
-	local row = make("Frame", { Name = "Options", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -40, 1, -20), Size = UDim2.fromOffset(720, 60), BackgroundTransparency = 1, Parent = ui }, { Kit.list(12, true, Enum.HorizontalAlignment.Center) })
+	local row = make("Frame", { Name = "Options", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, -40, 1, -20), Size = UDim2.fromOffset(780, 60), BackgroundTransparency = 1, Parent = ui }, { Kit.list(12, true, Enum.HorizontalAlignment.Center) })
 	local function toggleLucky()
 		if State.data.lucky < 1 then
 			lucky = false
@@ -372,7 +378,7 @@ function Lane.build(gui)
 		end
 		Lane.refresh()
 	end
-	luckyButton = Kit.button("", C.Purple, UDim2.fromOffset(206, 56), toggleLucky, 19, "lucky")
+	luckyButton = Kit.button("", C.Purple, UDim2.fromOffset(244, 56), toggleLucky, 19, "lucky")
 	tripleButton = Kit.button("", C.Orange, UDim2.fromOffset(176, 56), toggleTriple, 19, "triple")
 	autoButton = Kit.button("", C.Red, UDim2.fromOffset(140, 56), toggleAuto, 19, "auto")
 	local leave = Kit.button("GO HOME", C.Slate, UDim2.fromOffset(150, 56), exit, 20)

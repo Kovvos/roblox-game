@@ -387,7 +387,10 @@ local function pens()
 				local most = if State.setting("fast") then 6 elseif Kit.compact then 12 else 24
 				local seen = (body.at.Position - eye).Magnitude < 260 + body.tall * 3
 				local near = i <= most and seen
-				body.skip = if near then 1 elseif seen then 3 else 0
+				-- Animals behind you still live, just at a third of the speed.
+				local away = body.at.Position - eye
+				local behind = away.Magnitude > 40 + body.tall and away.Unit:Dot(workspace.CurrentCamera.CFrame.LookVector) < 0.15
+				body.skip = if near and not behind then 1 elseif seen then 3 else 0
 				if seen then
 					table.insert(lively, body)
 				end
@@ -495,13 +498,15 @@ Players.PlayerRemoving:Connect(function(who)
 		end
 	end
 end)
+local beat = 0
 RunService.RenderStepped:Connect(function()
 	local eye, now = workspace.CurrentCamera.CFrame.Position, os.clock()
+	beat += 1
 	for glove, spin in spinning do
 		local fist = glove.PrimaryPart
 		if not fist or not glove.Parent then
 			spinning[glove] = nil
-		elseif (fist.Position - eye).Magnitude < 70 then
+		elseif (beat % 2 == 0 or not Kit.compact) and (fist.Position - eye).Magnitude < (if State.setting("fast") then 24 else 70) then
 			spin(now)
 		end
 	end

@@ -43,6 +43,9 @@ jobs:
           lune run tests/pens.luau
           lune run tests/join.luau
           lune run tests/join.luau refused
+          lune run tests/play.luau 8 touch 1 fast
+          lune run tests/monkey.luau 8 touch 1
+          lune run tests/monkey.luau 8 gamepad 2
           lune run tests/ui.luau 844 332 touch
           lune run tests/ui.luau 1920 1080 gamepad
           lune run tests/ui.luau 1440 860 keyboard
