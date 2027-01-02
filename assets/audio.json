@@ -3,6 +3,22 @@
   "asset": 108635191624271,
   "hash": "b4183b60ef277bdc"
  },
+ "fx_hit": {
+  "asset": 135443954855419,
+  "hash": "3d08b99fbe336c31"
+ },
+ "fx_ko": {
+  "asset": 118239145450984,
+  "hash": "7596e8ae77aa25bf"
+ },
+ "fx_swing": {
+  "asset": 80912994301233,
+  "hash": "13162541dc988cea"
+ },
+ "fx_thud": {
+  "asset": 131115196297315,
+  "hash": "815756d8b8bfc092"
+ },
  "music_boss": {
   "asset": 102952982998575,
   "hash": "dbfa06a479d05575"
