@@ -422,7 +422,7 @@ for u in a.wild do
 end
 local id = a.wild[wildId].a
 remotes.Caught:FireClient(me, { u = wildId, reels = { 5, 4, 20, 6, 3, 4 }, base = 5, luck = 144000, results = { { a = id, s = 6, m = 6, oneIn = 48e9, isNew = true, placed = false, income = 5e9 }, { a = id, s = 1, m = 1, oneIn = 4, placed = true, income = 5 }, { a = id, s = 2, m = 1, oneIn = 48, placed = true, income = 5 } } })
-for i, t in { 0.5, 1.2, 0.9, 0.5, 1.3, 1.3, 1.5, 2.4, 1, 0.8, 1.6, 1.4 } do
+for i, t in { 0.5, 1.2, 0.9, 0.5, 1.3, 1.3, 1.5, 2.4, 1.1, 0.8, 1.5, 1.55, 0.35, 2.2 } do
 	rig.step(t)
 	fail("cinematic " .. i)
 	shot("cine" .. i, true)
@@ -646,8 +646,19 @@ for _, device in { "gamepad", "keyboard" } do
 		end
 	end
 	assert(Control.context() == "hub", "a catch should end at home")
+	rig.step(1)
+	assert(a.carry and (me:GetAttribute("Hold") or "") ~= "", `{device}: the catch is not in your hands`)
+	assert(canvas.Hud.Bar.Best.Fresh.Visible, "the catch is not first in the bar")
+	shot("carry_" .. device, true)
 	local gap = me.Character:GetPivot().Position - pen:GetAttribute("Origin").Position
 	assert(gap.Magnitude < 90, `not back at the pen: {gap}`)
+	local caught = a.carry
+	rig.moveTo(me, pen:GetAttribute("Origin").Position + roblox.Vector3.new(0, 3, 0))
+	rig.step(2)
+	local inside = false
+	for _, owned in a.data.animals do inside = inside or (owned.u == caught and owned.p ~= nil) end
+	assert(inside and not a.carry and me:GetAttribute("Hold") == "", `{device}: walking in did not put it down`)
+	rig.step(6)
 	rig.step(1)
 	awaken()
 	rig.moveTo(me, roblox.Vector3.new(0, 4, 8))

@@ -202,6 +202,22 @@ B.data.power = 1e3; rig.moveTo(b, V3.new(5, 4, 8)); rig.fireAs(b, "Lane", true);
 rig.fireAs(b, "Punch", any(B), false, true); rig.step(0.2)
 check("triple punch gives three", #B.data.animals == 3, #B.data.animals)
 
+-- The catch stays in your hands until you walk it into your pen
+do
+	local d = rig.require(rig.server.Services.DataService)
+	B.data.animals = {}; B.data.power = 1e3; B.punchAt = 0
+	rig.moveTo(b, V3.new(5, 4, 8)); rig.fireAs(b, "Lane", false); rig.step(0.6); rig.fireAs(b, "Lane", true); rig.step(0.6)
+	rig.fireAs(b, "Punch", any(B), false, false); rig.step(0.3)
+	local owned = B.data.animals[1]
+	check("a catch is held, not placed", owned and B.carry == owned.u and not owned.p)
+	rig.fireAs(b, "Bulk", "sell"); rig.step(0.5)
+	check("selling spares leaves what you hold", #B.data.animals == 1)
+	rig.fireAs(b, "Lane", false); rig.moveTo(b, B.plot.cf.Position + V3.new(0, 4, 0)); rig.step(0.6)
+	check("walking into your pen puts it down", owned.p ~= nil and B.carry == nil)
+	local other = d.give(B, "z1r2", 1, 1); other.p = nil; B.carry = other.u
+	check("leaving puts it down too", (d.settle(B)) == other and other.p ~= nil and other.p ~= owned.p)
+end
+
 -- Saving
 A.data.cash = 777; rig.leave(a); rig.step(1)
 check("plot is freed", S.get(a) == nil)

@@ -29,16 +29,24 @@ end
 -- Walking into your own pen collects it.
 function RewardService.collect(session)
 	local amount, plot = session.data.offline, session.plot
-	if amount <= 0 or not plot then
+	local carried = DataService.carried(session)
+	if not plot or (amount <= 0 and not carried) then
 		return
 	end
 	local root = session.player.Character and session.player.Character:FindFirstChild("HumanoidRootPart")
 	local at = root and plot.cf:PointToObjectSpace(root.Position)
 	if at and math.abs(at.X) < Config.PenSize.Width / 2 - 2 and math.abs(at.Z) < Config.PenSize.Depth / 2 - 1 and math.abs(at.Y) < 40 then
-		session.data.offline = 0
-		DataService.addCash(session, amount)
-		PlotService.offline(plot, 0)
-		NetServer.send(session.player, "Fx", "offline", amount, plot.cf.Position)
+		if carried then
+			local owned, fits = DataService.settle(session)
+			PlotService.refresh(session)
+			NetServer.send(session.player, "Fx", "placed", owned.a, owned.s, owned.m, fits)
+		end
+		if amount > 0 then
+			session.data.offline = 0
+			DataService.addCash(session, amount)
+			PlotService.offline(plot, 0)
+			NetServer.send(session.player, "Fx", "offline", amount, plot.cf.Position)
+		end
 	end
 end
 

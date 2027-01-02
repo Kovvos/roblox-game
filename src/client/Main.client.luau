@@ -240,6 +240,23 @@ local news = {
 		Hud.pop(title, words, Kit.Color.Pink, "gift", "REWARD!")
 		Sound.chime(6, 1)
 	end,
+	-- You carried your catch into the pen and put it down.
+	placed = function(id, size, mutation, fits)
+		local title = Rules.title({ a = id, s = size, m = mutation })
+		if not fits then
+			return Hud.toast("Your pen is full. Open Animals to swap it in.", "info")
+		end
+		Hud.pick(1, true)
+		Sound.play("boxed", 1.1, 0.6)
+		Hud.toast(`{title} moved into your pen!`, "good")
+		task.delay(0.35, function()
+			World.arrive(os.clock() - 2)
+			local new = World.newest
+			if new and free() then
+				show("arrival", new.at, new.tall, new.glow, string.upper(title), "HAS MOVED INTO YOUR PEN!")
+			end
+		end)
+	end,
 	-- You walked into your pen: the money it was holding flies out to you.
 	offline = function(amount, at)
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")

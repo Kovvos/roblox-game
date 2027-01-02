@@ -19,7 +19,7 @@ function State.time(): number
 end
 function State.start()
 	Net.listen("State", function(snapshot)
-		State.data, State.restricted, State.offset = snapshot.data, snapshot.restricted, snapshot.now - os.time()
+		State.data, State.restricted, State.offset, State.carry = snapshot.data, snapshot.restricted, snapshot.now - os.time(), snapshot.carry
 		for _, listener in listeners do
 			task.spawn(listener, snapshot.data)
 		end

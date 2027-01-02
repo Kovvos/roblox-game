@@ -614,19 +614,13 @@ function Lane.start()
 			if auto then
 				resume()
 			else
-				exit() -- home, to watch it land in the pen
-				local new, best = World.newest, result.results[1]
-				if new and best.placed and ok then
-					task.wait(0.75)
-					if not Lane.active and not Cinematic.playing() then
-						Hud.show(false)
-						Cinematic.arrival(new.at, new.tall, new.glow, string.upper(Rules.title(best)), "HAS MOVED INTO YOUR PEN!")
-						Hud.show(true)
+				exit() -- home, with the new one in your hands
+				for _ = 1, 20 do
+					if Hud.grab(result.uid) then
+						break
 					end
+					task.wait(0.1)
 				end
-			end
-			if not result.results[1].placed then
-				Hud.toast("Your pen is full. Open Animals to swap it in.", "info")
 			end
 		end
 	end)

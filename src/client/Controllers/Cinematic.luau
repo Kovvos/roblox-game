@@ -466,6 +466,100 @@ local function tint(box, color, glow)
 		end
 	end
 end
+
+-- The egg an animal drops when it is knocked out: studded bricks in its own colour with a pale pattern, and three
+-- zigzag cracks that wrap round the front, hidden until it starts to give.
+local EGG = 3.26 -- as tall as the crate
+local TONE = { snow = 0.3, ice = 0.14, sky = 0, deep = -0.2 }
+local function shade(part, color, pattern)
+	local _, key = ModelLibrary.split(part:GetAttribute("Look") or part.Name)
+	local tone = TONE[key]
+	part.Color = if not tone then pattern elseif tone >= 0 then color:Lerp(C.White, tone) else color:Lerp(C.Ink, -tone)
+end
+local function makeEgg(color, pattern)
+	local model = ModelLibrary.build("egg", { scale = EGG })
+	model.Name = "Egg"
+	for _, p in model:GetChildren() do
+		if p:IsA("BasePart") then
+			shade(p, color, pattern)
+			p.Material, p.MaterialVariant = Enum.Material.Plastic, "Studs"
+		end
+	end
+	local function skin(angle, y)
+		local r = 3.4 * math.sqrt(math.max(0.05, 1 - ((y - 3.9) / (if y > 3.9 then 4.9 else 4.3)) ^ 2))
+		return v(math.sin(angle) * r, y, math.cos(angle) * r)
+	end
+	for c = 1, 3 do
+		local count, last = 9, nil
+		for k = 0, count do
+			local spot = skin(-1.25 + k / count * 2.5, ({ 2.3, 4.1, 5.9 })[c] + math.sin(k * 2.7 + c * 1.9) * 0.5 + (if k % 2 == 0 then 0.38 else -0.38))
+			if last then
+				local mid = (last + spot) / 2
+				local p = Instance.new("Part")
+				p.Name, p.Material, p.Color, p.Transparency = "Crack", Enum.Material.Neon, C.White, 1
+				p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
+				p.Size = v(0.5, 0.16 + 0.26 * math.sin(k / (count + 1) * math.pi), (spot - last).Magnitude + 0.1)
+				p.CFrame = CFrame.lookAt(mid, spot)
+				p:SetAttribute("At", ((c * 2) % 3) / 3 * 0.66 + math.abs(k - (count + 1) / 2) / (count / 2) * 0.34)
+				p.Parent = model
+			end
+			last = spot
+		end
+	end
+	local lamp = Instance.new("PointLight")
+	lamp.Name, lamp.Brightness, lamp.Range, lamp.Shadows, lamp.Parent = "Glow", 0, 30, false, model.PrimaryPart
+	model.Parent = workspace
+	return model
+end
+-- The shell flies apart in twelve big pieces that tumble, bounce once and shrink away.
+local function burst(egg, ground, big)
+	local pieces = {}
+	for _, p in egg:GetChildren() do
+		if p.Name == "Crack" then
+			p:Destroy()
+		elseif p:IsA("BasePart") then
+			local tag = ModelLibrary.split(p.Name)
+			pieces[tag] = pieces[tag] or { parts = {}, sum = Vector3.zero }
+			table.insert(pieces[tag].parts, { part = p, at = p.CFrame, size = p.Size })
+			pieces[tag].sum += p.Position
+		end
+	end
+	local middle = egg:GetPivot().Position + v(0, 4 * big, 0)
+	for _, piece in pieces do
+		piece.mid = piece.sum / #piece.parts
+		local out = piece.mid - middle
+		out = if out.Magnitude > 0.1 then out.Unit else v(0, 1, 0)
+		piece.v = (out * v(1, 0.6, 0.7) + v(0, 0.75, -0.25)) * (17 + math.random() * 9) * math.sqrt(big)
+		piece.spin = v(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 13
+	end
+	task.spawn(function()
+		local began, last = os.clock(), 0
+		while egg.Parent do
+			local now = os.clock() - began
+			local dt = math.min(0.05, now - last)
+			last = now
+			if now > 1.25 then
+				break
+			end
+			local small = 1 - math.clamp((now - 0.75) / 0.5, 0, 1)
+			for _, piece in pieces do
+				piece.v -= v(0, 62 * dt, 0)
+				piece.now = (piece.now or piece.mid) + piece.v * dt
+				if piece.now.Y < ground.Y + big and piece.v.Y < 0 then
+					piece.v = piece.v * v(0.5, -0.38, 0.5)
+				end
+				local move = cf(piece.now) * ang(piece.spin.X * now, piece.spin.Y * now, piece.spin.Z * now) * cf(-piece.mid)
+				for _, one in piece.parts do
+					local at = move * one.at
+					one.part.CFrame = at.Rotation + piece.now:Lerp(at.Position, small)
+					one.part.Size = one.size * math.max(0.02, small)
+				end
+			end
+			RunService.RenderStepped:Wait()
+		end
+		egg:Destroy()
+	end)
+end
 -- open runs from 0 to 1: how much light is getting out.
 local function crack(box, open, color)
 	for _, p in box:GetChildren() do
@@ -586,14 +680,14 @@ function Cinematic.play(result, target, quick: boolean?)
 		end)
 	end
 
-	-- 4. Boxed! You run in and hit the crate yourself. Every hit makes it bigger, up to the size that was really rolled.
+	-- 4. Boxed! You run in and hit the egg yourself. Every hit makes it bigger, up to the size that was really rolled.
 	-- Night falls around it, so the only light is what gets out through the cracks.
 	if not quick then
 		Sky.grade({ Brightness = -0.04, Contrast = 0.2, Saturation = 0.25 }, 0.3)
 		Sky.force("dark")
 	end
 	glove.Parent = nil
-	local box = makeBox(if animal.rarity == 1 then rgb(206, 60, 52) else rare.color:Lerp(C.Ink, 0.25), if animal.rarity == 5 then C.Red else rgb(236, 232, 246))
+	local box = makeEgg(if animal.rarity == 1 then rgb(206, 60, 52) else rare.color:Lerp(C.Ink, 0.25), if animal.rarity == 5 then C.Red else rgb(236, 232, 246))
 	table.insert(trash, box)
 	rig.model.Parent = nil
 	local center = ground + v(0, 4 * big, 0)
@@ -606,7 +700,7 @@ function Cinematic.play(result, target, quick: boolean?)
 		local reach = 18 + scaleNow * 13 + (extra or 0)
 		look(ground + v(math.sin(os.clock() * 0.4) * 2.4, 3.4 + scaleNow * 3.6, reach), ground + v(0, 3.9 * scaleNow, 0), lens)
 	end
-	-- Where you stand for a hit: beside the crate, a step toward the camera, facing it.
+	-- Where you stand for a hit: beside the egg, a step toward the camera, facing it.
 	local function stand(side, away)
 		local out = (4.4 * scaleNow + 1.8 + (away or 0))
 		local at = ground + v(side * out, 3, 3 * scaleNow)
@@ -697,7 +791,11 @@ function Cinematic.play(result, target, quick: boolean?)
 		Fx.burst(center, { color, C.White }, 12 + step * 4, 24 + step * 5, 1 + step * 0.12)
 		Fx.shake(0.5 + step * 0.22, 0.35)
 		if last and best.m > 1 then
-			tint(box, mutation.color, mutation.glow)
+			for _, p in box:GetChildren() do
+				if p:IsA("BasePart") and p.Name ~= "Crack" then
+					shade(p, mutation.color, mutation.glow)
+				end
+			end
 		end
 		if last and tier >= 2 and not quick then
 			Sky.force("galaxy")
@@ -732,6 +830,26 @@ function Cinematic.play(result, target, quick: boolean?)
 		scaleNow = goal
 	end
 	glove:Destroy()
+
+	-- It rocks on the grass, faster and faster, with light pouring out of every crack. Something wants out.
+	if not skipped and not quick then
+		oneIn.Visible, sizeLabel.Visible = false, false
+		crack(box, 1, if best.m > 1 then mutation.glow else rare.color)
+		local knock = 0
+		during(0.95, function(t, now)
+			local fast = 9 + t * 26
+			box:PivotTo(cf(ground + v(0, math.abs(math.sin(now * fast)) * 0.35 * big * t, 0)) * ang(math.sin(now * fast * 0.7) * 0.03, 0, math.sin(now * fast) * (0.05 + t * 0.1)))
+			if now > knock then
+				knock = now + 0.27 - t * 0.17
+				Sound.play("crack", 1 + t * 0.35, 0.35 + t * 0.3)
+				Fx.bricks(center + v(0, 1, 3 * scaleNow), { box.PrimaryPart.Color }, 2, 14, 0.5 + 0.3 * scaleNow, 0.2)
+				Fx.shake(0.15 + t * 0.35, 0.15)
+				Input.rumble(0.2 + t * 0.4, 0.1)
+			end
+			lens = 60 - t * 12 -- the camera leans in
+			camera()
+		end)
+	end
 
 	-- 5. Lights out for the rarest ones
 	if tier >= 4 and not skipped and not quick then
@@ -813,14 +931,14 @@ function Cinematic.play(result, target, quick: boolean?)
 	oneIn:Destroy()
 	sizeLabel:Destroy()
 	catchLabel:Destroy()
-	box:Destroy()
+	burst(box, ground, scaleNow) -- it hatches right here, where it was hit
 	Sound.play("hatch", 1, 0.8)
 	task.delay(0.35, Sound.play, "win", 1, 0.5)
 	if tier >= 4 then
 		task.delay(0.5, Sound.play, "cheer", 1, 0.5)
 	end
 	kick(14)
-	-- It bursts: a ball of fire, clouds rolling out of it, and the crate in pieces.
+	-- It bursts: a ball of fire, clouds rolling out of it, and the shell in pieces.
 	Fx.flash(center + v(0, 2, -2), rgb(255, 150, 40), 26 * big, 0.32)
 	Fx.flash(center + v(0, 2, 0), rgb(255, 232, 150), 15 * big, 0.2)
 	Fx.smoke(center, 9, 5 * big, 15 * big)
@@ -840,12 +958,12 @@ function Cinematic.play(result, target, quick: boolean?)
 	local name = words("", if #title > 26 then 52 else 68, 0.74, if best.m > 1 then mutation.glow else rare.color)
 	local rarity = words("", 32, 0.815, rare.color)
 	local cash = words("", 38, 0.872, rgb(110, 255, 80))
-	local chance = words(`1 in {Format.commas(best.oneIn)}`, 40, 0.15, if tier > 0 then Config.Catches[tier].color else C.White)
+	local chance = words(`1 in {Format.commas(best.oneIn)}`, 34, 0.055, if tier > 0 then Config.Catches[tier].color else C.White)
 	if tier > 0 then
-		words(Config.Catches[tier].name, 48, 0.215, Config.Catches[tier].color)
+		words(Config.Catches[tier].name, 42, 0.115, Config.Catches[tier].color)
 	end
 	if #result.results > 1 then
-		words(`TRIPLE PUNCH: also caught {Rules.title(result.results[2])} and {Rules.title(result.results[3])}`, 20, 0.275, C.White)
+		words(`TRIPLE PUNCH: also caught {Rules.title(result.results[2])} and {Rules.title(result.results[3])}`, 18, 0.165, C.White)
 	end
 	if best.isNew then
 		local new = words("NEW!", 44, 0.68, C.Gold, { Rotation = 12, Position = UDim2.fromScale(0.78, 0.67), Size = UDim2.fromOffset(180, 60) })
@@ -859,8 +977,8 @@ function Cinematic.play(result, target, quick: boolean?)
 		if now > 0.35 and now < 2.95 then -- it shows off the moment it bursts out
 			Rig.act(star, cf(ground) * ang(0, math.pi, 0), "roar", now - 0.35, 2.6, now)
 		end
-		local far = tall * 1.55 + 9 + math.max(0, 1 - now * 1.6) ^ 2 * 14 -- the camera is still arriving as it lands
-		look(ground + v(math.sin(now * 0.35) * far * 0.2, tall * 0.35 + 2.4, far + 6 * drop), ground + v(0, tall * 0.4, 0), 62)
+		local far = tall * 1.95 + 9 + math.max(0, 1 - now * 1.6) ^ 2 * 14 -- the camera is still arriving as it lands
+		look(ground + v(math.sin(now * 0.35) * far * 0.2, tall * 0.35 + 2.4, far + 6 * drop), ground + v(0, tall * 0.46, 0), 62)
 		local count = math.min(#title, math.floor(now * 30))
 		if count > typed then
 			typed = count

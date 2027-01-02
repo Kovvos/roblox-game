@@ -227,6 +227,18 @@ function Hud.build(gui, open)
 			end
 		end)
 	end
+	-- Puts one particular animal in your hands, if it is in the bar.
+	function Hud.grab(uid: string): boolean
+		for i = 2, 4 do
+			if slots[i].uid == uid and slots[i].root.Visible then
+				if picked ~= i then
+					Hud.pick(i)
+				end
+				return true
+			end
+		end
+		return false
+	end
 	local function turn(by)
 		local i = picked
 		repeat
@@ -252,7 +264,7 @@ function Hud.build(gui, open)
 	for i = 2, 4 do
 		local slot, pet = Hud.slot(({ "Best", "Second", "Third" })[i - 1], i, "TextButton", bar)
 		slot.Visible = false
-		slots[i] = { root = slot, pet = pet, scale = make("UIScale", { Parent = slot }) }
+		slots[i] = { root = slot, pet = pet, scale = make("UIScale", { Parent = slot }), fresh = Kit.text("NEW!", 15, { Name = "Fresh", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -7), Size = UDim2.fromOffset(60, 20), Rotation = -6, TextColor3 = C.Gold, Visible = false, ZIndex = 6, Parent = slot }, 3) }
 		tapped(slot, function()
 			Hud.pick(i)
 		end)
@@ -264,6 +276,9 @@ function Hud.build(gui, open)
 			table.insert(list, { owned = owned, worth = Rules.income(data, owned) })
 		end
 		table.sort(list, function(a, b)
+			if a.owned.u == State.carry or b.owned.u == State.carry then -- the fresh catch always comes right after the gloves
+				return a.owned.u == State.carry
+			end
 			return if a.worth == b.worth then a.owned.u < b.owned.u else a.worth > b.worth
 		end)
 		for i = 2, 4 do
@@ -271,6 +286,7 @@ function Hud.build(gui, open)
 			slot.root.Visible = item ~= nil and not player:GetAttribute("Training")
 			local owned = item and item.owned
 			local uid = owned and owned.u
+			slot.fresh.Visible = uid ~= nil and uid == State.carry
 			if uid ~= slot.uid then
 				slot.uid = uid
 				if picked == i then -- what you held was sold or overtaken
@@ -331,7 +347,9 @@ function Hud.build(gui, open)
 	local function nextGoal(data)
 		local power = player:GetAttribute("Power") or 0
 		local punches = data.stats.punches
-		if workspace:GetAttribute("Closed") then
+		if State.carry then
+			return "Walk into your pen to put it down!", "Pen"
+		elseif workspace:GetAttribute("Closed") then
 			return `Night: x2 training! Opens in {math.max(0, math.ceil((workspace:GetAttribute("OpensAt") or 0) - workspace:GetServerTimeNow()))}s`, "Train"
 		elseif punches < 1 then
 			return "Follow the arrows into the PUNCH ZONE!", "Box"

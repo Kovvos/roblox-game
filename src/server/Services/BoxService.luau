@@ -100,21 +100,26 @@ local function punch(session, uid: number, lucky: boolean, triple: boolean)
 	local base = Rules.luck(data, os.time(), EventService.luck())
 	local luck = base * product
 	local sizes, mutations = Rules.chances(Config.Sizes, luck, Config.LuckCurve.size), Rules.chances(Config.Mutations, luck, Config.LuckCurve.mutation)
-	local results = {}
+	DataService.settle(session) -- the last catch makes way for this one
+	local results, kept = {}, {}
 	for i = 1, count do
 		local size, mutation = Rules.pick(sizes, random:NextNumber()), math.max(EventService.minMutation(), Rules.pick(mutations, random:NextNumber()))
 		local owned, isNew = DataService.give(session, target.a, size, mutation)
 		local oneIn = Rules.oneIn(target.a, size, mutation)
 		results[i] = { a = target.a, s = size, m = mutation, oneIn = oneIn, isNew = isNew and i == 1, placed = owned.p ~= nil, income = Rules.income(data, owned) * Rules.cashMult(data, os.time()) }
+		kept[results[i]] = owned
 		data.stats.rarest = math.max(data.stats.rarest, oneIn)
 	end
 	table.sort(results, function(a, b)
 		return a.oneIn > b.oneIn
 	end)
+	-- The best one comes home in your hands.
+	local hand = kept[results[1]]
+	hand.p, session.carry = nil, hand.u
 	data.stats.punches += 1
 	session.dirty = true
 	PlotService.refresh(session)
-	NetServer.send(session.player, "Caught", { u = uid, reels = reels, base = base, luck = luck, results = results })
+	NetServer.send(session.player, "Caught", { u = uid, reels = reels, base = base, luck = luck, results = results, uid = hand.u })
 	local best = results[1]
 	if best.oneIn >= Config.Announce then
 		-- Held back so the banner doesn't spoil the reveal for the one who caught it.

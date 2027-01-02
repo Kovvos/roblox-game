@@ -99,7 +99,7 @@ function ShopService.start()
 			local total, count = 0, 0
 			for i = #data.animals, 1, -1 do
 				local owned = data.animals[i]
-				if not owned.p and not owned.l then
+				if not owned.p and not owned.l and owned.u ~= session.carry then
 					total += Rules.sellValue(data, owned)
 					count += 1
 					table.remove(data.animals, i)

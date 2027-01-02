@@ -95,6 +95,7 @@ function DataService.post(userId: number, gift: any): boolean
 end
 
 function DataService.unload(session: Session)
+	DataService.settle(session) -- whatever you were holding goes in the pen and earns while you are away
 	session.data.seen = os.time()
 	Sessions.remove(session.player)
 	session.profile:EndSession()
@@ -154,6 +155,26 @@ function DataService.give(session: Session, id: string, size: number, mutation: 
 	return owned, isNew
 end
 
+-- The animal you just caught stays in your hands until you walk it into your pen.
+function DataService.carried(session: Session): Rules.Owned?
+	local owned = if session.carry then DataService.find(session, session.carry) else nil
+	if not owned or owned.p then
+		session.carry = nil
+		return nil
+	end
+	return owned
+end
+-- Puts it in the pen. Gives back the animal, and whether there was room for it.
+function DataService.settle(session: Session): (Rules.Owned?, boolean)
+	local owned = DataService.carried(session)
+	if not owned then
+		return nil, false
+	end
+	owned.p = DataService.freeSlot(session)
+	session.carry, session.dirty = nil, true
+	return owned, owned.p ~= nil
+end
+
 function DataService.refreshPasses(session: Session)
 	-- Extra pen spots vanish if a pass is ever refunded.
 	for _, owned in session.data.animals do
@@ -173,6 +194,7 @@ local function snapshot(session: Session): any
 		},
 		now = os.time(),
 		restricted = session.restricted,
+		carry = if DataService.carried(session) then session.carry else nil,
 	}
 end
 

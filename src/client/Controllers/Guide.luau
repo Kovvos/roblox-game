@@ -25,6 +25,10 @@ function Guide.start()
 		if root and Input.contextOf() == "hub" and not Hud.quiet() then
 			if Hud.goal == "Box" and root.Position.Z > 20 then
 				goal, color = Vector3.new(math.clamp(root.Position.X, -30, 30), 0, 9), Color3.fromRGB(255, 84, 70)
+			elseif Hud.goal == "Pen" then
+				local pens = ReplicatedStorage:FindFirstChild("Pens")
+				local pen = pens and pens:FindFirstChild(tostring(player:GetAttribute("Plot")))
+				goal, color = pen and pen:GetAttribute("Origin").Position, Color3.fromRGB(110, 255, 90)
 			elseif Hud.goal == "Train" then
 				local pens = ReplicatedStorage:FindFirstChild("Pens")
 				local pen = pens and pens:FindFirstChild(tostring(player:GetAttribute("Plot")))
