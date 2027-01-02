@@ -564,6 +564,11 @@
   "hash": "ca2906c0662c4829",
   "kind": "Image"
  },
+ "present": {
+  "asset": 76130841077390,
+  "hash": "ebf0a26ba589999e",
+  "kind": "Image"
+ },
  "prism": {
   "asset": 104262996577502,
   "hash": "f6dfb1aa83844255",
