@@ -239,6 +239,7 @@ do
 		end
 		return false
 	end
+	for _, who in rig.game:GetService("Players"):GetPlayers() do rig.leave(who) end rig.step(1) -- four pens, so make room
 	local z = rig.join("Zoom", 44); rig.step(2)
 	local Z = S.get(z); rig.fireAs(z, "Ready")
 	local function at() return z.Character.HumanoidRootPart.Position end
@@ -278,6 +279,7 @@ do
 	check("fast tapping is not punished", not kicked("Zoom"))
 	for _ = 1, 140 do for _ = 1, 20 do rig.fireAs(z, "Tap") end; rig.step(0.05) end
 	check("flooding gets you kicked", kicked("Zoom"))
+	rig.leave(z); rig.step(0.5)
 	local y = rig.join("Bait", 45); rig.step(2); rig.fireAs(y, "GiveCash", 1e9); rig.step(0.2)
 	check("touching the bait gets you kicked", kicked("Bait") and S.get(y).data.flags == 1 and S.get(y).data.cash < 1e6)
 	check("codes cannot be read from a player's device", rig.require(rig.shared.Config).Codes == nil and rig.shared:FindFirstChild("Codes") == nil)
@@ -287,6 +289,32 @@ do
 	check("endless broken requests get you kicked", kicked("Broken"))
 end
 
+do -- four pens: a fifth player is moved on instead of being left without one
+	for _, who in rig.game:GetService("Players"):GetPlayers() do rig.leave(who) end rig.step(1)
+	local four = {}
+	for i = 1, 4 do four[i] = rig.join("P" .. i, 60 + i) end rig.step(2)
+	local faces = {}
+	for i, who in four do local plot = S.get(who).plot; faces[i] = plot.cf.LookVector; check("pen " .. i .. " looks at the lawn", (roblox.Vector3.new(0, 0, 90) - plot.cf.Position).Unit:Dot(faces[i]) > 0.8) check("garden is gone once somebody moves in", plot.vacant.Parent == nil) end
+	local fifth = rig.join("P5", 65); rig.step(6)
+	local moved = false
+	for i = #rig.errors, 1, -1 do if string.find(rig.errors[i], "KICKED P5", 1, true) then moved = true; table.remove(rig.errors, i) end end
+	check("a fifth player is moved on", moved)
+	for _, who in rig.game:GetService("Players"):GetPlayers() do rig.leave(who) end rig.step(1)
+	_ = fifth
+end
+do -- the cavern cannot be walked into while it is shut
+	local solid, door = rig.workspace.Map.Hub:FindFirstChild("Solid", true), rig.workspace.Map.Hub:FindFirstChild("PortalDoor", true)
+	local function planks() return door:GetChildren()[1].CanCollide end
+	local seen = {}
+	for _ = 1, 1000 do
+		local open = rig.workspace:GetAttribute("RaidOpen") == true
+		seen[open] = (seen[open] ~= false) and planks() == not open
+		if seen[true] ~= nil and seen[false] ~= nil then break end
+		rig.step(0.5)
+	end
+	check("the rock is always solid", solid.CanCollide)
+	check("planks are up while the cave is shut and gone while it is open", seen[true] == true and seen[false] == true)
+end
 do -- money earned while away waits over the pen until you walk in
 	local Reward, Data = rig.require(rig.server.Services.RewardService), rig.require(rig.server.Services.DataService)
 	local o = rig.join("Sleeper", 47); rig.step(2); local O = S.get(o)

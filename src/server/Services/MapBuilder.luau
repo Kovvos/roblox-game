@@ -13,11 +13,9 @@ local MapBuilder = {}
 local v, rgb, cf, ang = Vector3.new, Color3.fromRGB, CFrame.new, CFrame.Angles
 local random = Random.new(7)
 local W, L, H = Config.Lane.HalfWidth, Config.Lane.ZoneLength, Config.Lane.WallHeight
--- The pens stand in one row along the back wall, straight across from the boxing lane.
--- The hub is as wide as that row, with a pen for everyone the server can hold.
-local PLOTS = math.clamp(game:GetService("Players").MaxPlayers or 4, Config.MaxPlayers, 8)
-Config.Hub.HalfWidth = math.ceil(PLOTS / 2) * 92
-Config.Hub.Portal = Vector3.new(97, 0, 19) -- in the wall right beside the lane
+-- Four pens stand in a U around the lawn: two across from the lane and one down each side, all facing in.
+-- Anyone past the fourth is sent to a server of their own (see Main).
+local PLOTS = Config.MaxPlayers
 local HW, HL = Config.Hub.HalfWidth, Config.Hub.Length
 local SNOW, WOOD, DARK, GOLD, RED = rgb(248, 252, 255), rgb(150, 74, 40), rgb(34, 30, 46), rgb(255, 196, 40), rgb(228, 36, 48)
 local TILE = 12.5
@@ -477,7 +475,7 @@ local function portal(parent, at, words)
 	end
 	-- The tunnel: each layer further in is smaller and hotter.
 	for i, k in { 1, 0.86, 0.72, 0.56 } do
-		part(parent, v(19 * k, 19.5 * k, 0.5), at * cf(0, 9.2 * k, 1.6 + i * 0.3 - 1.6), ({ rgb(92, 30, 16), rgb(140, 46, 18), rgb(196, 70, 22), rgb(52, 14, 14) })[i], { CanCollide = false })
+		part(parent, v(19 * k, 19.5 * k, 0.5), at * cf(0, 9.2 * k, 1.6 + i * 0.3 - 1.6), ({ rgb(92, 30, 16), rgb(140, 46, 18), rgb(196, 70, 22), rgb(52, 14, 14) })[i])
 	end
 	local veil = part(parent, v(17, 17, 0.4), at * cf(0, 8.6, -3), rgb(255, 120, 40), { Name = "Veil", Transparency = 1, CanCollide = false, CanQuery = false, CastShadow = false })
 	local heat = Instance.new("PointLight")
@@ -491,6 +489,29 @@ local function portal(parent, at, words)
 	for _, c in { { -4, 12, 0.5, 5 }, { 3, 13, -0.7, 6 }, { 5.6, 8.6, 0.2, 4 }, { -6.4, 7.4, -0.3, 4 } } do
 		part(parent, v(0.35, c[4], 0.3), at * cf(c[1], c[2], -0.7) * ang(0, 0, c[3]), rgb(255, 130, 30), NEON)
 	end
+	-- Nobody walks into the rock: a solid, unseen wall fills the mouth. The ring in front of it is what takes you inside.
+	part(parent, v(27, 24, 5), at * cf(0, 12, 0.6), rgb(0, 0, 0), { Transparency = 1, CastShadow = false, Name = "Solid" })
+	-- While it is shut, planks, chains and a lock hang across it. RaidService takes them away.
+	local door = Instance.new("Folder")
+	door.Name = "PortalDoor"
+	for k, plank in { { 3.2, 0.04, 19 }, { 6.8, -0.05, 20 }, { 10.4, 0.03, 19.4 }, { 14, -0.04, 16.6 } } do
+		part(door, v(plank[3], 2.9, 0.9), at * cf(0, plank[1], -4.6) * ang(0, 0, plank[2]), if k % 2 == 0 then rgb(150, 84, 42) else rgb(126, 66, 32))
+		for _, s in { -1, 1 } do
+			part(door, v(0.7, 0.7, 0.5), at * cf(s * (plank[3] / 2 - 1.2), plank[1], -5.2), rgb(200, 206, 224))
+		end
+	end
+	for _, s in { -1, 1 } do
+		for k = -4, 4 do
+			part(door, if k % 2 == 0 then v(2, 0.7, 0.4) else v(2, 0.4, 0.7), at * cf(k * 1.75, 8.6 + k * s * 1.3, -5.5) * ang(0, 0, s * 0.64), rgb(150, 158, 184))
+		end
+	end
+	part(door, v(4.2, 3.8, 1.3), at * cf(0, 7.9, -6.1), GOLD)
+	part(door, v(0.9, 1.7, 0.3), at * cf(0, 7.8, -6.8), DARK)
+	for _, s in { -1, 1 } do
+		part(door, v(0.7, 2.4, 0.7), at * cf(s * 1.2, 10.6, -6.1), rgb(210, 216, 232))
+	end
+	part(door, v(3.1, 0.7, 0.7), at * cf(0, 11.9, -6.1), rgb(210, 216, 232))
+	door.Parent = parent
 	-- Steps, rocks and rails.
 	for i = 0, 2 do
 		part(parent, v(15 + i * 2, 1.5 - i * 0.45, 3.4), at * cf(0, 0.75 - i * 0.22, -6 - i * 3), if i % 2 == 0 then rgb(118, 92, 132) else rgb(96, 78, 116))
@@ -607,8 +628,7 @@ local function hub(map)
 	end
 	cliff(folder, CFrame.lookAt(v(0, 0, HL), v(0, 0, 0)), HW * 2, look)
 	-- Flowers and bushes along the walls and fences, clear of every path and ring. You walk straight through them.
-	local front = HL - PD - 4
-	local beds = { v(-1.5, 0, front + 6), v(93, 0, front - 1), v(-93, 0, front - 1), v(180, 0, front - 8), v(-180, 0, front - 8), v(-180, 0, 96), v(180, 0, 92), v(-62, 0, 5), v(-110, 0, 4), v(-132, 0, 5), v(-176, 0, 8), v(122, 0, 5), v(178, 0, 8), v(-181, 0, 72), v(181, 0, 78) }
+	local beds = { v(-178, 0, 138), v(178, 0, 138), v(-62, 0, 5), v(-112, 0, 5), v(-178, 0, 6), v(178, 0, 6), v(-100, 0, 246), v(100, 0, 246) }
 	for i, spot in beds do
 		for k = 1, 3 do
 			local at = spot + v(random:NextNumber(-5, 5), 0, random:NextNumber(0, 5))
@@ -630,7 +650,7 @@ local function hub(map)
 	end
 	beamLine(folder, 15.8, W * 2)
 	entrance(folder)
-	scaled(folder, cf(-150, 0, 30), 1.05, "Tree", function(group)
+	scaled(folder, cf(-138, 0, 214), 1.15, "Tree", function(group)
 		bigTree(group, Vector3.zero)
 	end)
 	local stations = Instance.new("Folder")
@@ -653,65 +673,69 @@ local function hub(map)
 		end)
 		station(stations, (at * cf(0, 0, -12)).Position, 13, stripe, panel)
 	end
-	shop(cf(146, 0, 16) * ang(0, math.pi - 0.12, 0), "SELL", RED, function(group, at)
+	shop(cf(141, 0, 15) * ang(0, math.pi, 0), "SELL", RED, function(group, at)
 		for i = -1, 1 do
 			part(group, v(3, 0.6, 1.7), at * cf(i * 3.8, 0.3, 0), rgb(60, 190, 80))
 			part(group, v(0.7, 0.7, 1.8), at * cf(i * 3.8, 0.3, 0), rgb(255, 246, 210))
 		end
 	end, "z3r3", "Sell")
-	shop(cf(152, 0, 96) * ang(0, math.pi / 2 - 0.25, 0), "GLOVE SHOP", rgb(50, 170, 255), function(group, at)
+	shop(cf(148, 0, 151) * ang(0, math.pi / 2, 0), "GLOVE SHOP", rgb(50, 170, 255), function(group, at)
 		for i, tier in { 3, 5, 9 } do
 			local glove = Gloves.build(tier, 0.9)
 			glove:PivotTo(at * cf((i - 2) * 4.2, 1.1, 0) * ang(0.2, 0.5, 0))
 			glove.Parent = group
 		end
 	end, "z1r3", "Gloves")
-	scaled(folder, cf(-82, 0, 24) * ang(0, math.pi - 0.2, 0), 1.55, "Champion", function(group)
+	scaled(folder, cf(-82, 0, 18) * ang(0, math.pi, 0), 1.45, "Champion", function(group)
 		champion(group, CFrame.identity)
 		billboard(group, v(0, 35, 0), "REBIRTH", GOLD, 18, 4.4)
 	end)
-	-- Medallions that lead up to him.
-	for k = 0, 4 do
-		local spot = v(-98 + k * 7.6, 0, 56 + math.sin(k / 4 * math.pi) * 5)
-		for i, d in { { 6, 0.24, rgb(255, 190, 30) }, { 5.2, 0.3, rgb(84, 24, 200) }, { 2.2, 0.36, rgb(255, 200, 60) } } do
-			part(folder, v(d[2], d[1], d[1]), cf(spot + v(0, d[2] / 2, 0)) * ang(0, 0, math.pi / 2), d[3], { Shape = Enum.PartType.Cylinder, CanCollide = false, CastShadow = false })
-			_ = i
-		end
-	end
-	station(stations, v(-82, 0, 54), 15, rgb(255, 232, 20), "Rebirth")
+	station(stations, v(-82, 0, 43), 11, rgb(255, 232, 20), "Rebirth")
 	-- The free gift corner.
-	scaled(folder, cf(168, 0, 52) * ang(0, 0.6, 0), 1, "Gifts", function(group)
+	scaled(folder, cf(171, 0, 14) * ang(0, 0.3, 0), 1, "Gifts", function(group)
 		presents(group, CFrame.identity)
 		billboard(group, v(0, 19, 0), "FREE GIFT!", rgb(190, 60, 255), 17, 4)
 		billboard(group, v(0, 15.4, 0), "Cash, power and crystals", rgb(70, 240, 255), 17, 2.3)
 	end)
-	station(stations, v(164, 0, 52), 11, rgb(255, 236, 20), "Rewards")
-	scaled(folder, cf(-122, 0, 18) * ang(0, math.pi, 0), 1.1, "Snowman", function(group)
+	station(stations, v(169, 0, 29), 9, rgb(255, 236, 20), "Rewards")
+	scaled(folder, cf(-146, 0, 16) * ang(0, math.pi, 0), 1.3, "Snowman", function(group)
 		snowman(group, CFrame.identity)
 	end)
 	-- The egg stand, which opens the shop.
-	local nest = v(-152, 0, 82)
+	local nest = v(-148, 0, 151)
 	part(folder, v(2, 25, 25), cf(nest + v(0, 1, 0)) * ang(0, 0, math.pi / 2), rgb(44, 110, 230), { Shape = Enum.PartType.Cylinder })
 	part(folder, v(1.2, 21, 21), cf(nest + v(0, 2.4, 0)) * ang(0, 0, math.pi / 2), SNOW, { Shape = Enum.PartType.Cylinder })
 	part(folder, v(0.5, 26, 26), cf(nest + v(0, 1.9, 0)) * ang(0, 0, math.pi / 2), GOLD, { Shape = Enum.PartType.Cylinder, Material = Enum.Material.Neon, MaterialVariant = "", CanCollide = false })
 	local egg = ModelLibrary.build("egg", { scale = 8.5 })
 	egg.Name = "StandEgg"
 	egg:PivotTo(cf(nest + v(0, 3, 0)))
+	for i = 0, 5 do -- presents and snow round its foot
+		local a = i / 6 * math.pi * 2 + 0.4
+		local look2 = GIFTS[i % #GIFTS + 1]
+		gift(folder, cf(nest + v(math.cos(a) * 9.4, 3, math.sin(a) * 9.4)) * ang(0, a, 0), 2.6 + i % 2, look2[1], look2[2])
+	end
 	egg.Parent = folder
 	billboard(folder, nest + v(0, 32, 0), "HATCH EGGS", rgb(140, 226, 255), 26, 5)
-	station(stations, nest + v(30, 0, 0), 13, rgb(90, 190, 255), "Shop")
+	station(stations, nest + v(28, 0, 0), 13, rgb(90, 190, 255), "Shop")
 	scaled(folder, cf(Config.Hub.Portal.X, 0, 5) * ang(0, math.pi, 0), 1.5, "Portal", function(group)
 		portal(group, CFrame.identity, "FROST CAVERN")
 	end)
 	local boards = Instance.new("Folder")
 	boards.Name = "Leaderboards"
 	boards.Parent = map
-	scaled(boards, CFrame.lookAt(v(4 - HW, 25, 116), v(40 - HW, 25, 116)), 0.8, "EarnedBoard", function(group)
+	scaled(boards, CFrame.lookAt(v(-125, 24, 3), v(-125, 24, 40)), 0.76, "EarnedBoard", function(group)
 		board(group, CFrame.identity, "Earned", "TOP CASH", rgb(90, 255, 100))
 	end)
-	scaled(boards, CFrame.lookAt(v(4 - HW, 25, 52), v(40 - HW, 25, 52)), 0.8, "RarestBoard", function(group)
+	scaled(boards, CFrame.lookAt(v(-162, 24, 3), v(-162, 24, 40)), 0.76, "RarestBoard", function(group)
 		board(group, CFrame.identity, "Rarest", "RAREST CATCH", rgb(255, 120, 246))
 	end)
+	-- The middle stays clear. Only the two back corners are planted.
+	Scenery.build.windmill(folder, cf(140, 0, 222) * ang(0, math.pi / 4, 0))
+	Scenery.build.mushrooms(folder, cf(168, 0, 196) * ang(0, math.pi / 2, 0))
+	Scenery.build.farm(folder, cf(-170, 0, 182) * ang(0, -math.pi / 2, 0))
+	for _, spot in { { "blossom", 106, 232, 2 }, { "tree", 174, 240, 2.2 }, { "tree", -174, 240, 2.2 }, { "blossom", -104, 236, 2 }, { "blossom", 172, 168, 1.6 } } do
+		prop(folder, spot[1], v(spot[2], 0, spot[3]), spot[4])
+	end
 	local spawnAt = Instance.new("SpawnLocation")
 	spawnAt.Anchored, spawnAt.Transparency, spawnAt.CanCollide, spawnAt.Neutral = true, 1, false, true
 	spawnAt.Size, spawnAt.CFrame = v(10, 1, 10), cf(0, 1, 80)
@@ -898,15 +922,14 @@ end
 
 -- One player's pen, with its punching bag and upgrades out front. Local -Z faces the boxing lane.
 local function plot(map, index)
-	-- The first two are in the middle, the rest fill outward.
 	local side = if index % 2 == 1 then -1 else 1
-	local at = cf(side * (46 + (index - 1) // 2 * 92), 0, HL - PD / 2 - 1)
+	local at = if index <= 2 then cf(side * 46, 0, HL - PD / 2 - 1) else cf(side * (HW - PD / 2 - 1), 0, 88) * ang(0, side * math.pi / 2, 0)
 	local folder = Instance.new("Folder")
 	folder.Name = `Plot{index}` -- PlotService puts it in the world when somebody moves in
-	-- The fence is always there, so the row of pens looks complete. Extra pens on big servers appear when needed.
+	-- The fence is always there. An empty pen is a little garden until somebody moves in.
 	local yard = Instance.new("Folder")
 	yard.Name = `Fence{index}`
-	yard.Parent = if index <= Config.MaxPlayers then map else folder
+	yard.Parent = map
 	local rope, band = rgb(176, 74, 34), rgb(92, 34, 20)
 	local upright = ang(0, 0, math.pi / 2)
 	local function fence(a, b, joined) -- joined: another fence already has the first post
@@ -941,6 +964,16 @@ local function plot(map, index)
 	part(yard, v(22, 0.5, 2.6), at * cf(0, 0.2, -z0), rgb(112, 48, 26))
 	fence(v(-x0, 0, -z0), v(-x0, 0, z0 - 1), true)
 	fence(v(x0, 0, -z0), v(x0, 0, z0 - 1), true)
+	local vacant = Instance.new("Folder")
+	vacant.Name = `Vacant{index}`
+	local mark = ({ "farm", "mushrooms", "oasis", "camp" })[index]
+	Scenery.build[mark](vacant, at * cf(0, 0, 22), if mark == "camp" then rgb(40, 120, 240) else nil, if mark == "camp" then rgb(255, 255, 255) else nil)
+	for _, spot in { { "tree", -34, 32 }, { "blossom", 34, 32 } } do
+		prop(vacant, spot[1], (at * cf(spot[2], 0, spot[3])).Position, 1.7)
+	end
+	billboard(vacant, (at * cf(0, 20, -PD / 2 + 8)).Position, "EMPTY PEN", SNOW, 26, 5)
+	billboard(vacant, (at * cf(0, 15.6, -PD / 2 + 8)).Position, "Play with a friend!", rgb(120, 255, 100), 26, 3)
+	vacant.Parent = map
 	-- The owner's name floats over the pen.
 	local post = part(folder, v(1, 1, 1), at * cf(0, 58, 10), SNOW, { Transparency = 1, CanCollide = false, CanQuery = false })
 	local gui = Instance.new("BillboardGui")
@@ -965,7 +998,7 @@ local function plot(map, index)
 	local slots, level
 	slots = upgrade(folder, at * cf(-27, 0, front - 4), "PenPad", "Bigger Pen")
 	level = upgrade(folder, at * cf(17.5, 0, front - 4), "BagPad", "Better Bag")
-	return { index = index, map = map, cf = at, folder = folder, offline = { gui = offline, amount = amount }, owner = owner, income = income, slots = slots, level = level, train = train, spawn = at * cf(0, 4, front - 26) }
+	return { index = index, map = map, cf = at, folder = folder, vacant = vacant, offline = { gui = offline, amount = amount }, owner = owner, income = income, slots = slots, level = level, train = train, spawn = at * cf(0, 4, front - 26) }
 end
 
 local function cavern(map)

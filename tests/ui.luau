@@ -152,7 +152,7 @@ local function world()
 		if o.ClassName == "Terrain" or o.Name == "Snowfall" then
 			return
 		end
-		if o:IsA("Model") and o:GetAttribute("Look") then
+		if o:IsA("Model") and o:GetAttribute("Look") and o:GetAttribute("Look") ~= "egg" then
 			table.insert(out.models, { id = o:GetAttribute("Look"), s = o:GetAttribute("Scale"), mu = (function()
 				local mutation = Config.Mutations[o:GetAttribute("Mutation") or 0]
 				return if mutation then { { mutation.color.R, mutation.color.G, mutation.color.B }, { mutation.glow.R, mutation.glow.G, mutation.glow.B }, mutation.name } else nil
@@ -236,8 +236,9 @@ local function settle(where)
 	assert(not me.Character.HumanoidRootPart.Anchored, `stuck after {where}`)
 	fail(where)
 end
-assert(not Cinema.playing(), "no scene should hold you up when you join")
-assert(canvas.Visible, "not playing within a few seconds")
+assert(Cinema.playing(), "no opening")
+assert(not canvas.Visible, "menus showing during the opening")
+shot("title", true)
 settle("welcome")
 shot("hud", true)
 do -- the whole screen, once you know your way around
@@ -254,13 +255,13 @@ do -- the whole screen, once you know your way around
 end
 do -- money for new gloves and a rebirth: the tiles light up and the cards slide out
 	local cash = a.data.cash
-	a.data.cash, a.dirty = 9e9, true
-	rig.step(1.5)
+	a.data.cash, a.data.gloves, a.data.rebirths, a.dirty = 9e9, 6, 1, true
+	for _ = 1, 40 do rig.step(0.25) if canvas.Hud:FindFirstChild("Offer1") then break end end
 	assert(canvas.Hud:FindFirstChild("Offer1"), "no good news")
 	assert(me.PlayerGui.Top.Strip.Buttons.Gloves.Badge.Visible and me.PlayerGui.Top.Strip.Buttons.Rebirth.Badge.Visible, "buttons did not light up")
 	shot("alerts", true)
 	canvas.Hud.Offer1.Close.Activated:Fire()
-	rig.step(1.5)
+	for _ = 1, 24 do rig.step(0.25) if canvas.Hud:FindFirstChild("Offer2") then break end end
 	assert(not canvas.Hud:FindFirstChild("Offer1") and canvas.Hud:FindFirstChild("Offer2"), "the pop-ups do not take turns")
 	shot("alerts2", true)
 	local Hud = rig.require(rig.client.UI.Hud)

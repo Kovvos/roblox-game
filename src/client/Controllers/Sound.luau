@@ -13,16 +13,18 @@ local FILES = {
 }
 local STANDIN = { tick = "click", lock = "ping", ko = "thud", riser = "swing", crack = "hit", hatch = "win", coin = "ping", pop = "click", level = "win", error = "thud", bell = "ping", gate = "thud", roar = "bass", shine = "ping", night = "bass" }
 local VOICES = 4
+local MANY = { hit = 10, thud = 8, swing = 8, ko = 4, coin = 6, ping = 10 } -- heard many times a second
+local GAP = 0.13 -- each effect is followed by a little silence, which lets its tail ring out
 local pool, turn, test = {}, {}, nil
 
 local function voices(name, id, region)
 	local list = {}
-	for i = 1, VOICES do
+	for i = 1, MANY[name] or VOICES do
 		local sound = Instance.new("Sound")
 		sound.Name, sound.SoundId, sound.Parent = name, id, SoundService
 		if region then
 			sound.PlaybackRegionsEnabled = true
-			sound.PlaybackRegion = NumberRange.new(region[1], region[2])
+			sound.PlaybackRegion = NumberRange.new(region[1], region[2] + GAP)
 		end
 		list[i] = sound
 	end
@@ -34,20 +36,36 @@ end
 local own = {}
 if AudioIds.effects then
 	for name, region in SoundMap do
-		own[name], turn[name] = voices(name, `rbxassetid://{AudioIds.effects}`, region), 0
+		-- The punching sounds are files of their own, so nothing else can interrupt them.
+		local solo = AudioIds["fx_" .. name]
+		own[name], turn[name] = if solo then voices(name, `rbxassetid://{solo}`) else voices(name, `rbxassetid://{AudioIds.effects}`, region), 0
 	end
-	test = own.hit[1]
+	test = own.click[1]
 end
 
 function Sound.play(name: string, speed: number?, volume: number?)
 	if State.setting("sound") then
-		local ours = test ~= nil and test.IsLoaded
-		local list = if ours then own[name] else pool[name] or pool[STANDIN[name] or ""]
+		local list = own[name]
+		if not list or not list[1].IsLoaded then
+			list = pool[name] or pool[STANDIN[name] or ""]
+		end
 		if not list then
 			return
 		end
-		turn[name] = (turn[name] or 0) % VOICES + 1
-		local sound = list[turn[name]]
+		-- The next voice that is not busy. Only when every one is does the oldest give way.
+		turn[name] = turn[name] or 0
+		local sound
+		for i = 1, #list do
+			local k = (turn[name] + i - 1) % #list + 1
+			if not list[k].IsPlaying then
+				sound, turn[name] = list[k], k
+				break
+			end
+		end
+		if not sound then
+			turn[name] = turn[name] % #list + 1
+			sound = list[turn[name]]
+		end
 		sound.PlaybackSpeed, sound.Volume = speed or 1, volume or 0.4
 		sound:Play()
 	end

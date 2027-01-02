@@ -320,6 +320,8 @@ function build.ring(parent, at) -- an old stone ring with a swirl of light in it
 	end
 end
 
+Scenery.build = build
+
 -- What goes where. `marks`: landmarks in order down each side. `low`: bigger plants by the wall. `small`: clutter.
 local red, cream = rgb(226, 50, 54), rgb(255, 244, 224)
 local sand, clay, ice, frost = rgb(236, 180, 104), rgb(206, 120, 60), rgb(110, 206, 255), rgb(190, 236, 255)

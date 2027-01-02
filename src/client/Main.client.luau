@@ -52,7 +52,7 @@ do
 			done = true
 		end)
 		local began = os.clock()
-		while not done and good == 0 and os.clock() - began < 2 do
+		while not done and good == 0 and os.clock() - began < 1.2 do
 			task.wait()
 		end
 		if bad > 0 and good == 0 then
@@ -292,24 +292,19 @@ TextChatService.OnIncomingMessage = function(message)
 end
 
 Hud.act.Train, Hud.act.Box, Hud.act.Swing, Hud.act.Auto = Train.go, Lane.go, Train.swing, Lane.auto
--- No opening scene: the title card is the opening. The moment you are standing in the world it fades, and you can play.
+-- The opening plays the moment the map is here. There is no loading card any more, only black until the first frame.
 task.spawn(function()
 	workspace:WaitForChild("Map"):WaitForChild("Stations")
-	local patience, root = os.clock(), nil
-	repeat
-		root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		task.wait()
-	until (root and State.data and player:GetAttribute("Plot")) or os.clock() - patience > 12
-	task.wait(0.15) -- the server puts you in front of your pen right after you appear
-	if root and root.Parent then
-		workspace.CurrentCamera.CFrame = CFrame.lookAt((root.CFrame * CFrame.new(0, 9, 18)).Position, root.Position + Vector3.new(0, 3, 0))
+	local function lift()
+		local cover = player.PlayerGui:FindFirstChild("Loading")
+		if cover then
+			cover:SetAttribute("Done", true)
+		end
 	end
+	Cinematic.welcome(lift)
+	lift()
 	opened = true
 	curtain()
-	local card = player.PlayerGui:FindFirstChild("Loading")
-	if card then
-		card:SetAttribute("Done", true)
-	end
 end)
 State.start()
 Music.start()

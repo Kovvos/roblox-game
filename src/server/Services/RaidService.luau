@@ -20,7 +20,7 @@ end
 local function send(session, home: boolean)
 	local character = session.player.Character
 	if character and Sessions.root(session) then
-		local spot = if home then CFrame.new(Config.Hub.Portal + Vector3.new(random:NextNumber(-8, 8), 5, 34)) else CFrame.lookAt(R.Center + Vector3.new(random:NextNumber(-14, 14), 5, 46), R.Center + Vector3.new(0, 5, 0))
+		local spot = if home then CFrame.new(Config.Hub.Portal + Vector3.new(random:NextNumber(-28, -20), 5, 26)) else CFrame.lookAt(R.Center + Vector3.new(random:NextNumber(-14, 14), 5, 46), R.Center + Vector3.new(0, 5, 0))
 		character:PivotTo(spot)
 		session.lastSpot = nil
 	end
@@ -36,8 +36,17 @@ local function send(session, home: boolean)
 	session.player:SetAttribute("Raiding", if home then nil else true)
 end
 
+-- Planks, chains and a lock over the cavern mouth. They only come off while it is open.
+local function door(shut: boolean)
+	local folder = workspace:FindFirstChild("Map") and workspace.Map.Hub:FindFirstChild("PortalDoor", true)
+	for _, p in if folder then folder:GetChildren() else {} do
+		p.Transparency, p.CanCollide = if shut then 0 else 1, shut
+	end
+end
+
 local function finish(won: boolean)
 	open = false
+	door(true)
 	workspace:SetAttribute("RaidOpen", nil)
 	local total = 0
 	for session in inside do
@@ -79,6 +88,7 @@ end
 
 function RaidService.open()
 	maxHp, hp, open = R.HitsBase, R.HitsBase, true
+	door(false)
 	publish()
 	workspace:SetAttribute("RaidOpen", true)
 	workspace:SetAttribute("RaidEnds", workspace:GetServerTimeNow() + R.Open)

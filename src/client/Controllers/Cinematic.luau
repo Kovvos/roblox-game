@@ -824,9 +824,9 @@ local function fly(seconds, a, b, extra)
 	end)
 end
 -- Sets up and tidies away one scene. The player stands still while it plays.
-local function scene(fn)
+local function scene(fn, early)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not root or stage.Visible then
+	if (not root and not early) or stage.Visible then
 		return
 	end
 	local camera = workspace.CurrentCamera
@@ -853,6 +853,47 @@ local function scene(fn)
 	if not ok then
 		warn(problem)
 	end
+end
+
+-- The opening: one slow glide over the pens with the name of the game, then down to you. Nothing else.
+-- ready() is called once the first frame is up, so the black can lift.
+function Cinematic.welcome(ready)
+	scene(function()
+		local Art = require(Shared.Art)
+		local line = Config.Hub.Length - Config.PenSize.Depth
+		local function glide(t)
+			look(v(-40 + 30 * t, 34 - 6 * t, line - 88 + 8 * t), v(0, 17, line + 14), 72)
+		end
+		skipLabel.Visible = false
+		glide(0)
+		RunService.RenderStepped:Wait()
+		if ready then
+			ready()
+		end
+		local holder = make("Frame", { Name = "Logo", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.42), Size = UDim2.fromOffset(800 * Kit.k, 469 * Kit.k), BackgroundTransparency = 1, ZIndex = 36, Parent = stage })
+		if Art.logo then
+			make("ImageLabel", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Image = Art.logo, ScaleType = Enum.ScaleType.Fit, ZIndex = 36, Parent = holder })
+		else
+			Kit.text("BOX AN", 110 * Kit.k, { Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.32), ZIndex = 36, Parent = holder }, 10)
+			Kit.text("ANIMAL!", 160 * Kit.k, { Position = UDim2.fromScale(0, 0.44), Size = UDim2.fromScale(1, 0.4), TextColor3 = C.Gold, ZIndex = 36, Parent = holder }, 12)
+		end
+		local zoom = make("UIScale", { Scale = 0, Parent = holder })
+		Kit.tween(zoom, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+		Sound.play("win", 1, 0.6)
+		during(2.3, glide)
+		Kit.tween(zoom, 0.25, { Scale = 0 }, Enum.EasingStyle.Back, Enum.EasingDirection.In)
+		local root, patience = nil, os.clock()
+		repeat -- a slow phone may still be putting the player together
+			root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if not root then
+				RunService.RenderStepped:Wait()
+			end
+		until root or os.clock() - patience > 8
+		if root then
+			local at = root.CFrame
+			fly(0.9, { workspace.CurrentCamera.CFrame.Position, v(0, 17, line + 14), 72 }, { (at * cf(0, 9, 18)).Position, at.Position + v(0, 3, 0), 70 })
+		end
+	end, true)
 end
 
 -- Somewhere new is in reach: fly through its gate.
@@ -1197,11 +1238,24 @@ end
 local function shell(scale)
 	local model = ModelLibrary.build("egg", { scale = scale })
 	local middle = v(0, 1.32 * scale, 0)
-	local list = {}
+	local list, pieces = {}, {}
+	for _, part in model:GetChildren() do -- the bricks are sorted into twelve pieces by name, and a piece moves as one
+		if part:IsA("BasePart") then
+			local tag = ModelLibrary.split(part.Name)
+			local piece = pieces[tag] or { sum = Vector3.zero, n = 0 }
+			piece.sum, piece.n, pieces[tag] = piece.sum + part.Position, piece.n + 1, piece
+		end
+	end
+	for _, piece in pieces do
+		piece.mid = piece.sum / piece.n
+		local out = piece.mid - middle
+		piece.out = if out.Magnitude > 0.01 then out.Unit else v(0, 1, 0)
+		piece.spin = v(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14
+	end
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") then
-			local out = part.Position - middle
-			table.insert(list, { part = part, rest = part.CFrame, out = if out.Magnitude > 0.01 then out.Unit else v(0, 1, 0), spin = v(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 14 })
+			local piece = pieces[ModelLibrary.split(part.Name)]
+			table.insert(list, { part = part, rest = part.CFrame, mid = piece.mid, near = cf(-piece.mid) * part.CFrame, out = piece.out, spin = piece.spin })
 		end
 	end
 	local light = Fx.part(v(1.7, 2.1, 1.7) * scale, v(0, 0, 0), C.White, { Shape = Enum.PartType.Ball })
@@ -1219,13 +1273,13 @@ local function shell(scale)
 		fling = function(at, now)
 			for _, one in list do
 				local away = one.out * (20 + math.abs(one.spin.X)) * scale * 0.3 * now + v(0, 14 * now - 34 * now * now, 0)
-				one.part.CFrame = at * cf(one.rest.Position + away) * one.rest.Rotation * ang(one.spin.X * now, one.spin.Y * now, one.spin.Z * now)
+				one.part.CFrame = at * cf(one.mid + away) * ang(one.spin.X * now, one.spin.Y * now, one.spin.Z * now) * one.near
 			end
 		end,
 	}
 end
 
-local SHELL = { rgb(118, 202, 255), rgb(190, 232, 255), C.White, rgb(70, 160, 240) }
+local SHELL = { rgb(150, 226, 255), rgb(122, 74, 255), C.White, rgb(255, 79, 190), C.Gold }
 local TURF = { rgb(96, 190, 62), rgb(74, 160, 50), rgb(140, 98, 62) }
 function Cinematic.hatch(list)
 	Kit.closeAll()

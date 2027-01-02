@@ -73,6 +73,7 @@ function PlotService.assign(session): boolean
 		if not plot.session then
 			plot.session = session
 			session.plot = plot
+			plot.vacant.Parent = nil
 			plot.folder.Parent = plot.map -- empty pens stay out of sight
 			plot.pen:SetAttribute("Owner", session.player.UserId)
 			session.player:SetAttribute("Plot", plot.index)
@@ -99,6 +100,7 @@ function PlotService.release(session)
 		plot.pen:SetAttribute("Owner", nil)
 		plot.pen:SetAttribute("Pen", "[]")
 		plot.folder.Parent = nil
+		plot.vacant.Parent = plot.map
 	end
 end
 

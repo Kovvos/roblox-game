@@ -38,6 +38,15 @@ local player = Players.LocalPlayer
 local K = Enum.KeyCode
 local root, toasts
 
+-- How wide a number in the corner is, so what follows sits right behind it.
+local function wide(words)
+	local sum = 0
+	for letter in string.gmatch(words, ".") do
+		sum += if string.find(letter, "[,.]") then 8 elseif string.find(letter, "[M%a]") then 23 elseif letter == "1" then 13 else 18
+	end
+	return sum
+end
+
 local function statRow(icon, color, order, parent)
 	local row = make("Frame", { Name = icon, LayoutOrder = order, Size = UDim2.fromOffset(420, 38), BackgroundTransparency = 1, Parent = parent })
 	Kit.icon(icon, { Size = UDim2.fromOffset(38, 38), Parent = row })
@@ -261,8 +270,6 @@ function Hud.build(gui, open)
 		make("Frame", { AnchorPoint = Vector2.new(0, y), Position = UDim2.fromScale(0, y), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = C.White, Parent = deal }, { Kit.corner(3), Kit.rainbow(0) })
 	end
 	Kit.icon("luck", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, -4, 0.5, 0), Size = UDim2.fromOffset(66, 66), ZIndex = 3, Parent = deal })
-	local dealGlove = Kit.icon("glove11", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 14, 0.5, 10), Size = UDim2.fromOffset(44, 44), Rotation = 20, ZIndex = 4, Parent = deal })
-	_ = dealGlove
 	local dealText = Kit.text("x20 LUCK!", 18, { Position = UDim2.fromOffset(38, 2), Size = UDim2.new(1, -42, 1, -8), TextColor3 = rgb(255, 238, 190), Parent = deal }, 3)
 	local price = make("Frame", { Name = "Price", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, -4, 1, 2), Size = UDim2.fromOffset(62, 24), BackgroundColor3 = C.White, ZIndex = 4, Parent = deal }, { Kit.corner(12), Kit.stroke(2.5), Kit.gradient(rgb(90, 220, 80), rgb(30, 150, 50)) })
 	Kit.text(`R$ {Config.Passes[1].price}`, 14, { Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = price }, 2)
@@ -411,7 +418,7 @@ local free = data.giftAt <= State.time() or data.daily.day < State.time() // 864
 			local shown = player:GetAttribute("Cash") or 0
 			cash.Text = Format.cash(shown)
 			power.Text = Format.number(player:GetAttribute("Power") or 0)
-			income.Position = UDim2.fromOffset(54 + #cash.Text * 20, 8)
+			income.Position = UDim2.fromOffset(56 + wide(cash.Text), 8)
 			local blink = (os.clock() % 1) < 0.5
 			income.TextTransparency = if blink then 0 else 0.55
 			income.UIStroke.Transparency = income.TextTransparency
@@ -427,7 +434,7 @@ local free = data.giftAt <= State.time() or data.daily.day < State.time() // 864
 				local shared = if (workspace:GetAttribute("ServerLuckEnds") or 0) > now then 2 else 1
 local mine = Rules.luck(data, State.time(), (if current then current.luck else 1) * shared)
 				dealText.Text = if data.passes.luck20 then `x{Format.number(mine)} LUCK!` else "x20 LUCK!"
-				gear.Position = UDim2.fromOffset(54 + #power.Text * 20, 0)
+				gear.Position = UDim2.fromOffset(56 + wide(power.Text), 0)
 				if current then
 					eventName.Text, eventName.TextColor3 = current.name, current.color
 					eventTime.Text = `{current.text}  {Format.time((workspace:GetAttribute("EventEnds") or now) - now)}`

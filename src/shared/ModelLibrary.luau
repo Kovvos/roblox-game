@@ -203,7 +203,8 @@ function ModelLibrary.build(id: string, options: Options?): Model
 			part.Size = box.size * scale
 			part.CFrame = CFrame.new(box.at * scale)
 			part.Color = color
-			part.Material = if glow then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			part.Material = if glow then Enum.Material.Neon elseif id == "egg" then Enum.Material.Plastic else Enum.Material.SmoothPlastic
+			part.MaterialVariant = if id == "egg" and not glow then "Studs" else ""
 			part.CastShadow = not glow and box.size.Magnitude * scale > 1.5
 			keep(part, box.name)
 		end

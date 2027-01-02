@@ -106,8 +106,8 @@
       "Color": {
         "$className": "ColorCorrectionEffect",
         "$properties": {
-          "Saturation": 0.3,
-          "Contrast": 0.14
+          "Saturation": 0.1,
+          "Contrast": 0.06
         }
       },
       "Blur": {

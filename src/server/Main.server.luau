@@ -1,6 +1,7 @@
 --!nonstrict
 -- Starts everything in order, then runs the shared loops.
 local Players = game:GetService("Players")
+local TeleportService = game:GetService("TeleportService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Rules = require(Shared.Rules)
 Players.CharacterAutoLoads = false
@@ -50,6 +51,22 @@ local function onCharacter(session, character)
 	end)
 end
 
+-- Roblox may let more people in than there are pens. Everyone extra goes on together to a second server.
+local spare = nil
+local function overflow(player)
+	local ok = pcall(function()
+		spare = spare or TeleportService:ReserveServerAsync(game.PlaceId)
+		local options = Instance.new("TeleportOptions")
+		options.ReservedServerAccessCode = spare
+		TeleportService:TeleportAsync(game.PlaceId, { player }, options)
+	end)
+	task.delay(if ok then 20 else 0, function()
+		if player.Parent == Players then
+			player:Kick("All four pens here are taken. Please join again!")
+		end
+	end)
+end
+
 local function onPlayer(player)
 	local session = DataService.load(player)
 	if not session then
@@ -61,8 +78,8 @@ local function onPlayer(player)
 	local tries = 0
 	while not PlotService.assign(session) do
 		tries += 1
-		if tries > 20 or player.Parent ~= Players then
-			player:Kick("This server is full. Please rejoin.")
+		if tries > 4 or player.Parent ~= Players then -- all four pens are taken
+			overflow(player)
 			return
 		end
 		task.wait(0.5)
