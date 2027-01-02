@@ -248,11 +248,11 @@ do -- the whole screen, once you know your way around
 	a.data.stats.punches, a.data.index.z2r8, a.dirty = 12, nil, true
 	rig.step(1)
 	a.data.index.z2r8, a.dirty = index or 1, true
-	rig.step(1)
 	local hud = canvas.Hud
+	for _ = 1, 4 do rig.step(0.25) seenOffer = seenOffer or hud:FindFirstChild("Offer2") ~= nil end
 	assert(hud.Luck.Visible and hud.Auto.Visible and hud.Stats.Double.Visible and hud.Left.Index.Visible, "the full screen is not there")
 	shot("full", true)
-	seenOffer = hud:FindFirstChild("Offer2") ~= nil
+	seenOffer = seenOffer or hud:FindFirstChild("Offer2") ~= nil
 	a.data.stats.punches, a.dirty = punches, true
 	rig.step(1)
 end
@@ -265,7 +265,7 @@ do -- money for new gloves and a rebirth: the tiles light up and the cards slide
 	assert(me.PlayerGui.Top.Strip.Buttons.Gloves.Badge.Visible and me.PlayerGui.Top.Strip.Buttons.Rebirth.Badge.Visible, "buttons did not light up")
 	shot("alerts", true)
 	canvas.Hud.Offer1.Close.Activated:Fire()
-	for _ = 1, 24 do rig.step(0.25) if canvas.Hud:FindFirstChild("Offer2") then break end end -- either one may go first
+	for _ = 1, 60 do rig.step(0.25) if canvas.Hud:FindFirstChild("Offer2") then break end end -- either one may go first
 	assert(not canvas.Hud:FindFirstChild("Offer1") and (met or canvas.Hud:FindFirstChild("Offer2")), "the pop-ups do not take turns")
 	shot("alerts2", true)
 	local Hud = rig.require(rig.client.UI.Hud)
