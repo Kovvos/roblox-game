@@ -146,7 +146,7 @@ local function dump(o)
 end
 local shots = {}
 local function world()
-	local out = { cam = { rig.workspace.CurrentCamera.CFrame:GetComponents() }, fov = rig.workspace.CurrentCamera.FieldOfView, parts = {}, models = {} }
+	local out = { labels = {}, pictures = {}, cam = { rig.workspace.CurrentCamera.CFrame:GetComponents() }, fov = rig.workspace.CurrentCamera.FieldOfView, parts = {}, models = {} }
 	local function walk(o)
 		if o.ClassName == "Terrain" or o.Name == "Snowfall" then
 			return
@@ -164,6 +164,23 @@ local function world()
 		end
 		if o:IsA("BasePart") then
 			squares(o, out.parts)
+			for _, gui in o:GetChildren() do
+				if (gui.ClassName == "BillboardGui" or gui.ClassName == "SurfaceGui") and gui.Enabled ~= false then
+					for _, d in gui:GetDescendants() do
+						if d.ClassName == "ImageLabel" and gui.ClassName == "SurfaceGui" and tostring(gui.Face):find("Top") then
+							table.insert(out.pictures, { s = { o.Size.X, o.Size.Z }, m = { o.CFrame:GetComponents() }, i = d.Image, c = { d.ImageColor3.R, d.ImageColor3.G, d.ImageColor3.B }, t = d.ImageTransparency })
+						elseif d.ClassName == "TextLabel" and d.Visible and d.Text ~= "" and d.Parent == gui then
+							local board = gui.ClassName == "BillboardGui"
+							local w, h = if board then gui.Size.X.Scale else o.Size.X, if board then gui.Size.Y.Scale else o.Size.Y
+							local reach = if board then gui.MaxDistance else 400
+							if h > 0 and (o.Position - rig.workspace.CurrentCamera.CFrame.Position).Magnitude < (reach or 400) then
+								local per = if board then 1 else gui.PixelsPerStud or 20
+								table.insert(out.labels, { p = { o.Position.X, o.Position.Y, o.Position.Z }, w = w * d.Size.X.Scale + d.Size.X.Offset / per, h = h * d.Size.Y.Scale + d.Size.Y.Offset / per, x = w * (d.Position.X.Scale + d.Size.X.Scale / 2 - 0.5) + (d.Position.X.Offset + d.Size.X.Offset / 2) / per, y = h * (0.5 - d.Position.Y.Scale - d.Size.Y.Scale / 2) - (d.Position.Y.Offset + d.Size.Y.Offset / 2) / per, t = d.Text, c = rgb(d.TextColor3), flat = not board, r = { (o.CFrame.LookVector):Dot((rig.workspace.CurrentCamera.CFrame.Position - o.Position)) } })
+							end
+						end
+					end
+				end
+			end
 		end
 		for _, c in o:GetChildren() do
 			walk(c)
@@ -173,7 +190,7 @@ local function world()
 	return out
 end
 local function shot(name, scene)
-	table.insert(shots, { name = name, tree = { dump(me.PlayerGui.Game) } })
+	table.insert(shots, { name = name, tree = { { class = "Frame", name = "Below", size = { 0, W, 0, H }, pos = { 0, 0, 0, 58 }, anchor = { 0, 0 }, bg = { 0, 0, 0 }, bgt = 1, z = 1, order = 0, rot = 0, clip = false, kids = dump(me.PlayerGui.Game).kids }, me.PlayerGui.Top.Enabled and dump(me.PlayerGui.Top) or nil } })
 	if scene then
 		fs.writeFile(`build/scene_{name}.json`, serde.encode("json", world()))
 	end
@@ -223,12 +240,24 @@ assert(not canvas.Visible, "menus showing during the opening")
 shot("title", true)
 settle("welcome")
 shot("hud", true)
+do -- the whole screen, once you know your way around
+	local punches, index = a.data.stats.punches, a.data.index.z2r8
+	a.data.stats.punches, a.data.index.z2r8, a.dirty = 12, nil, true
+	rig.step(1)
+	a.data.index.z2r8, a.dirty = index or 1, true
+	rig.step(1)
+	local hud = canvas.Hud
+	assert(hud.Luck.Visible and hud.Auto.Visible and hud.Stats.Double.Visible and hud.Left.Index.Visible, "the full screen is not there")
+	shot("full", true)
+	a.data.stats.punches, a.dirty = punches, true
+	rig.step(1)
+end
 do -- money for new gloves and a rebirth: the tiles light up and the cards slide out
 	local cash = a.data.cash
 	a.data.cash, a.dirty = 9e9, true
 	rig.step(1.5)
 	assert(canvas.Hud:FindFirstChild("Offer1"), "no good news")
-	assert(canvas.Hud.Left.Gloves.Ribbon.Visible and canvas.Hud.Left.Rebirth.Ribbon.Visible, "tiles did not light up")
+	assert(me.PlayerGui.Top.Strip.Buttons.Gloves.Badge.Visible and me.PlayerGui.Top.Strip.Buttons.Rebirth.Badge.Visible, "buttons did not light up")
 	shot("alerts", true)
 	canvas.Hud.Offer1.Close.Activated:Fire()
 	rig.step(1.5)
@@ -485,7 +514,7 @@ for _, device in { "gamepad", "keyboard" } do
 	rig.moveTo(me, roblox.Vector3.new(0, 4, 100))
 	rig.step(1)
 	assert(Control.context() == "hub", Control.context())
-	for name, codes in { Shop = { K.ButtonY, K.B }, Index = { K.DPadLeft, K.N }, Gloves = { K.DPadRight, K.G }, Rebirth = { K.DPadDown, K.R }, Animals = { K.ButtonR1, K.F }, Rewards = { K.DPadUp, K.H }, Potions = { K.ButtonL1, K.P }, Settings = { K.ButtonSelect, K.K }, Odds = { K.ButtonR3, K.L } } do
+	for name, codes in { Shop = { K.DPadLeft, K.B }, Index = { K.DPadRight, K.N }, Gloves = { K.ButtonY, K.G }, Rebirth = { K.DPadUp, K.R }, Animals = { K.ButtonR1, K.F }, Rewards = { K.DPadDown, K.H }, Potions = { K.ButtonL1, K.P }, Settings = { K.ButtonSelect, K.K }, Odds = { K.ButtonR3, K.L } } do
 		press(codes[if device == "gamepad" then 1 else 2])
 		assert(made[name].visible, `{device}: {name} did not open`)
 		if device == "gamepad" then
@@ -500,7 +529,7 @@ for _, device in { "gamepad", "keyboard" } do
 		assert(not made[name].visible, `{device}: {name} did not close`)
 	end
 	-- Chatting must never open menus.
-	press(if device == "gamepad" then K.ButtonY else K.B, true)
+	press(if device == "gamepad" then K.DPadLeft else K.B, true)
 	assert(not made.Shop.visible, "a claimed press opened the shop")
 	-- Train
 	rig.moveTo(me, pen:GetAttribute("Train") + roblox.Vector3.new(0, 3, 0))
@@ -561,6 +590,6 @@ for _, device in { "gamepad", "keyboard" } do
 end
 assert(rig.motors > 0, "controller never rumbled")
 fail("devices")
-fs.writeFile(if #process.args > 0 then `build/screens_{MODE}_{W}.json` else "build/screens.json", serde.encode("json", { w = W, h = H, shots = shots }))
+fs.writeFile(if #process.args > 0 then `build/screens_{MODE}_{W}.json` else "build/screens.json", serde.encode("json", { w = W, h = H + 58, shots = shots }))
 print("ok", #shots, "screens")
 process.exit(0)

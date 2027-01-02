@@ -20,7 +20,7 @@ end
 local function send(session, home: boolean)
 	local character = session.player.Character
 	if character and Sessions.root(session) then
-		local spot = if home then CFrame.new(Config.Hub.Portal + Vector3.new(-32, 5, random:NextNumber(-8, 8))) else CFrame.lookAt(R.Center + Vector3.new(random:NextNumber(-14, 14), 5, 46), R.Center + Vector3.new(0, 5, 0))
+		local spot = if home then CFrame.new(Config.Hub.Portal + Vector3.new(random:NextNumber(-8, 8), 5, 34)) else CFrame.lookAt(R.Center + Vector3.new(random:NextNumber(-14, 14), 5, 46), R.Center + Vector3.new(0, 5, 0))
 		character:PivotTo(spot)
 		session.lastSpot = nil
 	end

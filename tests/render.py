@@ -25,6 +25,11 @@ def mat(n,neon,t,studs=False):
 for (n,t),(V,F,K) in B.items():
     me=bpy.data.meshes.new('m'); me.from_pydata(np.concatenate(V).tolist(),[],F); ca=me.color_attributes.new('C','FLOAT_COLOR','CORNER')
     cols=np.concatenate([np.tile([*k,1.],(len(f),1)) for f,k in zip(F,K)]); ca.data.foreach_set('color',cols.ravel()); me.materials.append(mat('x',n=='n',t,n=='v')); S.collection.objects.link(bpy.data.objects.new('m',me))
+for p in d.get('pictures',[]): # glowing pictures that lie on the floor
+    if not os.path.exists(p['i']): continue
+    m=np.array(p['m']); w=(np.array([[-.5,0,-.5],[.5,0,-.5],[.5,0,.5],[-.5,0,.5]])*[p['s'][0],0,p['s'][1]])@m[3:].reshape(3,3).T+m[:3]; me=bpy.data.meshes.new('pic'); me.from_pydata((w@C.T).tolist(),[],[(0,1,2,3)]); uv=me.uv_layers.new(); uv.data.foreach_set('uv',[0,1,1,1,1,0,0,0])
+    M=bpy.data.materials.new('pic'); M.use_nodes=True; T=M.node_tree; im=T.nodes.new('ShaderNodeTexImage'); im.image=bpy.data.images.load(os.path.abspath(p['i'])); e=T.nodes.new('ShaderNodeEmission'); e.inputs[0].default_value=(*lin(p['c']),1); e.inputs[1].default_value=1.3; tr=T.nodes.new('ShaderNodeBsdfTransparent'); mx=T.nodes.new('ShaderNodeMixShader'); k=T.nodes.new('ShaderNodeMath'); k.operation='MULTIPLY'; k.inputs[1].default_value=1-p['t']
+    T.links.new(im.outputs[1],k.inputs[0]); T.links.new(k.outputs[0],mx.inputs[0]); T.links.new(tr.outputs[0],mx.inputs[1]); T.links.new(e.outputs[0],mx.inputs[2]); T.links.new(mx.outputs[0],T.nodes['Material Output'].inputs[0]); me.materials.append(M); S.collection.objects.link(bpy.data.objects.new('pic',me))
 cache={}
 for m in d['models']:
     if m['id'] not in cache:
@@ -67,3 +72,17 @@ S.world=bpy.data.worlds.new('w'); S.world.use_nodes=True; bg=S.world.node_tree.n
 # The camera sees the sky, but the light on things is even and nearly white, as the game's ambient is.
 T=S.world.node_tree; lp=T.nodes.new('ShaderNodeLightPath'); a=T.nodes.new('ShaderNodeBackground'); a.inputs[0].default_value=(.42,.38,.72,1) if night else (.62,.61,.68,1); a.inputs[1].default_value=.8; mx=T.nodes.new('ShaderNodeMixShader'); T.links.new(lp.outputs['Is Camera Ray'],mx.inputs[0]); T.links.new(a.outputs[0],mx.inputs[1]); T.links.new(bg.outputs[0],mx.inputs[2]); T.links.new(mx.outputs[0],T.nodes['World Output'].inputs[0])
 S.render.engine='CYCLES'; S.cycles.samples=12; S.cycles.use_denoising=True; S.cycles.max_bounces=3; S.cycles.transparent_max_bounces=24; S.view_settings.view_transform='Standard'; S.render.resolution_x=1180; S.render.resolution_y=760; S.render.filepath=out; bpy.ops.render.render(write_still=True)
+
+if eye=='scene' and d.get('labels'): # floating words, drawn flat over the picture (nothing hides them)
+    from PIL import Image,ImageDraw,ImageFont
+    im=Image.open(out).convert('RGB'); m=np.array(d['cam']); R=m[3:].reshape(3,3); f=380/math.tan(math.radians(d['fov'])/2); g=ImageDraw.Draw(im); font=next(p for p in ['/usr/share/fonts/truetype/google-fonts/ofl/montserrat/Montserrat[wght].ttf']+sorted(__import__('glob').glob('/usr/share/fonts/**/*.ttf',recursive=True)) if os.path.exists(p))
+    heavy=lambda F: F.set_variation_by_axes([900]) if '[wght]' in font else None
+    for l in sorted(d['labels'],key=lambda l:-np.linalg.norm(np.array(l['p'])-m[:3])):
+        q=(np.array(l['p'])-m[:3])@R
+        if q[2]>-4 or (l['flat'] and l['r'][0]<0): continue
+        k=f/-q[2]; h=l['h']*k*.8; x,y=590+(q[0]+l['x'])*k,380-(q[1]+l['y'])*k
+        if h<5 or not -200<x<1380: continue
+        F=ImageFont.truetype(font,int(h)); heavy(F); w=F.getlength(l['t'])
+        if w>l['w']*k: F=ImageFont.truetype(font,max(4,int(h*l['w']*k/w))); heavy(F)
+        g.text((x,y),l['t'],font=F,fill=tuple(l['c']),anchor='mm',stroke_width=max(1,int(F.size*.09)),stroke_fill=(12,10,20))
+    im.save(out)

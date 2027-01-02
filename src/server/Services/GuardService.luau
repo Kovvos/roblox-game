@@ -30,7 +30,7 @@ local function expected(session, at: Vector3): boolean
 		return (Vector3.new(at.X - spot.X, 0, at.Z - spot.Z)).Magnitude < reach
 	end
 	local plot = session.plot
-	return near(plot.cf.Position, 95) or near(plot.train, 20) or near(Vector3.new(0, 0, 8), 24) or near(Config.Hub.Portal, 48) or near(Config.Raid.Center, Config.Raid.Radius + 6)
+	return near(plot.cf.Position, 95) or near(plot.train, 20) or near(Vector3.new(0, 0, 8), 24) or near(Config.Hub.Portal, 39) or near(Config.Raid.Center, Config.Raid.Radius + 6)
 end
 
 -- Called after the server itself moves somebody.

@@ -9,7 +9,7 @@ local Lane = require(script.Parent.Lane)
 local Sound = require(script.Parent.Sound)
 local Night = {}
 local player = Players.LocalPlayer
-local HEIGHT = 44
+local HEIGHT = 30
 
 function Night.left(): number
 	return math.max(0, math.ceil((workspace:GetAttribute("OpensAt") or 0) - workspace:GetServerTimeNow()))
@@ -51,7 +51,7 @@ function Night.start()
 			task.delay(0.3, Sound.play, "night", 1, 0.55)
 			Hud.announce("power", "PUNCH ZONE", "is closed!", "Good night! Training gives x2 power", Color3.fromRGB(150, 190, 255))
 			task.delay(1.5, function()
-				Fx.ring(CFrame.new(0, 0.5, 19), Color3.fromRGB(200, 210, 255), 26, 0.6)
+				Fx.ring(CFrame.new(0, 0.5, 20), Color3.fromRGB(200, 210, 255), 26, 0.6)
 				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				if workspace:GetAttribute("Closed") and root and not Lane.active and root.Position.Z < 20 and math.abs(root.Position.X) < Config.Lane.HalfWidth + 2 then
 					Lane.home() -- nobody gets locked in

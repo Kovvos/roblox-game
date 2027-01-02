@@ -7,17 +7,17 @@ Config.GameName = "BOX AN ANIMAL"
 Config.MaxPlayers = 4 -- the workflow sets this as the server size too
 
 -- The boxing lane runs from z = 0 toward -Z. The hub sits on the +Z side.
-Config.Lane = { HalfWidth = 55, ZoneLength = 150, WallHeight = 84 }
+Config.Lane = { HalfWidth = 55, ZoneLength = 150, WallHeight = 52 }
 Config.Hub = { HalfWidth = 184, Length = 214, Portal = Vector3.new(168, 0, 54) } -- MapBuilder widens it for bigger servers
 Config.PenSize = { Width = 88, Depth = 84 }
 
 Config.Zones = {
-	{ name = "SNOWY MEADOW", need = 0, floor = rgb(8, 214, 4), floor2 = rgb(4, 190, 2), wall = rgb(132, 56, 24), wall2 = rgb(112, 44, 18), top = rgb(34, 244, 8), top2 = rgb(16, 208, 4), sky = "day" },
-	{ name = "CLAY CANYON", need = 1500, floor = rgb(250, 190, 70), floor2 = rgb(240, 168, 48), wall = rgb(206, 84, 38), wall2 = rgb(184, 68, 28), top = rgb(255, 144, 58), top2 = rgb(244, 118, 40), sky = "day" },
-	{ name = "FROST HOLLOW", need = 150e3, floor = rgb(224, 242, 255), floor2 = rgb(202, 228, 250), wall = rgb(60, 136, 226), wall2 = rgb(44, 116, 212), top = rgb(246, 252, 255), top2 = rgb(222, 240, 255), sky = "frost" },
-	{ name = "CANDY CANE LANE", need = 12e6, floor = rgb(255, 146, 198), floor2 = rgb(255, 236, 244), wall = rgb(206, 44, 66), wall2 = rgb(244, 236, 240), top = rgb(255, 250, 252), top2 = rgb(255, 208, 226), sky = "frost" },
-	{ name = "EMBER RIFT", need = 1.5e9, floor = rgb(62, 38, 34), floor2 = rgb(50, 30, 28), wall = rgb(128, 60, 46), wall2 = rgb(108, 48, 38), top = rgb(255, 118, 30), top2 = rgb(226, 74, 20), sky = "ember" },
-	{ name = "COSMIC PEAK", need = 200e9, floor = rgb(136, 84, 232), floor2 = rgb(114, 64, 210), wall = rgb(92, 54, 172), wall2 = rgb(76, 42, 150), top = rgb(196, 122, 255), top2 = rgb(158, 90, 240), sky = "galaxy" },
+	{ name = "SNOWY MEADOW", need = 0, floor = rgb(8, 214, 4), floor2 = rgb(4, 190, 2), wall = rgb(124, 46, 16), wall2 = rgb(98, 34, 10), top = rgb(34, 244, 8), top2 = rgb(16, 208, 4), sky = "day", far = { floor = rgb(74, 224, 160), floor2 = rgb(54, 200, 140), wall = rgb(66, 84, 44), wall2 = rgb(52, 68, 34), top = rgb(70, 240, 170), top2 = rgb(44, 210, 142) } },
+	{ name = "CLAY CANYON", need = 1500, floor = rgb(250, 190, 70), floor2 = rgb(240, 168, 48), wall = rgb(164, 66, 26), wall2 = rgb(140, 52, 18), top = rgb(255, 144, 58), top2 = rgb(244, 118, 40), sky = "day", far = { floor = rgb(255, 214, 110), floor2 = rgb(246, 196, 88), wall = rgb(176, 96, 40), wall2 = rgb(152, 80, 30), top = rgb(255, 196, 70), top2 = rgb(246, 172, 46) } },
+	{ name = "FROST HOLLOW", need = 150e3, floor = rgb(224, 242, 255), floor2 = rgb(202, 228, 250), wall = rgb(60, 136, 226), wall2 = rgb(44, 116, 212), top = rgb(246, 252, 255), top2 = rgb(222, 240, 255), sky = "frost", far = { floor = rgb(150, 226, 255), floor2 = rgb(126, 208, 250), wall = rgb(44, 98, 196), wall2 = rgb(34, 82, 176), top = rgb(150, 234, 255), top2 = rgb(112, 212, 250) } },
+	{ name = "CANDY CANE LANE", need = 12e6, floor = rgb(255, 146, 198), floor2 = rgb(255, 236, 244), wall = rgb(206, 44, 66), wall2 = rgb(244, 236, 240), top = rgb(255, 250, 252), top2 = rgb(255, 208, 226), sky = "frost", far = { floor = rgb(255, 190, 222), floor2 = rgb(255, 128, 186), wall = rgb(150, 40, 110), wall2 = rgb(126, 30, 92), top = rgb(255, 130, 200), top2 = rgb(255, 176, 222) } },
+	{ name = "EMBER RIFT", need = 1.5e9, floor = rgb(62, 38, 34), floor2 = rgb(50, 30, 28), wall = rgb(128, 60, 46), wall2 = rgb(108, 48, 38), top = rgb(255, 118, 30), top2 = rgb(226, 74, 20), sky = "ember", far = { floor = rgb(84, 34, 30), floor2 = rgb(68, 26, 24), wall = rgb(92, 34, 30), wall2 = rgb(74, 26, 24), top = rgb(255, 70, 40), top2 = rgb(214, 44, 26) } },
+	{ name = "COSMIC PEAK", need = 200e9, floor = rgb(136, 84, 232), floor2 = rgb(114, 64, 210), wall = rgb(92, 54, 172), wall2 = rgb(76, 42, 150), top = rgb(196, 122, 255), top2 = rgb(158, 90, 240), sky = "galaxy", far = { floor = rgb(90, 70, 236), floor2 = rgb(72, 54, 210), wall = rgb(54, 40, 150), wall2 = rgb(42, 30, 126), top = rgb(120, 140, 255), top2 = rgb(90, 108, 240) } },
 }
 Config.FullPower = 20e12 -- power that reaches the far wall
 

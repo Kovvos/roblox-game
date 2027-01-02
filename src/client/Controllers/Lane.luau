@@ -27,13 +27,13 @@ local make, C, rgb = Kit.make, Kit.Color, Color3.fromRGB
 local v, cf, ang = Vector3.new, CFrame.new, CFrame.Angles
 local player = Players.LocalPlayer
 
-local ui, crosshair, tagLabel, tagSmall, hint, knob, slider, luckyButton, tripleButton, autoButton
+local ui, crosshair, tagLabel, tagSmall, hint, knob, slider, luckyButton, tripleButton, autoButton, powerText
 local wild, reach = {}, 100
 local yaw, pitch, forward, wantForward = 0, -0.12, 0, 0
 local aiming, playing, waiting, auto, lucky, triple = false, false, 0, false, false, false
 local target, wall, eyeX = nil, nil, 0
 local dragging, sliding = nil, nil
-local entered = 0
+local entered, wantAuto = 0, -100
 
 local function motion(one, now)
 	local s = one.seed
@@ -67,27 +67,13 @@ local function drawWall()
 	wall = Instance.new("Model")
 	wall.Name = "RangeWall"
 	local z = -reach
-	-- A curtain of light that fades out as it rises, held by two pylons.
-	for i = 0, 7 do
-		Fx.part(v(106, 4, 0.3), v(0, 2 + i * 4, z), rgb(255, 20 + i * 8, 60 + i * 8), { Transparency = 0.62 + i * 0.05, Parent = wall })
-	end
-	for i, y in { 5, 10, 15 } do
-		Fx.part(v(106, 0.35, 0.4), v(0, y, z + 0.2), C.White, { Transparency = 0.25 + i * 0.1, Parent = wall })
-	end
-	for _, s in { -1, 1 } do
-		Fx.part(v(4, 30, 4), v(s * 53, 15, z), rgb(60, 34, 60), { Material = Enum.Material.SmoothPlastic, Parent = wall })
-		Fx.part(v(4.6, 1.4, 4.6), v(s * 53, 30.6, z), rgb(255, 70, 100), { Parent = wall })
-		Fx.part(v(0.8, 27, 0.8), v(s * 50.8, 14.5, z + 1.8), rgb(255, 70, 100), { Parent = wall })
-	end
-	for k = 1, 4 do -- chevrons on the floor, pointing back to you
-		for _, s in { -1, 1 } do
-			Fx.part(v(26, 0.15, 2.2), cf(s * 11, 0.35, z + 3 + k * 5) * ang(0, s * 0.42, 0), rgb(255, 70, 90), { Transparency = 0.35 + k * 0.13, Parent = wall })
-		end
-	end
-	Fx.part(v(106, 0.7, 1), v(0, 0.5, z), rgb(255, 70, 90), { Parent = wall })
+	-- One sheet of red light from wall to wall, with a bright line where it meets the floor.
+	Fx.part(v(108, 50, 0.3), v(0, 25, z), rgb(255, 0, 60), { Transparency = 0.72, Parent = wall })
+	Fx.part(v(108, 0.7, 1), v(0, 0.5, z), rgb(255, 190, 210), { Parent = wall })
+	Fx.part(v(108, 0.12, 7), v(0, 0.3, z + 3), rgb(255, 40, 90), { Transparency = 0.75, Parent = wall })
 	local sign = Fx.part(v(60, 12, 0.2), v(0, 13, z + 0.6), C.White, { Transparency = 1, Parent = wall })
 	local gui = make("SurfaceGui", { Face = Enum.NormalId.Back, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 16, LightInfluence = 0, Parent = sign })
-	Kit.text("MAX RANGE", 130, { Size = UDim2.fromScale(1, 0.72), TextColor3 = rgb(255, 50, 70), Parent = gui }, 12)
+	Kit.text("MAX RANGE", 150, { Size = UDim2.fromScale(1, 0.72), TextColor3 = rgb(255, 50, 70), Parent = gui }, 12)
 	Kit.text("Train at your punching bag to go further", 36, { Position = UDim2.fromScale(0, 0.72), Size = UDim2.fromScale(1, 0.28), Parent = gui }, 5)
 	wall.Parent = workspace
 end
@@ -146,6 +132,19 @@ function Lane.go()
 	Kit.closeAll()
 	player.Character:PivotTo(cf(math.random(-14, 14), 4, 8))
 end
+-- The AUTO button in the hub: goes to the lane and starts punching.
+function Lane.auto()
+	local data = State.data
+	if not data then
+		return
+	elseif not data.passes.auto then
+		return Lane.pass("auto")
+	end
+	Lane.go()
+	if not workspace:GetAttribute("Closed") then
+		wantAuto = os.clock()
+	end
+end
 -- Night has fallen. Whoever is between punches goes home; a punch in flight gets to finish.
 function Lane.closing()
 	if Lane.active and not playing then
@@ -196,6 +195,9 @@ local function enter()
 			local rx, ry = CFrame.lookAt(eye, motion(near, os.clock()).Position + v(0, 4, 0)):ToOrientation()
 			yaw, pitch = ry, rx
 		end
+		auto = os.clock() - wantAuto < 15
+		wantAuto = -100
+		Lane.refresh()
 		resume()
 	else -- reset or sent home during the wind-up: hand the camera back
 		workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
@@ -359,6 +361,7 @@ function Lane.build(gui)
 	ui = make("Frame", { Name = "Aim", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Visible = false, ZIndex = 10, Parent = gui })
 	-- A spotlight: dark edges, bright middle.
 	make("ImageLabel", { Name = "Vignette", BackgroundTransparency = 1, Size = UDim2.new(1, 400, 1, 300), Position = UDim2.fromOffset(-200, -150), Image = require(Shared.Art).vignette or "", ImageTransparency = 0.12, ZIndex = 0, Parent = ui })
+	make("Frame", { Name = "Shade", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(0, 900, 0, 74), BackgroundColor3 = C.White, BorderSizePixel = 0, ZIndex = 0, Parent = ui }, { make("UIGradient", { Color = ColorSequence.new(rgb(0, 0, 0)), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.55), NumberSequenceKeypoint.new(0.7, 0.55), NumberSequenceKeypoint.new(1, 1) }) }) })
 	hint = Kit.text("AIM AT AN ANIMAL", 38, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(700, 46), Parent = ui }, 5)
 	crosshair = make("Frame", { Name = "Crosshair", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(64, 64), BackgroundTransparency = 1, Parent = ui })
 	for i = 0, 3 do
@@ -369,8 +372,8 @@ function Lane.build(gui)
 
 	-- Distance slider
 	slider = make("TextButton", { Name = "Slider", Text = "", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 26, 0.48, 0), Size = UDim2.fromOffset(74, 300), BackgroundTransparency = 1, Parent = ui })
-	make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, 12, 1, 0), BackgroundColor3 = C.Red, Parent = slider }, { Kit.corner(6), Kit.stroke(3.5), Kit.gradient(rgb(255, 60, 60), rgb(120, 255, 90)) })
-	knob = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = C.White, Parent = slider }, { Kit.corner(23), Kit.stroke(4), Kit.gradient(C.White, rgb(196, 206, 230)) })
+	make("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, 6, 1, 0), BackgroundColor3 = rgb(255, 64, 64), Parent = slider }, { Kit.corner(3), Kit.stroke(2) })
+	knob = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = C.White, Parent = slider }, { Kit.corner(13), Kit.stroke(4, rgb(255, 50, 50)) })
 	Kit.text("FAR", 18, { Position = UDim2.new(0, 0, 0, -46), Parent = slider })
 	Kit.text("NEAR", 18, { Position = UDim2.new(0, 0, 1, 26), Parent = slider })
 
@@ -386,26 +389,43 @@ function Lane.build(gui)
 	local function toggleTriple()
 		if State.data.passes.triple then
 			triple = not triple
+		else
+			Lane.pass("triple")
 		end
 		Lane.refresh()
 	end
 	local function toggleAuto()
 		if State.data.passes.auto then
 			auto = not auto
+		else
+			Lane.pass("auto")
 		end
 		Lane.refresh()
 	end
-	luckyButton = Kit.button("", C.Purple, UDim2.fromOffset(244, 56), toggleLucky, 19, "lucky")
-	tripleButton = Kit.button("", C.Orange, UDim2.fromOffset(176, 56), toggleTriple, 19, "triple")
-	autoButton = Kit.button("", C.Red, UDim2.fromOffset(140, 56), toggleAuto, 19, "auto")
-	local leave = Kit.button("GO HOME", C.Slate, UDim2.fromOffset(150, 56), exit, 20)
-	for i, button in { luckyButton, tripleButton, autoButton, leave } do
-		button.root.Name = ({ "Lucky", "Triple", "Auto", "Exit" })[i]
+	-- A soft dark strip, then plain words with a switch beside them.
+	local function option(name, words, width, onClick)
+		local home = make("Frame", { Name = name, Size = UDim2.fromOffset(width + 84, 56), BackgroundTransparency = 1, Parent = row })
+		local label = Kit.text(words, 25, { Name = "Words", Size = UDim2.new(0, width, 1, 0), TextXAlignment = Enum.TextXAlignment.Right, Parent = home }, 3.5)
+		local switch = Kit.switch(38, onClick)
+		switch.root.AnchorPoint, switch.root.Position, switch.root.Parent = Vector2.new(1, 0.5), UDim2.fromScale(1, 0.5), home
+		return { root = home, label = label, set = switch.set, switch = switch.root }
+	end
+	luckyButton = option("Lucky", "LUCKY", 150, toggleLucky)
+	tripleButton = option("Triple", "TRIPLE PUNCH", 196, toggleTriple)
+	local more = Kit.button("DETAILS", C.Blue, UDim2.fromOffset(110, 38), function()
+		Lane.pass("triple")
+	end, 20)
+	autoButton = Kit.tile("spin", "AUTO", rgb(240, 62, 62), 60, toggleAuto)
+	local leave = Kit.tile("home", "HOME", rgb(70, 120, 210), 60, exit)
+	for i, button in { luckyButton, tripleButton, more, autoButton, leave } do
+		button.root.Name = ({ "Lucky", "Triple", "Details", "Auto", "Exit" })[i]
 		button.root.LayoutOrder, button.root.Parent = i, row
 	end
+	powerText = Kit.text("", 20, { Name = "Power", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 50, 1, -14), Size = UDim2.fromOffset(200, 28), TextXAlignment = Enum.TextXAlignment.Left, TextColor3 = rgb(255, 196, 30), Parent = ui }, 3)
+	Kit.icon("arm", { Position = UDim2.fromOffset(-32, 0), Size = UDim2.fromOffset(28, 28), Parent = powerText })
 
 	local K = Enum.KeyCode
-	for _, item in { { luckyButton.root, K.ButtonX, K.One, toggleLucky }, { tripleButton.root, K.ButtonY, K.Two, toggleTriple }, { autoButton.root, K.ButtonL1, K.Three, toggleAuto }, { leave.root, K.ButtonB, K.Q, exit } } do
+	for _, item in { { luckyButton.switch, K.ButtonX, K.One, toggleLucky }, { tripleButton.switch, K.ButtonY, K.Two, toggleTriple }, { autoButton.root, K.ButtonL1, K.Three, toggleAuto }, { leave.root, K.ButtonB, K.Q, exit } } do
 		Input.bind("lane", item[2], item[3], item[4])
 		Kit.hint(item[1], "lane", item[2], { Position = UDim2.fromOffset(6, 2), Size = 38 })
 	end
@@ -478,11 +498,16 @@ function Lane.refresh()
 	local data = State.data
 	if data then
 		lucky = lucky and data.lucky > 0
-		luckyButton.set(`LUCKY x{data.lucky}: {if lucky then "ON" else "OFF"}`, if lucky then C.Green else C.Purple)
-		tripleButton.set(`TRIPLE: {if triple then "ON" else "OFF"}`, if triple then C.Green else C.Orange)
-		-- Extras only show once you have them.
-		luckyButton.root.Visible, tripleButton.root.Visible, autoButton.root.Visible = data.lucky > 0, data.passes.triple == true, data.passes.auto == true
-		autoButton.set(if auto then "STOP" else "AUTO", if auto then C.Green else C.Red)
+		luckyButton.label.Text = `LUCKY x{data.lucky}`
+		luckyButton.set(lucky)
+		tripleButton.set(triple)
+		-- Lucky Punches only show once you have some. New boxers get a clear screen.
+		local known = data.stats.punches >= 3
+		luckyButton.root.Visible = data.lucky > 0
+		tripleButton.root.Visible, autoButton.root.Visible = known or data.passes.triple == true, known or data.passes.auto == true
+		ui.Options.Details.Visible = known and not data.passes.triple
+		autoButton.ready(if auto then "ON" else nil)
+		powerText.Text = `{Format.number(player:GetAttribute("Power") or 0)} (x{Format.number(Config.Gloves[data.glove].power)})`
 	end
 end
 

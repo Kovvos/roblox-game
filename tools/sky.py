@@ -23,5 +23,18 @@ def dots(im, r, n, bottom):
         if s > 3: d.polygon([(x, y - 11), (x + 2.2, y - 2.2), (x + 11, y), (x + 2.2, y + 2.2), (x, y + 11), (x - 2.2, y + 2.2), (x - 11, y), (x - 2.2, y - 2.2)], fill=c); g.ellipse((x - 12, y - 12, x + 12, y + 12), fill=(70, 90, 150))
         else: d.ellipse((x - s, y - s, x + s, y + s), fill=c)
     im.paste(Image.fromarray(np.clip(np.asarray(im, int) + np.asarray(glow.filter(ImageFilter.GaussianBlur(7)), int), 0, 255).astype(np.uint8)))
-sky('day', (96, 176, 255), (40, 96, 244), (18, 34, 158), [(70, 40, 120), (10, 70, 90)], 90, 3)
+sky('day', (24, 84, 255), (6, 44, 224), (6, 18, 134), [(70, 40, 120), (10, 70, 90)], 90, 3)
 sky('night', (112, 48, 214), (52, 22, 150), (16, 8, 74), [(150, 30, 150), (10, 60, 130)], 190, 40)
+
+def whirl(name): # a spiral overhead, with its arms sweeping past on every side
+    y, x = np.mgrid[0:N, 0:N]; u, v = (x - N / 2) / (N / 2), (y - N / 2) / (N / 2); r = np.hypot(u, v); a = np.arctan2(v, u)
+    def paint(s, k): # s: arm brightness 0..1, k: 0 rim .. 1 heart
+        c = np.zeros((N, N, 3)) + np.array((48, 6, 150)); c += s[..., None] * np.array((150, 30, 110)); c += np.clip(s - .6, 0, 1)[..., None] * np.array((170, 170, 120)); return c
+    arms = (np.sin(a * 2 + np.log(r + .06) * 7) * .5 + .5) ** 2 * np.clip(1.25 - r * .7, 0, 1); arms = arms * .8 + (np.sin(a * 3 + np.log(r + .05) * 11) * .5 + .5) ** 4 * .35
+    edge = np.clip((1 - np.maximum(abs(u), abs(v))) / .25, 0, 1); im = paint(arms * edge + .22 * (1 - edge), 0) ; im *= np.clip((r - .1) / .08, 0, 1)[..., None]
+    q = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)); dots(q, np.random.default_rng(5), 260, N); q.save(f'assets/art/sky_{name}_up.png')
+    for side in range(4):
+        t = y / N; e = np.minimum(np.minimum(x, N - 1 - x) / 200, 1) * np.clip(t / .12, 0, 1) * np.clip((.6 - t) / .2, 0, 1); s = (np.sin(t * 34 + np.sin(x / N * np.pi * 2 + side) * 2.2) * .5 + .5) ** 2 * .8
+        im = paint(s * e + .22 * (1 - e), 0); q = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)); dots(q, np.random.default_rng(60 + side), 150, 560); q.save(f'assets/art/sky_{name}{side + 1}.png')
+    Image.new('RGB', (64, 64), (81, 13, 174)).save(f'assets/art/sky_{name}_dn.png')
+whirl('galaxy')

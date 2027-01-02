@@ -282,7 +282,7 @@ TextChatService.OnIncomingMessage = function(message)
 	return props
 end
 
-Hud.act.Train, Hud.act.Box, Hud.act.Swing = Train.go, Lane.go, Train.swing
+Hud.act.Train, Hud.act.Box, Hud.act.Swing, Hud.act.Auto = Train.go, Lane.go, Train.swing, Lane.auto
 -- The opening plays the moment the map is here, before any menu has ever been on screen.
 task.spawn(function()
 	workspace:WaitForChild("Map"):WaitForChild("Stations")

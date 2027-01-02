@@ -246,15 +246,63 @@ game:GetService("RunService").RenderStepped:Connect(function()
 			one.picture.Rotation = if t < 0.9 then math.sin(t * 24) * 9 * (1 - t / 0.9) else 0
 			one.stroke.Transparency = 0.25 + math.sin(now * 5) * 0.25
 			one.streak.Position = UDim2.fromScale(-0.5 + t * 1.5, 0.5)
-			one.ribbon.Rotation = -5 + math.sin(now * 3) * 2
+			one.ribbon.Rotation = math.sin(now * 3) * 2
 		end
 	end
 end)
+
+-- A sliding on/off switch.
+function Kit.switch(size, onClick)
+	local root = make("TextButton", { Name = "Switch", Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(size * 1.9, size), BackgroundColor3 = C.White }, { Kit.corner(size), Kit.stroke(3.5) })
+	local fill = Kit.gradient(rgb(255, 92, 84), rgb(206, 26, 34))
+	fill.Parent = root
+	local word = Kit.text("OFF", size * 0.38, { Size = UDim2.fromOffset(size * 0.86, size), Position = UDim2.fromOffset(size * 0.96, 0), Parent = root }, 1.5)
+	local dot = make("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, size * 0.5, 0.5, 0), Size = UDim2.fromOffset(size * 0.88, size * 0.88), BackgroundColor3 = C.White, Parent = root }, { Kit.corner(size), Kit.stroke(2.5) })
+	root.Activated:Connect(function()
+		Sound.play("click", 1.1, 0.5)
+		onClick()
+	end)
+	local was
+	return { root = root, set = function(on)
+		if on == was then
+			return
+		end
+		was = on
+		word.Text = if on then "ON" else "OFF"
+		word.Position = UDim2.fromOffset(if on then size * 0.08 else size * 0.96, 0)
+		fill.Color = ColorSequence.new(if on then rgb(130, 255, 90) else rgb(255, 92, 84), if on then rgb(34, 176, 40) else rgb(206, 26, 34))
+		Kit.tween(dot, 0.15, { Position = UDim2.new(0, if on then size * 1.4 else size * 0.5, 0.5, 0) })
+	end }
+end
+
+-- A dark round button, the same shape as Roblox's own at the top of the screen. `alert` puts a red "!" on it.
+function Kit.round(icon, name, size, onClick)
+	local root = make("TextButton", { Name = name, Text = "", AutoButtonColor = true, Size = UDim2.fromOffset(size, size), BackgroundColor3 = rgb(18, 18, 24), BackgroundTransparency = 0.08 }, { Kit.corner(size) })
+	Kit.icon(icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.76, 0.76), Parent = root })
+	local badge = Kit.badge(root, size * 0.44)
+	root.Activated:Connect(function()
+		Sound.play("click", 1.1, 0.5)
+		onClick()
+	end)
+	return { root = root, alert = function(words)
+		badge.Visible = words ~= nil
+		badge.Words.Text = words or ""
+	end }
+end
+function Kit.badge(parent, size)
+	local badge = make("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -size * 0.14, 0, size * 0.14), Size = UDim2.fromOffset(size, size), BackgroundColor3 = rgb(240, 16, 30), Visible = false, ZIndex = 7, Parent = parent }, { Kit.corner(size), Kit.stroke(2) })
+	Kit.text("", size * 0.68, { Name = "Words", Size = UDim2.fromScale(1, 1), ZIndex = 8, Parent = badge }, 1.5)
+	return badge
+end
 
 -- Square icon button with its name along the bottom, like Shop and Index.
 function Kit.tile(icon, words, color, size, onClick)
 	local button = Kit.button("", color, UDim2.fromOffset(size, size), onClick, 14)
 	button.root.Name = words
+	if words == "Shop" then -- rainbow behind the cart
+		button.root.UIGradient.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, rgb(255, 240, 60)), ColorSequenceKeypoint.new(0.3, rgb(90, 240, 130)), ColorSequenceKeypoint.new(0.55, rgb(70, 190, 255)), ColorSequenceKeypoint.new(0.8, rgb(180, 90, 255)), ColorSequenceKeypoint.new(1, rgb(255, 80, 170)) })
+		button.root.UIGradient.Rotation = 60
+	end
 	Kit.icon(icon, { Position = UDim2.fromScale(0.06, -0.1), Size = UDim2.fromScale(0.88, 0.88), Rotation = -5, Parent = button.root })
 	Kit.text(words, size * 0.235, { Name = "Words", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, 4), Size = UDim2.new(1.5, 0, 0, size * 0.3) }, 2.5).Parent = button.root
 	-- Something is waiting here: the tile lights up gold, its picture bounces, a shine runs across, and a ribbon says why.
@@ -262,13 +310,13 @@ function Kit.tile(icon, words, color, size, onClick)
 	local glow = make("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 8, 1, 8), BackgroundTransparency = 1, Visible = false, Parent = button.root }, { Kit.corner(9), Kit.stroke(5, rgb(255, 214, 50)) })
 	local clip = make("Frame", { Name = "Shine", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ClipsDescendants = true, Visible = false, ZIndex = 2, Parent = button.root })
 	local streak = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(-0.5, 0.5), Size = UDim2.new(0, size * 0.22, 2, 0), Rotation = 22, BackgroundColor3 = C.White, BackgroundTransparency = 0.45, ZIndex = 2, Parent = clip })
-	local ribbon = make("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.new(0.86, 0, 0, size * 0.27), Rotation = -5, BackgroundColor3 = C.White, Visible = false, ZIndex = 5, Parent = button.root }, { Kit.corner(6), Kit.stroke(2.5), Kit.gradient(rgb(255, 236, 90), rgb(255, 150, 20)) })
+	local ribbon = make("Frame", { Name = "Ribbon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.84, 0, 0, 2), Size = UDim2.new(0.8, 0, 0, size * 0.28), Rotation = 0, BackgroundColor3 = C.White, Visible = false, ZIndex = 5, Parent = button.root }, { Kit.corner(6), Kit.stroke(2.5), Kit.gradient(rgb(70, 230, 80), rgb(20, 168, 50)) })
 	local word = Kit.text("", size * 0.19, { Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = ribbon }, 2)
 	local lit = { on = false, picture = picture, home = picture.Position, stroke = glow:FindFirstChildOfClass("UIStroke"), streak = streak, ribbon = ribbon }
 	table.insert(Kit.lit, lit)
 	button.ready = function(value)
 		lit.on = value ~= nil
-		glow.Visible, clip.Visible, ribbon.Visible = lit.on, lit.on, lit.on
+		clip.Visible, ribbon.Visible = lit.on, lit.on
 		word.Text = value or ""
 		if not lit.on then
 			picture.Position, picture.Rotation = lit.home, -5

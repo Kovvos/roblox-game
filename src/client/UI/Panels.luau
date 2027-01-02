@@ -163,6 +163,15 @@ local function shop(gui, open)
 	packBuy.root.Position = UDim2.fromOffset(528, 84)
 	packBuy.root.Parent = pack
 
+	-- The free gift is here too, whenever it is ready.
+	local free = Kit.button("FREE GIFT IS READY!  CLAIM", C.Green, UDim2.new(1, -8, 0, 54), function()
+		open.Rewards()
+	end, 26, "gift")
+	free.root.Name, free.root.LayoutOrder, free.root.Parent = "Free", -1, scroll
+	State.onChange(function(data)
+		free.root.Visible = data.giftAt <= State.time() or data.daily.day < State.time() // 86400
+	end)
+
 	section("Passes", heading("GAME PASSES", 4, rgb(255, 180, 240), rgb(220, 60, 220)))
 	local passes = make("Frame", { Name = "Passes", LayoutOrder = 5, Size = UDim2.new(1, -8, 0, 4 * 146), BackgroundTransparency = 1, Parent = scroll }, { Kit.grid(370, 134, 12) })
 	local passButtons = {}
