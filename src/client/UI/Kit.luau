@@ -574,8 +574,11 @@ function Kit.panel(gui, title, icon, color, size)
 			root.Visible = panel.visible
 		end)
 	end
-	shade.Activated:Connect(panel.close)
-	local close = Kit.button("X", rgb(240, 20, 30), UDim2.fromOffset(56, 54), panel.close, 30)
+	local function shut()
+		panel.close()
+	end
+	shade.Activated:Connect(shut)
+	local close = Kit.button("X", rgb(240, 20, 30), UDim2.fromOffset(56, 54), shut, 30)
 	close.root.Name = "Close"
 	close.root.Position = UDim2.new(1, -50, 0, 2)
 	close.root.UICorner.CornerRadius = UDim.new(0, 2)

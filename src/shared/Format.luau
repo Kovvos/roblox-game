@@ -36,6 +36,11 @@ function Format.time(seconds: number): string
 	return string.format("%d:%02d", s // 60, s % 60)
 end
 
+-- For long waits: "3d 6h", then the same as short.
+function Format.days(seconds: number): string
+	return if seconds >= 86400 then `{seconds // 86400}d {seconds % 86400 // 3600}h` else Format.short(seconds)
+end
+
 -- For small labels: "24h", "59m" or "0:42".
 function Format.short(seconds: number): string
 	local s = math.max(0, math.ceil(seconds))

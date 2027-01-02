@@ -18,6 +18,7 @@ local TEMPLATE = {
 	version = 1, cash = 0, earned = 0, power = 0, crystals = 0, lucky = 1, glove = 1, gloves = 1, bag = 1, slots = Config.Pen.Start, rebirths = 0, best = 1, play = 0, seen = 0, giftAt = 0, offline = 0,
 	animals = {}, index = {}, boosts = {}, passes = {}, settings = { sound = true, music = true, reduced = false, vibration = true, fast = false }, daily = { day = 0, count = 0 },
 	flags = 0, codes = {}, bought = {}, receipts = {}, stats = { punches = 0, rarest = 0, raids = 0 },
+	week = { id = 0, spent = 0, claimed = {} }, gifted = {}, gifting = {}, inbox = {}, -- Robux spent this week, passes from friends, gifts being paid for, gifts that arrived
 }
 
 local DataService = {}
@@ -83,6 +84,14 @@ function DataService.load(player: Player): Session?
 		end
 	end)
 	return session
+end
+
+-- Leaves a gift in the save of somebody who isn't on this server. True once it is safely stored.
+function DataService.post(userId: number, gift: any): boolean
+	local ok, sent = pcall(function()
+		return store:MessageAsync(`Player_{userId}`, { gift = gift })
+	end)
+	return ok and sent == true
 end
 
 function DataService.unload(session: Session)
@@ -160,7 +169,7 @@ local function snapshot(session: Session): any
 	return {
 		data = {
 			cash = d.cash, earned = d.earned, power = d.power, crystals = d.crystals, lucky = d.lucky, glove = d.glove, gloves = d.gloves, bag = d.bag, slots = d.slots, rebirths = d.rebirths, best = d.best, play = d.play, seen = d.seen, giftAt = d.giftAt,
-			animals = d.animals, index = d.index, boosts = d.boosts, passes = d.passes, settings = d.settings, daily = d.daily, codes = d.codes, bought = d.bought, receipts = {}, stats = d.stats,
+			animals = d.animals, index = d.index, boosts = d.boosts, passes = d.passes, settings = d.settings, daily = d.daily, codes = d.codes, bought = d.bought, receipts = {}, stats = d.stats, week = d.week,
 		},
 		now = os.time(),
 		restricted = session.restricted,

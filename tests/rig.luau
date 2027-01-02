@@ -78,7 +78,7 @@ function Signal:Fire(...)
 end
 
 local EVENTS = {}
-for _, name in { "Triggered", "PromptButtonHoldBegan", "InputBegan", "InputEnded", "Activated", "Changed", "Touched", "PlayerAdded", "PlayerRemoving", "CharacterAdded", "Died", "OnServerEvent", "OnClientEvent", "Heartbeat", "RenderStepped", "PreSimulation", "TouchTapInWorld", "DescendantAdded", "PromptShown", "PromptHidden", "PromptTriggered", "JumpRequest", "ChildAdded", "Destroying", "MouseButton1Down", "LastInputTypeChanged", "GamepadDisconnected", "InputChanged", "ChildRemoved", "PromptGamePassPurchaseFinished" } do
+for _, name in { "Triggered", "PromptButtonHoldBegan", "InputBegan", "InputEnded", "Activated", "Changed", "Touched", "PlayerAdded", "PlayerRemoving", "CharacterAdded", "Died", "OnServerEvent", "OnClientEvent", "Heartbeat", "RenderStepped", "PreSimulation", "TouchTapInWorld", "DescendantAdded", "PromptShown", "PromptHidden", "PromptTriggered", "JumpRequest", "ChildAdded", "Destroying", "MouseButton1Down", "LastInputTypeChanged", "GamepadDisconnected", "InputChanged", "ChildRemoved", "PromptGamePassPurchaseFinished", "PromptProductPurchaseFinished" } do
 	EVENTS[name] = true
 end
 local COMPUTED = { SelectedObject = true, SelectionImageObject = true, TouchControlsEnabled = true, AutoSelectGuiEnabled = true, GamepadEnabled = true, EvaluateStateMachine = true, LocalTransparencyModifier = true, FontFace = true, WorldPosition = true, OnIncomingMessage = true, ProcessReceipt = true, IsPlaying = true, PivotOffset = true, HipHeight = true, RigType = true, Health = true, Font = true, AbsoluteSize = true, AbsolutePosition = true, ViewportSize = true, Character = true, LocalPlayer = true, UserId = true, DisplayName = true, TouchEnabled = true, MouseEnabled = true, CharacterAutoLoads = true, WorldPosition = true, UserInputState = true, AssemblyLinearVelocity = true, AssemblyAngularVelocity = true, Transform = true, CurrentCamera = true, CanvasPosition = true, Adornee = true, TextFits = true }
@@ -629,7 +629,7 @@ function rig.fireAs(player, name, ...)
 end
 
 -- Saves live in memory here. The real ProfileStore needs Roblox's servers.
-rig.saves = {}
+rig.saves, rig.mail = {}, {}
 local function copy(x)
 	return if type(x) == "table" then serde.decode("json", serde.encode("json", x)) else x
 end
@@ -651,6 +651,13 @@ local fakeStore = {
 			end
 			function profile:AddUserId() end
 			function profile:Reconcile() end
+			function profile:MessageHandler(fn)
+				profile.handler = fn
+				for _, message in rig.mail[key] or {} do
+					fn(message, function() end)
+				end
+				rig.mail[key] = nil
+			end
 			function profile:Save()
 				rig.saves[key] = copy(profile.Data)
 				profile.LastSavedData = copy(profile.Data)
@@ -661,6 +668,11 @@ local fakeStore = {
 				profile.OnSessionEnd:Fire()
 			end
 			return profile
+		end
+		function store:MessageAsync(key, message)
+			rig.mail[key] = rig.mail[key] or {}
+			table.insert(rig.mail[key], message)
+			return true
 		end
 		return store
 	end,

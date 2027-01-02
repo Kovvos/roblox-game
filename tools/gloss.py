@@ -95,6 +95,7 @@ I = {
  'gear': lambda: cog('#d0f0ff', '#4aa8ff', '#1450c0', '#101a3c'), 'settings': lambda: cog('#ffffff', '#b8c4de', '#66708e', '#3c4460'),
  'spin': lambda: arrows('#ffffff', '#f4f6ff', '#c4cce4'),
 }
+I['present'] = lambda: __import__('functools').reduce(lambda s, r: s.replace(*r), [('#ff8a7a', '#ff9ad8'), ('#f01c28', '#f0389c'), ('#90041a', '#8c0a5c'), ('#b00a20', '#b81478'), ('#fff3a0', '#ffffff'), ('#ffc81e', '#f4e8ff'), ('#e08a00', '#c8b0e8'), ('#ffb81e', '#e8d8ff'), ('#d88000', '#c0a8e0')], I['gift']())
 def cog(a, b, c, hole):
     pts = []
     for k in range(8):

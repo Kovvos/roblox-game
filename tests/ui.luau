@@ -321,6 +321,31 @@ for _, name in { "Shop", "Index", "Animals", "Gloves", "Potions", "Rebirth", "Re
 	Panels.made[name].close()
 	rig.step(0.3)
 end
+do -- sending a gift
+	local pal = rig.join("Buddy", 9)
+	rig.step(2)
+	a.data.week = { id = rig.require(rig.shared.Rules).week(1700000000 + math.floor(rig.now)), spent = 420, claimed = {} }
+	a.dirty = true
+	local shop = Panels.made.Shop
+	shop.open()
+	rig.step(0.6)
+	shot("Goal")
+	shop.root.Gift.Activated:Fire()
+	rig.step(0.3)
+	assert(shop.root.Picker.Visible and shop.root.Picker.People:FindFirstChild("Friend"), "nobody to give to")
+	shot("Picker")
+	shop.root.Picker.People.Friend.Activated:Fire()
+	rig.step(0.3)
+	shot("Gifting")
+	shop.root.Body.Scroll.Mega.Buy_luck20.Activated:Fire()
+	rig.step(0.3)
+	assert(rig.prompted[#rig.prompted] == Ids.products.gift_luck20, "the gift did not open a purchase")
+	shop.root.Close.Activated:Fire()
+	rig.step(0.4)
+	assert(shop.title.Text == "Shop" and not shop.root.Picker.Visible, "gifting did not end with the window")
+	rig.leave(pal)
+	rig.step(1)
+end
 -- Train
 local pen = rig.game:GetService("ReplicatedStorage").Pens:FindFirstChild(tostring(me:GetAttribute("Plot")))
 rig.moveTo(me, pen:GetAttribute("Train") + roblox.Vector3.new(0, 3, 0))

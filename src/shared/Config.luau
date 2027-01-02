@@ -155,9 +155,24 @@ Config.Products = {
 	{ key = "cash2", name = "Cash Sack", price = 129, blurb = "4 hours of income right now", section = "Cash", count = 4 },
 	{ key = "cash3", name = "Cash Vault", price = 399, blurb = "16 hours of income right now", section = "Cash", count = 16 },
 	{ key = "server", name = "Server Luck", price = 99, blurb = "x2 luck for the whole server, 15 minutes", section = "Lucky", count = 1 },
+	-- Roblox can only sell a pass to the player who pays, so gifts of a pass are products of their own.
+	{ key = "gift_luck20", name = "Gift Mega Luck", price = 499, blurb = "Give Mega Luck to another player", section = "Gift" },
+	{ key = "gift_luck5", name = "Gift Lucky", price = 199, blurb = "Give Lucky to another player", section = "Gift" },
+	{ key = "gift_cash2", name = "Gift x2 Cash", price = 299, blurb = "Give x2 Cash to another player", section = "Gift" },
+	{ key = "gift_power2", name = "Gift x2 Power", price = 199, blurb = "Give x2 Power to another player", section = "Gift" },
+	{ key = "gift_triple", name = "Gift Triple Punch", price = 399, blurb = "Give Triple Punch to another player", section = "Gift" },
+	{ key = "gift_auto", name = "Gift Auto Box", price = 149, blurb = "Give Auto Box to another player", section = "Gift" },
+	{ key = "gift_pen", name = "Gift Bigger Pen", price = 149, blurb = "Give Bigger Pen to another player", section = "Gift" },
+	{ key = "gift_vip", name = "Gift VIP Boxer", price = 249, blurb = "Give VIP Boxer to another player", section = "Gift" },
 } :: { { key: string, name: string, price: number, blurb: string, section: string, count: number? } }
 
 Config.Gift = { Every = 600 }
+-- Robux spent in a week, from Monday to Sunday, earns these on top. `plain` is for players who may not be given random items for money.
+Config.Supporter = {
+	{ need = 150, reward = { lucky = 5 }, plain = { power = 60 }, icon = "raingloves", count = 5 },
+	{ need = 600, reward = { crate = 2 }, plain = { crystals = 60 }, icon = "snowegg", count = 2 },
+	{ need = 1500, reward = { crate = 5, crystals = 50 }, plain = { crystals = 200 }, icon = "snowegg", count = 5 },
+} :: { { need: number, reward: { [string]: number }, plain: { [string]: number }, icon: string, count: number } }
 Config.Daily = { { cash = 10 }, { power = 10 }, { lucky = 1 }, { cash = 30 }, { crystals = 8 }, { lucky = 3 }, { crate = 1 } } :: { { [string]: number } } -- cash and power are minutes
 Config.IndexLuck = 0.02 -- luck gained per animal discovered
 

@@ -8,9 +8,16 @@ export type Data = {
 	cash: number, earned: number, power: number, crystals: number, lucky: number, glove: number, gloves: number, bag: number, slots: number, rebirths: number, best: number, play: number, seen: number, giftAt: number, offline: number,
 	animals: { Owned }, index: { [string]: number }, boosts: { [string]: number }, passes: { [string]: boolean }, settings: { [string]: boolean }, daily: { day: number, count: number },
 	codes: { [string]: boolean }, bought: { [string]: boolean }, receipts: { string }, stats: { [string]: number },
+	week: { id: number, spent: number, claimed: { [string]: boolean } }, gifted: { [string]: boolean }, gifting: { [string]: any }, inbox: { any },
 }
 
 local Rules = {}
+
+-- Weeks run from Monday to Sunday. Gives the number of the week and when it ends.
+function Rules.week(now: number): (number, number)
+	local id = (now // 86400 + 3) // 7
+	return id, ((id + 1) * 7 - 3) * 86400
+end
 
 function Rules.zones(power: number): number
 	local n = 1

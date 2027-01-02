@@ -66,6 +66,9 @@ local function heading(words, order, color)
 	return home
 end
 
+-- While this is set, everything bought in the shop goes to that player instead.
+local friend = nil :: { id: number, name: string }?
+
 -- A buy button that shows the live price, or SOON until the item exists on Roblox.
 local function buyButton(kind, item, size, textSize)
 	local ids = if kind == "pass" then StoreIds.passes else StoreIds.products
@@ -73,7 +76,15 @@ local function buyButton(kind, item, size, textSize)
 	local ready = ids[item.key] ~= nil
 	local button
 	button = Kit.button(if ready then `{ROBUX} {prices[item.key] or item.price}` else "SOON", if ready then C.Green else C.Grey, size, function()
-		if ready then
+		if friend then
+			if item.key == "server" then
+				Panels.toast("That one is already for everybody!", "info")
+			elseif StoreIds.products[if kind == "pass" then "gift_" .. item.key else item.key] then
+				Net.fire("Gift", kind, item.key, friend.id)
+			else
+				Panels.toast("This can't be sent as a gift yet", "info")
+			end
+		elseif ready then
 			Net.fire("Prompt", kind, item.key)
 		else
 			Panels.toast("This isn't on sale yet. Check back soon!", "info")
@@ -151,6 +162,79 @@ local function shop(gui, open)
 		table.insert(passButtons[key], b)
 		return b
 	end
+
+	-- This week's supporter goal: what you have put in so far, and three rewards along the way.
+	local goal = Kit.plate(UDim2.fromOffset(WIDE, 96), rgb(255, 186, 50), rgb(226, 118, 14), { Name = "Supporter", LayoutOrder = 0, Parent = scroll })
+	Kit.icon("star", { Position = UDim2.fromOffset(6, 12), Size = UDim2.fromOffset(72, 72), Rotation = -8, Parent = goal })
+	line(goal, "WEEKLY SUPPORTER REWARDS", 20, 82, 9, 346, CREAM, { TextXAlignment = Enum.TextXAlignment.Left })
+	local ends = make("Frame", { Position = UDim2.fromOffset(428, 10), Size = UDim2.fromOffset(134, 28), BackgroundColor3 = rgb(52, 32, 20), Parent = goal }, { Kit.corner(14) })
+	local endsText = Kit.text("", 16, { Size = UDim2.fromScale(1, 1), Parent = ends }, 2)
+	local trough = make("Frame", { Name = "Bar", Position = UDim2.fromOffset(82, 48), Size = UDim2.fromOffset(480, 36), BackgroundColor3 = rgb(28, 18, 34), Parent = goal }, { Kit.corner(8), Kit.stroke(2.5) })
+	local fill = make("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = C.White, Parent = trough }, { Kit.corner(8), Kit.gradient(rgb(160, 255, 90), rgb(46, 190, 40)) })
+	local fillText = Kit.text("", 21, { Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = trough }, 3)
+	local steps = {}
+	for i, tier in Config.Supporter do
+		local slot = Kit.plate(UDim2.fromOffset(60, 56), rgb(190, 150, 255), rgb(96, 60, 200), { Name = "Step" .. i, Position = UDim2.fromOffset(574 + (i - 1) * 68, 8), Parent = goal })
+		local picture = Kit.icon(tier.icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.48), Size = UDim2.fromOffset(48, 48), Parent = slot })
+		Kit.text("x" .. tier.count, 17, { Position = UDim2.new(0, -2, 1, -22), Size = UDim2.fromOffset(32, 20), ZIndex = 4, Parent = slot }, 2.5)
+		local state = Kit.badge(goal, 24)
+		state.Position = UDim2.fromOffset(630 + (i - 1) * 68, 12)
+		state.Words.Text = "!"
+		local need = line(goal, `{ROBUX}{Format.number(tier.need)}`, 15, 564 + (i - 1) * 68, 67, 80)
+		local tap = make("TextButton", { Name = "Claim" .. i, Text = "", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, 24), ZIndex = 8, Parent = slot })
+		tap.Activated:Connect(function()
+			local mine = State.data and State.data.week
+			if mine and mine.spent >= tier.need and not mine.claimed[tostring(i)] then
+				Net.fire("Supporter", i)
+			else
+				local got = if State.restricted then tier.plain else tier.reward
+				local list = {}
+				for _, item in { { "lucky", "Lucky Punches" }, { "crate", "Snowglobe Eggs" }, { "crystals", "crystals" }, { "power", "minutes of training" } } do
+					if got[item[1]] then
+						table.insert(list, `{got[item[1]]} {item[2]}`)
+					end
+				end
+				Panels.toast(`{table.concat(list, " + ")} once you reach {Format.number(tier.need)} Robux this week`, "info")
+			end
+		end)
+		steps[i] = { slot = slot, picture = picture, badge = state, need = need, tap = tap }
+	end
+	local function progress()
+		local data = State.data
+		if not data then
+			return
+		end
+		local id, finish = Rules.week(State.time())
+		local mine = if data.week and data.week.id == id then data.week else { spent = 0, claimed = {} }
+		local goalNow = Config.Supporter[#Config.Supporter].need
+		for _, tier in Config.Supporter do
+			if mine.spent < tier.need then
+				goalNow = tier.need
+				break
+			end
+		end
+		endsText.Text = `ENDS IN {Format.days(finish - State.time())}`
+		fillText.Text = `{ROBUX} {Format.number(mine.spent)} / {Format.number(goalNow)} SPENT`
+		fill.Size = UDim2.fromScale(math.clamp(mine.spent / goalNow, 0, 1), 1)
+		fill.Visible = mine.spent > 0
+		for i, step in steps do
+			local reached, done = mine.spent >= Config.Supporter[i].need, mine.claimed[tostring(i)] == true
+			step.badge.Visible = reached and not done
+			step.need.Text = if done then "GOT IT" elseif reached then "CLAIM" else `{ROBUX}{Format.number(Config.Supporter[i].need)}`
+			step.need.TextColor3 = if reached and not done then rgb(190, 255, 110) else C.White
+			step.slot.UIStroke.Color = if reached and not done then rgb(160, 255, 90) else C.Ink
+			if step.picture:IsA("ImageLabel") then
+				step.picture.ImageColor3 = if reached then C.White else rgb(150, 140, 176)
+			end
+		end
+	end
+	State.onChange(progress)
+	task.spawn(function()
+		while true do
+			task.wait(20)
+			progress()
+		end
+	end)
 
 	section("Featured", heading("FEATURED", 1, C.Gold))
 	local mega = Kit.plate(UDim2.fromOffset(WIDE, 142), rgb(240, 84, 206), rgb(156, 30, 168), { Name = "Mega", LayoutOrder = 2, Parent = scroll })
@@ -402,13 +486,97 @@ local function shop(gui, open)
 		crate.Visible, blocked.Visible = not State.restricted, State.restricted
 		scroll.Lucky.Visible, scroll.LuckyInfo.Visible = not State.restricted, not State.restricted
 		anchors.Lucky.Visible = not State.restricted
-		pack.Visible = not data.bought.frostpack
+	end)
+
+	-- Gifting: the button by the X opens a list of everyone here. Once somebody is picked, the whole shop buys for them.
+	local function owned()
+		local data = State.data
+		if not data then
+			return
+		end
+		pack.Visible = friend ~= nil or not data.bought.frostpack
 		for key, buttons in passButtons do
-			if data.passes[key] then
-				for _, button in buttons do
+			local item = find(Config.Passes, key)
+			local price = (StoreIds.prices.passes or {})[key] or item.price
+			for _, button in buttons do
+				if friend then
+					local there = StoreIds.products["gift_" .. key]
+					button.set(if there then `{ROBUX} {(StoreIds.prices.products or {})["gift_" .. key] or item.price}` else "SOON", if there then rgb(255, 96, 190) else C.Grey)
+				elseif data.passes[key] then
 					button.set("OWNED", C.Grey)
+				else
+					button.set(if StoreIds.passes[key] then `{ROBUX} {price}` else "SOON", if StoreIds.passes[key] then C.Green else C.Grey)
 				end
 			end
+		end
+	end
+	State.onChange(owned)
+	local picker = make("Frame", { Name = "Picker", Position = UDim2.fromOffset(0, 66), Size = UDim2.new(1, 0, 1, -66), BackgroundColor3 = rgb(36, 30, 56), Active = true, Visible = false, ZIndex = 14, Parent = panel.root }, { Kit.corner(4) })
+	Kit.text("WHO IS THE GIFT FOR?", 32, { Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 40), TextColor3 = rgb(255, 170, 226), ZIndex = 15, Parent = picker }, 4)
+	local people = Kit.scroll({ Name = "People", Position = UDim2.fromOffset(20, 68), Size = UDim2.new(1, -40, 1, -140), ZIndex = 15, Parent = picker })
+	Kit.grid(184, 190, 12).Parent = people
+	local nobody = Kit.text("Nobody else is here yet. Invite a friend to send them a gift!", 23, { Position = UDim2.new(0.5, -280, 0.5, -50), Size = UDim2.fromOffset(560, 70), TextWrapped = true, ZIndex = 16, Parent = picker }, 3)
+	local gift, label
+	local function choose(who)
+		friend = who
+		picker.Visible = false
+		label.Text = if who then "STOP" else "GIFT!"
+		gift.set(label.Text, if who then rgb(255, 96, 190) else C.Blue)
+		panel.title.Text = if who then `For {who.name}` else "Shop"
+		owned()
+	end
+	local back = Kit.button("BACK", C.Red, UDim2.fromOffset(170, 48), function()
+		picker.Visible = false
+	end, 25)
+	back.root.Name, back.root.AnchorPoint, back.root.Position, back.root.ZIndex, back.label.ZIndex, back.root.Parent = "Back", Vector2.new(0.5, 1), UDim2.new(0.5, 0, 1, -14), 16, 17, picker
+	local Players = game:GetService("Players")
+	local function list2()
+		Kit.clear(people)
+		local count = 0
+		for _, who in Players:GetPlayers() do
+			if who == Players.LocalPlayer then
+				continue
+			end
+			count += 1
+			local card = Kit.button("", rgb(120, 70, 230), UDim2.fromOffset(184, 190), function()
+				choose({ id = who.UserId, name = who.DisplayName })
+			end)
+			card.root.Name, card.root.ZIndex, card.root.Parent = "Friend", 15, people
+			make("ImageLabel", { BackgroundColor3 = rgb(40, 24, 90), AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 12), Size = UDim2.fromOffset(124, 124), Image = `rbxthumb://type=AvatarHeadShot&id={who.UserId}&w=150&h=150`, ZIndex = 16, Parent = card.root }, { Kit.corner(62), Kit.stroke(3) })
+			Kit.text(who.DisplayName, 22, { Position = UDim2.fromOffset(6, 142), Size = UDim2.new(1, -12, 0, 36), TextScaled = true, ZIndex = 16, Parent = card.root }, 3)
+			make("UITextSizeConstraint", { MaxTextSize = 22, Parent = card.root:FindFirstChildWhichIsA("TextLabel") })
+		end
+		nobody.Visible = count == 0
+	end
+	gift = Kit.button("GIFT!", C.Blue, UDim2.fromOffset(136, 50), function()
+		if friend then
+			choose(nil)
+		elseif picker.Visible then
+			picker.Visible = false
+		else
+			list2()
+			picker.Visible = true
+		end
+	end, 26)
+	label = gift.label
+	gift.root.Name, gift.root.AnchorPoint, gift.root.Position, gift.root.ZIndex, gift.root.Parent = "Gift", Vector2.new(1, 0), UDim2.new(1, -60, 0, 4), 12, panel.root
+	label.Position, label.Size, label.ZIndex = UDim2.fromOffset(42, 0), UDim2.new(1, -46, 1, 0), 13
+	Kit.icon("present", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 12, 0.5, -2), Size = UDim2.fromOffset(66, 66), Rotation = -6, ZIndex = 13, Parent = gift.root })
+	local close = panel.close
+	panel.close = function()
+		picker.Visible = false
+		if friend then
+			choose(nil) -- the next visit starts with buying for yourself
+		end
+		close()
+	end
+	Players.PlayerRemoving:Connect(function(who)
+		if friend and friend.id == who.UserId then
+			Panels.toast(`{friend.name} left the game`, "info")
+			choose(nil)
+		end
+		if picker.Visible then
+			task.defer(list2)
 		end
 	end)
 	return panel
@@ -452,7 +620,7 @@ local function odds(gui)
 end
 
 local function index(gui)
-	local panel = Kit.panel(gui, "Index", "index", C.Blue, Vector2.new(760, 540))
+	local panel = Kit.panel(gui, "Index", "index", C.Blue, Vector2.new(900, 560))
 	local count = Kit.text("", 22, { Size = UDim2.new(1, 0, 0, 28), Parent = panel.body })
 	local scroll = Kit.scroll({ Name = "Scroll", Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 1, -34), Parent = panel.body })
 	Kit.list(10).Parent = scroll

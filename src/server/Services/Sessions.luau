@@ -20,6 +20,8 @@ export type Session = {
 	lastSpot: Vector3?,
 	lastLook: number,
 	strikes: number,
+	opened: boolean?, -- gifts that arrived are being handed over
+	nagged: number?,
 	restricted: boolean, -- Roblox doesn't allow this player to buy random items
 }
 local Sessions = {}

@@ -161,6 +161,42 @@ rig.fireAs(b, "Prompt", "product", "cash1"); rig.step(1.2)
 check("other items still are", #rig.prompted == n + 1)
 
 local Market = rig.game:GetService("MarketplaceService")
+
+-- Gifts and the weekly supporter goal
+do
+	local g, h = rig.join("Gia", 61), rig.join("Hal", 62); rig.step(2)
+	rig.fireAs(g, "Ready"); rig.fireAs(h, "Ready"); rig.step(14)
+	local G, H = S.get(g), S.get(h)
+	G.restricted, H.restricted = false, false
+	local m = #rig.prompted
+	rig.fireAs(g, "Gift", "pass", "cash2", 61); rig.step(1.2)
+	check("nobody can gift themselves", #rig.prompted == m)
+	rig.fireAs(g, "Gift", "pass", "cash2", 62); rig.step(1.2)
+	check("a gift opens its own purchase", rig.prompted[#rig.prompted] == Ids.products.gift_cash2)
+	Store.receipt({ PlayerId = 61, PurchaseId = "gg1", ProductId = Ids.products.gift_cash2, CurrencySpent = 299 }); rig.step(1)
+	check("the friend gets the pass, not the buyer", H.data.passes.cash2 and not G.data.passes.cash2)
+	check("gifts count for the supporter goal", G.data.week.spent == 299 and H.data.week.spent == 0, G.data.week.spent)
+	m = #rig.prompted; rig.fireAs(g, "Gift", "pass", "cash2", 62); rig.step(1.2)
+	check("no second gift of the same pass", #rig.prompted == m)
+	local before = H.data.lucky
+	rig.fireAs(g, "Gift", "product", "lucky3", 62); rig.step(1.2)
+	rig.game:GetService("MarketplaceService").PromptProductPurchaseFinished:Fire(61, Ids.products.lucky3, false); rig.step(0.2)
+	local own = G.data.lucky
+	Store.receipt({ PlayerId = 61, PurchaseId = "gg2", ProductId = Ids.products.lucky3, CurrencySpent = 49 }); rig.step(0.5)
+	check("a cancelled gift is forgotten", G.data.lucky == own + 3 and H.data.lucky == before)
+	own = G.data.lucky
+	rig.fireAs(g, "Supporter", 1); rig.step(0.6); rig.fireAs(g, "Supporter", 1); rig.fireAs(g, "Supporter", 2); rig.step(0.6)
+	check("supporter reward once, and only when reached", G.data.lucky == own + 5 and G.data.week.claimed["1"] and not G.data.week.claimed["2"], G.data.lucky - own)
+	rig.fireAs(g, "Gift", "product", "lucky10", 62); rig.step(1.2)
+	before = H.data.lucky
+	rig.leave(h); rig.step(1)
+	Store.receipt({ PlayerId = 61, PurchaseId = "gg3", ProductId = Ids.products.lucky10, CurrencySpent = 129 }); rig.step(0.5)
+	h = rig.join("Hal", 62); rig.step(2); rig.fireAs(h, "Ready"); rig.step(16)
+	H = S.get(h)
+	check("a gift reaches somebody who left", H.data.lucky == before + 10, H.data.lucky - before)
+	check("a gifted pass is still there after rejoining", H.data.passes.cash2 == true)
+	rig.leave(g); rig.leave(h); rig.step(1)
+end
 Market.PromptGamePassPurchaseFinished:Fire(b, Ids.passes.triple, true); rig.step(0.3)
 B.data.power = 1e3; rig.moveTo(b, V3.new(5, 4, 8)); rig.fireAs(b, "Lane", true); rig.step(0.5)
 rig.fireAs(b, "Punch", any(B), false, true); rig.step(0.2)
