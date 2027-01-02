@@ -1,4 +1,9 @@
 {
+ "arm": {
+  "asset": 140164090901354,
+  "hash": "b6692dc6ad6ddb58",
+  "kind": "Image"
+ },
  "arrow": {
   "asset": 117122298450345,
   "hash": "371f569275bb713c",
@@ -119,6 +124,11 @@
   "hash": "147299ec46c868c0",
   "kind": "Image"
  },
+ "gear": {
+  "asset": 123675723983346,
+  "hash": "ba9d7aad71e38cd0",
+  "kind": "Image"
+ },
  "gift": {
   "asset": 124649708779708,
   "hash": "8610437fb915fe0b",
@@ -204,9 +214,19 @@
   "hash": "ab86aa292706732d",
   "kind": "Image"
  },
+ "home": {
+  "asset": 120753844055178,
+  "hash": "4599fc4153eeb1e1",
+  "kind": "Image"
+ },
  "index": {
   "asset": 104554482494099,
   "hash": "8bb1e8944668dd88",
+  "kind": "Image"
+ },
+ "line": {
+  "asset": 134252425867425,
+  "hash": "77cba09c286d75b1",
   "kind": "Image"
  },
  "lock": {
@@ -539,6 +559,11 @@
   "hash": "387356836d3e1c29",
   "kind": "Image"
  },
+ "ring": {
+  "asset": 100918816098681,
+  "hash": "4d9ef7140cd6a3ef",
+  "kind": "Image"
+ },
  "rush": {
   "asset": 112698847122243,
   "hash": "5954d66faa92d218",
@@ -550,38 +575,68 @@
   "kind": "Image"
  },
  "shop": {
-  "asset": 90808665516111,
-  "hash": "e53889a7710afec2",
+  "asset": 109879983480830,
+  "hash": "9a8893d4b671a6b4",
   "kind": "Image"
  },
  "sky_day1": {
-  "asset": 129069308810846,
-  "hash": "878232ffbb2724d9",
+  "asset": 97504719977091,
+  "hash": "d5aff17b3b7105f6",
   "kind": "Image"
  },
  "sky_day2": {
-  "asset": 87495607573174,
-  "hash": "87611d6310cacd73",
+  "asset": 83539219653115,
+  "hash": "d03459563118d290",
   "kind": "Image"
  },
  "sky_day3": {
-  "asset": 127636033165526,
-  "hash": "ed33fcddc9021500",
+  "asset": 113325929042753,
+  "hash": "2e387c20f5ae0541",
   "kind": "Image"
  },
  "sky_day4": {
-  "asset": 118206244340252,
-  "hash": "3edc55f085bf57d7",
+  "asset": 89949751415758,
+  "hash": "3819d8781f4bfc41",
   "kind": "Image"
  },
  "sky_day_dn": {
-  "asset": 96007376636661,
-  "hash": "62d4a71b8bbcc7bb",
+  "asset": 101525221855533,
+  "hash": "4113770948e456dc",
   "kind": "Image"
  },
  "sky_day_up": {
-  "asset": 89781039580813,
-  "hash": "d45d5a54115a9546",
+  "asset": 103431070021566,
+  "hash": "17376e2cb5c66e35",
+  "kind": "Image"
+ },
+ "sky_galaxy1": {
+  "asset": 111277527876792,
+  "hash": "05f5cfa1c5beecb0",
+  "kind": "Image"
+ },
+ "sky_galaxy2": {
+  "asset": 72121537007309,
+  "hash": "7c019e6396a56481",
+  "kind": "Image"
+ },
+ "sky_galaxy3": {
+  "asset": 127304249702869,
+  "hash": "14567e90ef6b527f",
+  "kind": "Image"
+ },
+ "sky_galaxy4": {
+  "asset": 88446178781402,
+  "hash": "a2b5e79709f6ad31",
+  "kind": "Image"
+ },
+ "sky_galaxy_dn": {
+  "asset": 84006156080041,
+  "hash": "95bb557ab2ac1f51",
+  "kind": "Image"
+ },
+ "sky_galaxy_up": {
+  "asset": 128342992395740,
+  "hash": "96186050f64484b6",
   "kind": "Image"
  },
  "sky_night1": {
@@ -612,6 +667,11 @@
  "sky_night_up": {
   "asset": 119194725746172,
   "hash": "eaebdfe2afaac435",
+  "kind": "Image"
+ },
+ "spin": {
+  "asset": 131699867525348,
+  "hash": "2ca6f0f5a01d0f33",
   "kind": "Image"
  },
  "star4": {
